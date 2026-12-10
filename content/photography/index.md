@@ -483,4 +483,24 @@ year = "2026"
 file = "DSC00496.JPG"
 caption = "Zurich, Switzerland"
 year = "2026"
+
+[[extra.photos]]
+file = "DSC00848.JPG"
+caption = "The Hague, Netherlands"
+year = "2026"
+
+[[extra.photos]]
+file = "DSC00852.JPG"
+caption = "The Hague, Netherlands"
+year = "2026"
+
+[[extra.photos]]
+file = "DSC00942.JPG"
+caption = "Alicante, Spain"
+year = "2026"
+
+[[extra.photos]]
+file = "DSC00943.JPG"
+caption = "Alicante, Spain"
+year = "2026"
 +++
