@@ -54,6 +54,7 @@
   --radius: 0.25rem;
   // Icon (1.5rem) + link padding (2 × 0.5rem) + underline.
   --nav-size: calc(2.5rem + var(--underline));
+  --gallery-max: 1440px;
 }
 
 // Text grows gently with the viewport: 16px on phones, up to 20px on large screens. The rem
@@ -61,6 +62,19 @@
 // measured in rem and ch, the content column widens along with the text.
 html {
   font-size: clamp(100%, 0.8rem + 0.4vw, 125%);
+}
+
+// Opening a link to a photo: cover the page until the lightbox is open (set in photography.html).
+html[data-opening-photo] {
+  overflow: hidden;
+
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    background-color: var(--color-bg-backdrop);
+  }
 }
 
 // Lock page scrolling behind the lightbox without a layout shift.
@@ -114,8 +128,10 @@ a {
   margin-inline: auto;
 }
 
+// The gallery is capped in px rather than ch, so the fluid font size does not stretch it to
+// the edges of large screens.
 .container-wide {
-  inline-size: min(100% - 2rem, 140ch);
+  inline-size: min(100% - 2rem, var(--gallery-max));
 }
 
 .skip-link {
@@ -631,7 +647,7 @@ kbd {
 
   img {
     // --ratio is set by the script, so the photo fits the viewport before it has loaded.
-    inline-size: min(100vw - 2rem, 140ch, (100dvh - 2rem) * var(--ratio, 1.5));
+    inline-size: min(100vw - 2rem, var(--gallery-max), (100dvh - 2rem) * var(--ratio, 1.5));
     aspect-ratio: var(--ratio, 1.5);
     block-size: auto;
     background: center / cover no-repeat;

@@ -2,6 +2,18 @@
 
 {% block container_class %} container-wide{% endblock container_class %}
 
+{% block head %}
+{#- When the page is opened with a photo in the URL (#00852), cover the page right away and start
+    downloading that photo before the rest of the page loads. The gallery script removes the
+    cover as soon as the lightbox is open. The URL follows optimize-images.sh naming. #}
+<script>
+  if (/^#\d+$/.test(location.hash)) {
+    document.documentElement.dataset.openingPhoto = "";
+    new Image().src = `{{ get_url(path='photography/optimized/') }}DSC${location.hash.slice(1)}.WEBP`;
+  }
+</script>
+{% endblock head %}
+
 {% block content %}
 {%- set photos = page.extra.photos | reverse %}
 {%- set countries = [photo.caption | split(pat=", ") | last for photo in photos] | unique | sort %}
@@ -119,40 +131,64 @@
 
   // Lightbox
 
-  const show = (index) => {
-    const link = links[index];
-    if (!link) return;
-    current = index;
-    const { width, height, caption: text, original: href } = link.dataset;
+  // Decoded images, kept for the current photo and its neighbours only (they are large).
+  const cache = new Map();
+  const load = (url) => {
+    if (!cache.has(url)) {
+      const image = new Image();
+      image.src = url;
+      image.ready = image.decode().then(() => image, () => image);
+      cache.set(url, image);
+    }
+    return cache.get(url);
+  };
+  const trimCache = (keep) => {
+    for (const url of cache.keys()) if (!keep.has(url)) cache.delete(url);
+  };
 
-    // A fresh <img> for every photo, so the previous photo can never flash. It starts with the
-    // thumbnail (already in the cache) and switches to the large photo once that has decoded.
-    const image = new Image(+width, +height);
+  let request = 0;
+  const display = (image, link) => {
+    const { width, height, caption: text } = link.dataset;
     image.alt = text;
     image.style.setProperty("--ratio", width / height);
-    const thumbnail = link.querySelector("img").currentSrc;
-    image.src = thumbnail || link.href;
-    figure.querySelector("img")?.remove();
-    figure.prepend(image);
-    if (thumbnail) {
-      const large = new Image();
-      large.src = link.href;
-      const swap = () => { image.src = large.src; };
-      large.decode().then(swap, swap);
-    }
+    if (figure.firstElementChild !== image) (figure.querySelector("img") ?? figure.firstElementChild).replaceWith(image);
+  };
 
-    caption.textContent = text;
+  // The current photo stays on screen until the next one is decoded, so there is never an empty
+  // (black) frame. Whatever is ready first is shown: the large photo if it was preloaded, else
+  // the small thumbnail, which is then swapped for the large photo as soon as that has decoded.
+  const show = async (index) => {
+    const link = links[index];
+    if (!link) return;
+    const id = ++request;
+    const thumbnail = link.querySelector("img");
+    const large = load(link.href);
+    const small = load(thumbnail.currentSrc || thumbnail.src);
+    const first = await Promise.race([large.ready, small.ready]);
+    if (id !== request) return;
+
+    current = index;
+    if (!figure.querySelector("img")) figure.prepend(document.createElement("img"));
+    display(first, link);
+    caption.textContent = link.dataset.caption;
     position.textContent = `(${index + 1} of ${links.length})`;
-    original.href = href;
+    original.href = link.dataset.original;
     prev.disabled = index === 0;
     next.disabled = index === links.length - 1;
     if (document.activeElement?.disabled) close.focus();
     history.replaceState(null, "", `${location.pathname}${location.search}#${link.id}`);
-    // Warm the cache for the neighbours, so the arrow keys feel instant.
-    for (const neighbour of [links[index - 1], links[index + 1]]) {
-      if (neighbour) new Image().src = neighbour.href;
-    }
     if (!dialog.open) dialog.showModal();
+    document.documentElement.removeAttribute("data-opening-photo");
+
+    // Decode the neighbours in the background, so the arrow keys are instant.
+    const neighbours = [links[index - 1], links[index + 1]].filter(Boolean);
+    trimCache(new Set([link.href, small.src, ...neighbours.map((neighbour) => neighbour.href)]));
+    for (const neighbour of neighbours) load(neighbour.href);
+
+    if (first !== large) {
+      await large.ready;
+      if (id === request) display(large, link);
+    }
   };
 
   gallery.addEventListener("click", (event) => {
@@ -200,6 +236,8 @@
   const openFromHash = () => {
     const index = links.findIndex((link) => `#${link.id}` === location.hash);
     if (index !== -1) show(index);
+    // No matching photo (or it is filtered out): uncover the page.
+    else document.documentElement.removeAttribute("data-opening-photo");
   };
   addEventListener("hashchange", openFromHash);
   openFromHash();
