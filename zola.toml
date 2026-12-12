@@ -18,6 +18,10 @@ insert_anchor_links = "heading"
 lazy_async_image = true
 
 [markdown.highlighting]
-theme = "github-dark-high-contrast"
+# High-contrast variants keep every token (comments too) above WCAG AA on the code background.
+# Inline colours use light-dark(), so code follows the site theme (and the theme switcher,
+# which sets color-scheme on <html>).
+light_theme = "github-light-high-contrast"
+dark_theme = "github-dark-high-contrast"
 
 [extra]
