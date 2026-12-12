@@ -1,0 +1,47 @@
+@use "../abstracts/mixins" as *;
+
+.post-list > li + li {
+  margin-block-start: 2rem;
+}
+
+.post-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+
+  h2 {
+    margin: 0;
+    font-size: inherit;
+    font-weight: inherit;
+    line-height: inherit;
+  }
+
+  .post-meta {
+    order: -1;
+  }
+}
+
+.paginator {
+  display: flex;
+  align-items: center;
+  inline-size: fit-content;
+  margin-block-start: 4rem;
+  margin-inline-start: auto;
+
+  a,
+  span {
+    display: grid;
+    place-content: center;
+    inline-size: 2.5rem;
+    aspect-ratio: 1;
+    border-block-end: var(--underline) solid transparent;
+  }
+
+  a {
+    @include nav-item;
+  }
+
+  span {
+    border: var(--border);
+  }
+}

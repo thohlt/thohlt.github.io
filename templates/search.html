@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 
 {% block head %}
+<link rel="modulepreload" href="{{ get_url(path='js/search.mjs', cachebust=true) }}">
 <link rel="modulepreload" href="{{ get_url(path='js/fuse-7.5.0.min.mjs') }}">
 <link rel="preload" href="{{ get_url(path='search_index.en.json') }}" as="fetch" crossorigin>
 {% endblock head %}
@@ -19,127 +20,5 @@
 {% endblock content %}
 
 {% block body_scripts %}
-<script type="module">
-  import Fuse from "{{ get_url(path='js/fuse-7.5.0.min.mjs') }}";
-
-  const input = document.getElementById("search-input");
-  const status = document.querySelector(".search-status");
-  const list = document.querySelector(".search-results");
-  const index = await fetch("{{ get_url(path='search_index.en.json') }}").then((response) => response.json());
-  const fuse = new Fuse(index, {
-    keys: [{ name: "title", weight: 3 }, { name: "description", weight: 2 }, "body"],
-    includeMatches: true,
-    ignoreLocation: true,
-    threshold: 0.35,
-    minMatchCharLength: 2,
-    includeScore: true,
-  });
-
-  // Each word is matched on its own (fuzzy), and a result has to match all of them; the best
-  // total score comes first.
-  const search = (words) => {
-    const perWord = words.map((word) => new Map(fuse.search(word).map((result) => [result.refIndex, result])));
-    return [...perWord[0].values()]
-      .filter(({ refIndex }) => perWord.every((results) => results.has(refIndex)))
-      .map(({ item, refIndex }) => ({
-        item,
-        score: perWord.reduce((sum, results) => sum + results.get(refIndex).score, 0),
-        matches: perWord.flatMap((results) => results.get(refIndex).matches),
-      }))
-      .toSorted((a, b) => a.score - b.score);
-  };
-
-  const kind = (url) => /\/blog\/[^/]+\/?$/.test(new URL(url).pathname) ? "Blog post" : "Page";
-
-  // Ranges to highlight. Words of the query that appear in the text light up as typed; for
-  // fuzzy matches (typos), whole words light up rather than the scattered letters Fuse reports.
-  let terms = [];
-  const escape = (term) => term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const ranges = (text, fuzzy = []) => {
-    const exact = terms.flatMap((term) => [...text.matchAll(new RegExp(escape(term), "giu"))].map((m) => [m.index, m.index + m[0].length]));
-    const found = exact.length ? exact : fuzzy.filter(([start, end]) => end - start >= 1).map(([start, end]) => {
-      while (start > 0 && /[\p{L}\p{N}]/u.test(text[start - 1])) start--;
-      while (end < text.length - 1 && /[\p{L}\p{N}]/u.test(text[end + 1])) end++;
-      return [start, end + 1];
-    });
-    return found
-      .toSorted((x, y) => x[0] - y[0])
-      .reduce((merged, [start, end]) => {
-        const previous = merged.at(-1);
-        if (previous && start <= previous[1]) previous[1] = Math.max(previous[1], end);
-        else merged.push([start, end]);
-        return merged;
-      }, []);
-  };
-
-  // Text with the ranges wrapped in <mark>, built from DOM nodes (no innerHTML).
-  const highlight = (text, fuzzy) => {
-    const nodes = [];
-    let last = 0;
-    for (const [start, end] of ranges(text, fuzzy)) {
-      nodes.push(text.slice(last, start), Object.assign(document.createElement("mark"), { textContent: text.slice(start, end) }));
-      last = end;
-    }
-    nodes.push(text.slice(last));
-    return nodes;
-  };
-
-  // A short excerpt of the page text around the first match.
-  const excerpt = (body, fuzzy) => {
-    const [start = 0, end = 0] = ranges(body, fuzzy)[0] ?? [];
-    const from = Math.max(0, body.lastIndexOf(" ", Math.max(0, start - 60)) + 1);
-    const cut = body.indexOf(" ", end + 80);
-    const to = cut === -1 ? body.length : cut;
-    return [from > 0 ? "…" : "", ...highlight(body.slice(from, to).replace(/\s+/g, " ")), to < body.length ? "…" : ""];
-  };
-
-  const render = () => {
-    const query = input.value.trim().replace(/\s+/g, " ");
-    const url = new URL(location.href);
-    query ? url.searchParams.set("q", query) : url.searchParams.delete("q");
-    history.replaceState(null, "", url);
-
-    if (!query) {
-      status.textContent = "";
-      return list.replaceChildren();
-    }
-
-    terms = query.split(" ").filter((term) => term.length > 1);
-    const results = terms.length ? search(terms) : [];
-    status.textContent = results.length
-      ? `${results.length} ${results.length === 1 ? "result" : "results"} for “${query}”, best match first`
-      : `Nothing found for “${query}”. Try a shorter or different word.`;
-
-    list.replaceChildren(...results.map(({ item, matches }) => {
-      const match = (key) => matches.filter((m) => m.key === key).flatMap((m) => m.indices);
-      const has = (key) => matches.some((m) => m.key === key);
-      const li = document.createElement("li");
-      const label = Object.assign(document.createElement("span"), { className: "search-kind", textContent: kind(item.url) });
-      const link = Object.assign(document.createElement("a"), { href: item.url });
-      link.append(...highlight(item.title, match("title")));
-      const title = document.createElement("h2");
-      title.append(link);
-      li.append(label, title);
-      if (item.description) {
-        const description = document.createElement("p");
-        description.append(...highlight(item.description, match("description")));
-        li.append(description);
-      }
-      if (has("body") && !has("title") && !has("description")) {
-        const snippet = Object.assign(document.createElement("p"), { className: "search-excerpt" });
-        snippet.append(...excerpt(item.body, match("body")));
-        li.append(snippet);
-      }
-      return li;
-    }));
-  };
-
-  input.form.addEventListener("submit", (event) => {
-    event.preventDefault();
-    list.querySelector("a")?.focus();
-  });
-  input.addEventListener("input", render);
-  input.value = new URLSearchParams(location.search).get("q") ?? "";
-  render();
-</script>
+{{<module src="js/search.mjs"/>}}
 {% endblock body_scripts %}

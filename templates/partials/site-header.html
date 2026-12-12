@@ -1,0 +1,27 @@
+{%- set menu_items = [
+  {"path": "@/blog/_index.md", "prefix": "/blog/", "label": "Blog"},
+  {"path": "@/photography/index.md", "prefix": "/photography/", "label": "Photography"},
+] -%}
+<header class="site-header">
+  <nav class="container" aria-label="Main">
+    <a href="{{ get_url(path='@/_index.md') }}" class="home" aria-label="Home" title="Home"{% if path == "/" %} aria-current="page"{% endif %}>
+      {{<logo/>}}
+    </a>
+    <button type="button" class="menu-button" popovertarget="site-menu" aria-label="Menu" title="Menu">{{<icon name="bars-3" class="menu-icon-open"/>}}{{<icon name="close" class="menu-icon-close"/>}}</button>
+    <ul id="site-menu" class="site-menu" popover role="list">
+      {%- for item in menu_items %}
+      <li><a href="{{ get_url(path=item.path) }}"{% if path is starting_with(pat=item.prefix) %} aria-current="{% if path == item.prefix %}page{% else %}true{% endif %}"{% endif %}>{{ item.label }}</a></li>
+      {%- endfor %}
+    </ul>
+    <a href="{{ get_url(path='@/search/index.md') }}" aria-label="Search" title="Search (/)" aria-keyshortcuts="/"{% if path is starting_with(pat="/search/") %} aria-current="page"{% endif %}>{{<icon name="search"/>}}</a>
+    <a href="{{ get_url(path='rss.xml') }}" aria-label="RSS feed" title="RSS feed">{{<icon name="rss"/>}}</a>
+    <button type="button" class="theme-button requires-js" popovertarget="theme-menu" aria-label="Theme" title="Theme">
+      {{<icon name="sun" class="theme-icon-light"/>}}{{<icon name="moon" class="theme-icon-dark"/>}}{{<icon name="computer-desktop" class="theme-icon-system"/>}}
+    </button>
+    <div id="theme-menu" class="theme-menu" popover role="group" aria-label="Theme">
+      <button type="button" data-theme-choice="light" aria-pressed="false">{{<icon name="sun"/>}}Light</button>
+      <button type="button" data-theme-choice="dark" aria-pressed="false">{{<icon name="moon"/>}}Dark</button>
+      <button type="button" data-theme-choice="system" aria-pressed="false">{{<icon name="computer-desktop"/>}}System</button>
+    </div>
+  </nav>
+</header>

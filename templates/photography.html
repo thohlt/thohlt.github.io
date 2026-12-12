@@ -3,9 +3,6 @@
 {% block container_class %} container-wide{% endblock container_class %}
 
 {% block head %}
-{#- When the page is opened with a photo in the URL (#00852), cover the page right away and start
-    downloading that photo before the rest of the page loads. The gallery script removes the
-    cover as soon as the lightbox is open. The URL follows optimize-images.sh naming. #}
 <script>
   if (/^#\d+$/.test(location.hash)) {
     document.documentElement.dataset.openingPhoto = "";
@@ -19,9 +16,7 @@
 {%- set countries = [photo.caption | split(pat=", ") | last for photo in photos] | unique | sort %}
 {%- set years = [photo.year for photo in photos] | unique | sort | reverse %}
 
-{#- The filter needs JavaScript, so it stays hidden until the script shows it.
-    The year filter only appears once there is more than one year to choose from. -#}
-<form class="gallery-filter" hidden>
+<form class="gallery-filter requires-js">
   <label>Country
     <select name="country">
       <option value="">All countries</option>
@@ -43,9 +38,6 @@
   <p class="gallery-count" role="status"></p>
 </form>
 
-{#- Newest photos sit at the bottom of the front matter, so show the list reversed.
-    Each grid image is a small thumbnail Zola makes at build time. The large version is the
-    committed WebP from optimize-images.sh; if that file is missing, Zola makes it from the JPG. -#}
 <ul class="gallery" role="list">
   {%- for photo in photos %}
   {%- set stem = photo.file | replace(from=".JPG", to="") %}
@@ -85,161 +77,6 @@
 {% endblock content %}
 
 {% block body_scripts %}
-<script type="module">
-  const gallery = document.querySelector(".gallery");
-  const items = [...gallery.children];
-  const filter = document.querySelector(".gallery-filter");
-  const count = filter.querySelector(".gallery-count");
-  const dialog = document.querySelector(".lightbox");
-  const figure = dialog.querySelector("figure");
-  const caption = dialog.querySelector(".lightbox-caption");
-  const position = dialog.querySelector(".lightbox-position");
-  const original = dialog.querySelector("figcaption a");
-  const [close, prev, next] = dialog.querySelectorAll("button");
-  let links = [];
-  let current = -1;
-
-  // Filter
-
-  const applyFilter = () => {
-    const params = new URLSearchParams(location.search);
-    for (const select of filter.querySelectorAll("select")) {
-      select.value ? params.set(select.name, select.value) : params.delete(select.name);
-    }
-    const country = params.get("country");
-    const year = params.get("year");
-    for (const item of items) {
-      item.hidden = Boolean((country && item.dataset.country !== country) || (year && item.dataset.year !== year));
-    }
-    links = items.filter((item) => !item.hidden).map((item) => item.firstElementChild);
-    count.textContent = links.length === items.length
-      ? `${items.length} photos`
-      : `Showing ${links.length} of ${items.length} photos`;
-    history.replaceState(null, "", location.pathname + (params.size ? `?${params}` : "") + location.hash);
-  };
-
-  // Restore the filter from the URL, so a filtered view can be shared.
-  const initial = new URLSearchParams(location.search);
-  for (const select of filter.querySelectorAll("select")) {
-    const value = initial.get(select.name);
-    if ([...select.options].some((option) => option.value === value)) select.value = value;
-  }
-  filter.addEventListener("change", applyFilter);
-  filter.addEventListener("submit", (event) => event.preventDefault());
-  filter.hidden = false;
-  applyFilter();
-
-  // Lightbox
-
-  // Decoded images, kept for the current photo and its neighbours only (they are large).
-  const cache = new Map();
-  const load = (url) => {
-    if (!cache.has(url)) {
-      const image = new Image();
-      image.src = url;
-      image.ready = image.decode().then(() => image, () => image);
-      cache.set(url, image);
-    }
-    return cache.get(url);
-  };
-  const trimCache = (keep) => {
-    for (const url of cache.keys()) if (!keep.has(url)) cache.delete(url);
-  };
-
-  let request = 0;
-  const display = (image, link) => {
-    const { width, height, caption: text } = link.dataset;
-    image.alt = text;
-    image.style.setProperty("--ratio", width / height);
-    if (figure.firstElementChild !== image) (figure.querySelector("img") ?? figure.firstElementChild).replaceWith(image);
-  };
-
-  // The current photo stays on screen until the next one is decoded, so there is never an empty
-  // (black) frame. Whatever is ready first is shown: the large photo if it was preloaded, else
-  // the small thumbnail, which is then swapped for the large photo as soon as that has decoded.
-  const show = async (index) => {
-    const link = links[index];
-    if (!link) return;
-    const id = ++request;
-    const thumbnail = link.querySelector("img");
-    const large = load(link.href);
-    const small = load(thumbnail.currentSrc || thumbnail.src);
-    const first = await Promise.race([large.ready, small.ready]);
-    if (id !== request) return;
-
-    current = index;
-    if (!figure.querySelector("img")) figure.prepend(document.createElement("img"));
-    display(first, link);
-    caption.textContent = link.dataset.caption;
-    position.textContent = `(${index + 1} of ${links.length})`;
-    original.href = link.dataset.original;
-    prev.disabled = index === 0;
-    next.disabled = index === links.length - 1;
-    if (document.activeElement?.disabled) close.focus();
-    history.replaceState(null, "", `${location.pathname}${location.search}#${link.id}`);
-    if (!dialog.open) dialog.showModal();
-    document.documentElement.removeAttribute("data-opening-photo");
-
-    // Decode the neighbours in the background, so the arrow keys are instant.
-    const neighbours = [links[index - 1], links[index + 1]].filter(Boolean);
-    trimCache(new Set([link.href, small.src, ...neighbours.map((neighbour) => neighbour.href)]));
-    for (const neighbour of neighbours) load(neighbour.href);
-
-    if (first !== large) {
-      await large.ready;
-      if (id === request) display(large, link);
-    }
-  };
-
-  gallery.addEventListener("click", (event) => {
-    const link = event.target.closest("a");
-    if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    show(links.indexOf(link));
-  });
-
-  prev.addEventListener("click", () => show(current - 1));
-  next.addEventListener("click", () => show(current + 1));
-  // The close button uses invoker commands (command/commandfor); this covers older browsers.
-  if (!("command" in HTMLButtonElement.prototype)) close.addEventListener("click", () => dialog.close());
-
-  dialog.addEventListener("keydown", (event) => {
-    const target = { ArrowLeft: current - 1, ArrowRight: current + 1, Home: 0, End: links.length - 1 }[event.key];
-    if (target === undefined) return;
-    event.preventDefault();
-    show(target);
-  });
-
-  // Swipe left or right on touch screens.
-  let start = null;
-  dialog.addEventListener("pointerdown", (event) => {
-    if (event.pointerType !== "mouse") start = { x: event.clientX, y: event.clientY };
-  });
-  dialog.addEventListener("pointerup", (event) => {
-    if (!start) return;
-    const dx = event.clientX - start.x;
-    const dy = event.clientY - start.y;
-    start = null;
-    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) show(current + (dx < 0 ? 1 : -1));
-  });
-
-  // Clicks on the backdrop land on the dialog element itself.
-  dialog.addEventListener("click", (event) => {
-    if (event.target === dialog) dialog.close();
-  });
-
-  dialog.addEventListener("close", () => {
-    history.replaceState(null, "", location.pathname + location.search);
-    links[current]?.focus();
-  });
-
-  const openFromHash = () => {
-    const index = links.findIndex((link) => `#${link.id}` === location.hash);
-    if (index !== -1) show(index);
-    // No matching photo (or it is filtered out): uncover the page.
-    else document.documentElement.removeAttribute("data-opening-photo");
-  };
-  addEventListener("hashchange", openFromHash);
-  openFromHash();
-</script>
+{{<module src="js/gallery-filter.mjs"/>}}
+{{<module src="js/lightbox.mjs"/>}}
 {% endblock body_scripts %}

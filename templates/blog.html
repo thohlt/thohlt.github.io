@@ -6,7 +6,7 @@
   <li>
     <article class="post-summary">
       <h2><a href="{{ post.permalink | safe }}">{{ post.title }}</a></h2>
-      <p class="post-meta"><time datetime="{{ post.date | date(format='%Y-%m-%d') }}">{{ post.date | date(format="%B %d, %Y") }}</time> · {{ post.reading_time }} min read</p>
+      {{<post_meta date={post.date} reading_time={post.reading_time}/>}}
       <p>{{ post.description }}</p>
     </article>
   </li>

@@ -1,6 +1,3 @@
-// Modern reset, based on https://www.joshwcomeau.com/css/custom-css-reset/
-// Wrapped in :where() so the rules have zero specificity and are easy to override.
-
 :where(*, *::before, *::after) {
   box-sizing: border-box;
 }
@@ -24,7 +21,6 @@
   max-inline-size: 100%;
 }
 
-// Keep the aspect ratio from the width/height attributes when the image is scaled down.
 :where(img, video) {
   block-size: auto;
 }

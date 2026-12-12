@@ -20,9 +20,6 @@
 
 {% block content %}
 {%- if page.toc %}
-{#- One table of contents for every screen size. Narrow screens: a bar that sticks below the site
-    header, shows the current section and opens the list over the text. Wide screens: a sidebar
-    next to the text that stays in view. #}
 <nav class="toc" aria-labelledby="toc-title">
   <details>
     <summary>{{<icon name="list"/>}}<span id="toc-title" class="toc-title">Contents</span><span class="toc-current"></span>{{<icon name="chevron-right" class="toc-chevron"/>}}</summary>
@@ -41,7 +38,6 @@
     </ul>
   </details>
 </nav>
-{#- The sidebar starts open. This runs before the first paint, so it does not pop open later. #}
 <script>document.querySelector(".toc details").open = matchMedia("(width >= 1124px)").matches;</script>
 {%- endif %}
 <article class="prose">
@@ -62,104 +58,9 @@
 {% block body_scripts %}
 <template id="copy-icons">{{<icon name="clipboard"/>}}{{<icon name="clipboard-check"/>}}</template>
 <p class="copy-status visually-hidden" role="status"></p>
-<script type="module">
-  const prose = document.querySelector(".prose");
-
-  // Code blocks: a copy button, and keyboard access when they scroll sideways (WCAG 2.1.1).
-  const [copyIcon, copiedIcon] = document.getElementById("copy-icons").content.children;
-  const status = document.querySelector(".copy-status");
-  for (const pre of prose.querySelectorAll("pre")) {
-    const wrapper = Object.assign(document.createElement("div"), { className: "code-block" });
-    const button = Object.assign(document.createElement("button"), {
-      type: "button", className: "copy-button", title: "Copy code",
-    });
-    button.ariaLabel = "Copy code";
-    button.append(copyIcon.cloneNode(true));
-    let timer;
-    button.addEventListener("click", async () => {
-      let message = "Copied";
-      try {
-        await navigator.clipboard.writeText(pre.innerText.trimEnd());
-        button.replaceChildren(copiedIcon.cloneNode(true));
-      } catch {
-        message = "Copy failed";
-      }
-      button.title = status.textContent = message;
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        button.replaceChildren(copyIcon.cloneNode(true));
-        button.title = "Copy code";
-        status.textContent = "";
-      }, 2000);
-    });
-    pre.replaceWith(wrapper);
-    wrapper.append(pre, button);
-    if (pre.scrollWidth > pre.clientWidth) pre.tabIndex = 0;
-  }
-
-  const toc = document.querySelector(".toc");
-  if (toc) {
-    const details = toc.querySelector("details");
-    const summary = toc.querySelector("summary");
-    const current = toc.querySelector(".toc-current");
-    const tocLinks = [...toc.querySelectorAll("a")];
-    // The sidebar is open by default and the bar closed (same width as in the CSS).
-    const wide = matchMedia("(width >= 1124px)");
-    let sidebar = wide.matches;
-    wide.addEventListener("change", () => { details.open = sidebar = wide.matches; });
-
-    // The bar's list covers the text: opening it moves focus to the current section, and picking
-    // a section, clicking elsewhere or Escape closes it.
-    details.addEventListener("toggle", () => {
-      if (details.open && !sidebar) (toc.querySelector("[aria-current]") ?? tocLinks[0]).focus({ preventScroll: true });
-    });
-    document.addEventListener("click", ({ target }) => {
-      if (details.open && !sidebar && !summary.contains(target)) details.open = false;
-    });
-    toc.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && details.open && !sidebar) {
-        details.open = false;
-        summary.focus();
-      }
-      // Arrow keys move through the list.
-      const index = tocLinks.indexOf(document.activeElement);
-      const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-      if (index !== -1 && step) {
-        event.preventDefault();
-        tocLinks.at((index + step) % tocLinks.length).focus();
-      }
-    });
-
-    // Mark the section that is being read (in the list, and by name in the bar), and keep it in
-    // view when the sidebar list scrolls.
-    const headings = tocLinks.map((link) => document.getElementById(decodeURIComponent(link.hash.slice(1))));
-    let currentLink;
-    const markCurrent = () => {
-      const line = innerHeight * 0.25;
-      const index = headings.findLastIndex((heading) => heading?.getBoundingClientRect().top <= line);
-      const link = tocLinks[index];
-      if (link === currentLink) return;
-      currentLink?.removeAttribute("aria-current");
-      link?.setAttribute("aria-current", "location");
-      current.textContent = link?.textContent ?? "";
-      currentLink = link;
-      if (link && sidebar && toc.scrollHeight > toc.clientHeight) {
-        const offset = link.getBoundingClientRect().top - toc.getBoundingClientRect().top;
-        if (offset < 0 || offset > toc.clientHeight - link.offsetHeight) toc.scrollTop += offset - toc.clientHeight / 3;
-      }
-    };
-    let frame;
-    addEventListener("scroll", () => { frame ||= requestAnimationFrame(() => { frame = 0; markCurrent(); }); }, { passive: true });
-    markCurrent();
-  }
-
-  // Jumping to a section highlights its heading briefly (see :target in the CSS). Clicking the
-  // same link again replays the highlight.
-  document.addEventListener("click", (event) => {
-    const link = event.target.closest('a[href^="#"]');
-    const target = link && document.getElementById(decodeURIComponent(link.hash.slice(1)));
-    if (!target || location.hash !== link.hash) return;
-    target.getAnimations().forEach((animation) => { animation.cancel(); animation.play(); });
-  });
-</script>
+{{<module src="js/code-blocks.mjs"/>}}
+{%- if page.toc %}
+{{<module src="js/table-of-contents.mjs"/>}}
+{%- endif %}
+{{<module src="js/heading-highlight.mjs"/>}}
 {% endblock body_scripts %}

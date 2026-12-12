@@ -1,0 +1,32 @@
+@use "../abstracts/mixins" as *;
+
+.post-nav {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 25ch), 1fr));
+  gap: 1rem;
+  margin-block-start: 4rem;
+  padding-block-start: 2rem;
+  border-block-start: var(--border);
+
+  a {
+    display: grid;
+    gap: 0.25rem;
+    padding: 1rem;
+    border: var(--border);
+    border-radius: var(--radius);
+    text-decoration: none;
+
+    &:hover {
+      background-color: var(--color-bg-hover);
+    }
+
+    &[rel="next"] {
+      grid-column: -2;
+      text-align: end;
+    }
+  }
+
+  span {
+    @include small-caps-label;
+  }
+}
