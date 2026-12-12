@@ -133,4 +133,4 @@ reboot
 
 To make this step as easy as possible, I recommend using [GNOME Disks](https://apps.gnome.org/DiskUtility).
 
-![Linux disk management window showing a 2TB Samsung SSD with partition details and management options](change-of-encryption-password.png)
+{{<image path="blog/2025-01-04_nixos-with-ext4-and-luks/change-of-encryption-password.png" alt="Linux disk management window showing a 2TB Samsung SSD with partition details and management options"/>}}

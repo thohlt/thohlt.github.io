@@ -1,60 +1,114 @@
 {% extends "base.html" %}
 
+{% block container_class %} container-wide{% endblock container_class %}
+
 {% block content %}
-{% for photo in page.extra.photos | reverse %}
-<figure id="{{ photo.file | split(pat='.') | first | replace(from='DSC', to='') }}" tabindex="0">
-  <img class="gallery-img"
-       src="/photography/optimized/{{ photo.file | replace(from='.JPG', to='.WEBP') }}"
-       alt="{{ photo.caption }} | {{ photo.year }}">
-  <figcaption>
-    {{ photo.caption }}, {{ photo.year }} | <a href="/photography/{{ photo.file }}" tabindex="-1">Original</a>
-  </figcaption>
-  <button class="gallery-prev" tabindex="-1" title="Previous image">
-    <svg width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
-      <title>Previous image</title>
-      <path fill-rule="evenodd" d="M7.72 12.53a.75.75 0 0 1 0-1.06l7.5-7.5a.75.75 0 1 1 1.06 1.06L9.31 12l6.97 6.97a.75.75 0 1 1-1.06 1.06l-7.5-7.5Z" clip-rule="evenodd" />
-    </svg>
-  </button>
-  <button class="gallery-next" tabindex="-1" title="Next image">
-    <svg width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
-      <title>Next image</title>
-      <path fill-rule="evenodd" d="M16.28 11.47a.75.75 0 0 1 0 1.06l-7.5 7.5a.75.75 0 0 1-1.06-1.06L14.69 12 7.72 5.03a.75.75 0 0 1 1.06-1.06l7.5 7.5Z" clip-rule="evenodd" />
-    </svg>
-  </button>
-</figure>
-{% endfor %}
-<div class="backdrop"></div>
+{#- Newest photos sit at the bottom of the front matter, so show the list reversed.
+    Each grid image is a small thumbnail Zola makes at build time. The large version is the
+    committed WebP from optimize-images.sh; if that file is missing, Zola makes it from the JPG. -#}
+<ul class="gallery" role="list">
+  {%- for photo in page.extra.photos | reverse %}
+  {%- set stem = photo.file | replace(from=".JPG", to="") %}
+  {%- set webp = "photography/optimized/" ~ stem ~ ".WEBP" %}
+  {%- set meta = get_image_metadata(path=webp, allow_missing=true) %}
+  {%- if meta %}
+    {%- set large = {"url": get_url(path=webp), "width": meta.width, "height": meta.height} %}
+    {%- set source = webp %}
+  {%- else %}
+    {%- set source = "photography/" ~ photo.file %}
+    {%- set large = resize_image(path=source, width=2560, op="fit_width", format="webp", quality=75) %}
+  {%- endif %}
+  {%- set small = resize_image(path=source, width=480, op="fit_width", format="webp", quality=70) %}
+  {%- set medium = resize_image(path=source, width=960, op="fit_width", format="webp", quality=70) %}
+  {%- set label = photo.caption ~ ", " ~ photo.year %}
+  <li>
+    <a id="{{ stem | replace(from='DSC', to='') }}" href="{{ large.url | safe }}"
+      data-width="{{ large.width }}" data-height="{{ large.height }}"
+      data-caption="{{ label }}" data-original="{{ get_url(path='photography/' ~ photo.file) }}">
+      <img src="{{ small.url | safe }}" srcset="{{ small.url | safe }} {{ small.width }}w, {{ medium.url | safe }} {{ medium.width }}w"
+        sizes="(min-width: 75rem) 30rem, (min-width: 50rem) 50vw, 100vw"
+        width="{{ small.width }}" height="{{ small.height }}" alt="{{ label }}"
+        {%- if loop.index > 3 %} loading="lazy"{% elif loop.first %} fetchpriority="high"{% endif %} decoding="async">
+    </a>
+  </li>
+  {%- endfor %}
+</ul>
+
+<dialog id="lightbox" class="lightbox" aria-label="Photo viewer">
+  <figure>
+    <figcaption><span></span> | <a>Original</a></figcaption>
+  </figure>
+  <button type="button" class="lightbox-close" command="close" commandfor="lightbox" aria-label="Close" title="Close (Esc)" autofocus>{{<icon name="close"/>}}</button>
+  <button type="button" class="lightbox-prev" aria-label="Previous photo" title="Previous photo">{{<icon name="chevron-left"/>}}</button>
+  <button type="button" class="lightbox-next" aria-label="Next photo" title="Next photo">{{<icon name="chevron-right"/>}}</button>
+</dialog>
 {% endblock content %}
 
 {% block body_scripts %}
 <script type="module">
-  const figures = [...document.querySelectorAll('figure:has(.gallery-img)')];
+  const links = [...document.querySelectorAll(".gallery a")];
+  const dialog = document.querySelector(".lightbox");
+  const image = new Image();
+  dialog.querySelector("figure").prepend(image);
+  const caption = dialog.querySelector("figcaption span");
+  const original = dialog.querySelector("figcaption a");
+  const [close, prev, next] = dialog.querySelectorAll("button");
+  let current = -1;
 
-  for (const [index, figure] of figures.entries()) {    
-    figure.addEventListener('keydown', (e) => {
-      switch (e.key) {
-        case "ArrowRight":
-          figures[index + 1]?.focus();
-          break;
-        case "ArrowLeft":
-          figures[index - 1]?.focus();
-          break;
-      }
-    });
-
-    figure.querySelector('.gallery-prev').addEventListener('click', () => {
-      figures[index - 1]?.focus();
-    });
-
-    figure.querySelector('.gallery-next').addEventListener('click', () => {
-      figures[index + 1]?.focus();
-    });
-  }
-
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      document.activeElement?.blur();
+  const show = (index) => {
+    const link = links[index];
+    if (!link) return;
+    current = index;
+    const { width, height, caption: text, original: href } = link.dataset;
+    // The cached thumbnail stays visible as a background until the large photo has loaded.
+    image.style.backgroundImage = `url("${link.querySelector("img").currentSrc}")`;
+    image.style.setProperty("--ratio", width / height);
+    Object.assign(image, { src: link.href, width, height, alt: text });
+    caption.textContent = text;
+    original.href = href;
+    prev.disabled = index === 0;
+    next.disabled = index === links.length - 1;
+    if (document.activeElement?.disabled) close.focus();
+    history.replaceState(null, "", `#${link.id}`);
+    // Warm the cache for the neighbours, so arrow keys feel instant.
+    for (const neighbour of [links[index - 1], links[index + 1]]) {
+      if (neighbour) new Image().src = neighbour.href;
     }
+    if (!dialog.open) dialog.showModal();
+  };
+
+  document.querySelector(".gallery").addEventListener("click", (event) => {
+    const link = event.target.closest("a");
+    if (!link || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    event.preventDefault();
+    show(links.indexOf(link));
   });
+
+  prev.addEventListener("click", () => show(current - 1));
+  next.addEventListener("click", () => show(current + 1));
+  // The close button uses invoker commands (command/commandfor); this covers older browsers.
+  if (!("command" in HTMLButtonElement.prototype)) close.addEventListener("click", () => dialog.close());
+
+  dialog.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowLeft") show(current - 1);
+    if (event.key === "ArrowRight") show(current + 1);
+  });
+
+  // Clicks on the backdrop land on the dialog element itself.
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+
+  dialog.addEventListener("close", () => {
+    history.replaceState(null, "", location.pathname + location.search);
+    links[current]?.focus();
+  });
+
+  const openFromHash = () => {
+    const index = links.findIndex((link) => `#${link.id}` === location.hash);
+    if (index !== -1) show(index);
+  };
+  addEventListener("hashchange", openFromHash);
+  openFromHash();
 </script>
 {% endblock body_scripts %}
