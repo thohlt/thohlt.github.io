@@ -51,6 +51,7 @@
   --color-bg-backdrop: light-dark(rgb(244 244 242 / 90%), rgb(38 38 38 / 90%));
   --color-bg-code: light-dark(#fafaf8, #404040);
   --color-border-code: light-dark(#d4d4d0, transparent);
+  --color-line: light-dark(#d4d4d0, #4a4a4a);
   --color-border: light-dark(#858585, #737373);
   --color-link: light-dark(#2a62a3, #8ec5ff);
   --color-text-muted: light-dark(#5f5f5f, #b5b5b5);
@@ -311,7 +312,6 @@ h2 ~ h2 {
 h2,
 h3 {
   margin-block-end: 1rem;
-  scroll-margin-block-start: 6rem;
 }
 
 pre {
@@ -492,48 +492,88 @@ thead tr {
   }
 }
 
-.toc-heading {
-  text-align: center;
-}
+// Table of contents. Narrow screens: a bar that sticks below the site header, names the current
+// section and opens the list over the text. Wide screens (room for 70ch of text and a 16rem
+// column): a sidebar that stays in view.
 
 .toc {
   position: sticky;
   z-index: 5;
-  inset-block-start: calc(var(--nav-size) - var(--underline));
-  margin-inline: auto;
-  text-align: center;
+  inset-block-start: var(--nav-size);
+  margin-block: -1rem 1rem;
+  // Full-width background and bottom line (border-image outset neither scrolls nor clips).
+  border-image-source: linear-gradient(to top, var(--color-line) 1px, var(--color-bg) 1px);
+  border-image-slice: 0 fill;
+  border-image-outset: 0 100vmax;
 
   summary {
-    margin-inline: auto;
-    padding: 0.5rem;
-    background-color: var(--color-bg);
-    border: var(--border);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding-block: 0.5rem;
+    list-style: none;
     cursor: pointer;
 
-    &:hover {
-      background-color: var(--color-bg-hover);
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &:hover .toc-title {
+      text-decoration: underline;
     }
   }
 
-  svg {
-    display: inline;
-    vertical-align: middle;
+  .toc-title {
+    font-weight: bold;
   }
 
-  ul {
+  .toc-current {
+    overflow: hidden;
+    flex: 1;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--color-text-muted);
+
+    &:not(:empty)::before {
+      content: "· " / "";
+    }
+  }
+
+  .toc-chevron {
+    margin-inline-start: auto;
+    rotate: 90deg;
+  }
+
+  details[open] .toc-chevron {
+    rotate: -90deg;
+  }
+
+  // The list opens over the text instead of pushing it down.
+  details > ul {
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    max-block-size: calc(100dvh - var(--nav-size) - 5rem);
+    padding-block: 0.5rem;
     background-color: var(--color-bg);
-    border: var(--border);
-    translate: 0 -1px;
+    border: 1px solid var(--color-line);
+    border-radius: 0 0 var(--radius) var(--radius);
+    box-shadow: 0 0.5rem 1rem rgb(0 0 0 / 15%);
   }
 
-  ul ul {
-    border: none;
-    translate: none;
+  ul ul a {
+    padding-inline-start: 2rem;
   }
 
   a {
     display: block;
-    padding: 0.5rem;
+    padding: 0.375rem 1rem;
+    // Not colour alone: the current section is bold and has a bar.
+    border-inline-start: var(--underline) solid transparent;
+    color: inherit;
+    text-decoration: none;
 
     &:hover {
       background-color: var(--color-bg-hover);
@@ -541,31 +581,90 @@ thead tr {
 
     &[aria-current] {
       font-weight: bold;
-      background-color: var(--color-bg-hover);
+      color: var(--color-link);
+      border-color: currentColor;
     }
   }
 }
 
-@container main-content (width > 575px) {
-  .toc {
-    inset-block-start: calc(-1 * var(--underline));
-    max-inline-size: 30ch;
+// Headings scroll into view below the site header (and the contents bar in posts).
+h2,
+h3 {
+  scroll-margin-block-start: calc(var(--nav-size) + 1rem);
+}
 
-    summary {
-      inline-size: fit-content;
-      border: none;
-      border-block-end: var(--underline) solid transparent;
-      translate: 0 1px;
+.post :is(h2, h3) {
+  scroll-margin-block-start: calc(var(--nav-size) + 3.5rem);
+}
+
+// The sidebar needs about 65rem (70ch of text is about 45rem, plus the column and gaps). With the
+// fluid root font size that is 1124px; media queries cannot use the root size, so it is in px.
+@media (width >= 1124px) {
+  // The post (and the header and footer with it) moves left only as far as it has to, so the
+  // sidebar also fits on smaller laptops.
+  body:has(.toc) :is(.site-header nav, main > *, .site-footer > .container) {
+    margin-inline-start: clamp(1rem, (100% - 70ch) / 2, 100% - 70ch - 19rem);
+  }
+
+  .post:has(.toc) {
+    display: grid;
+    grid-template-columns: 70ch minmax(0, 16rem);
+    column-gap: 2rem;
+    align-items: start;
+    inline-size: auto;
+    margin-inline-end: 1rem;
+
+    > * {
+      grid-column: 1;
     }
 
-    ul {
-      translate: 0 1px;
+    > .prose {
+      margin-block-start: 0;
+    }
+
+    :is(h2, h3) {
+      scroll-margin-block-start: calc(var(--nav-size) + 1rem);
     }
   }
 
-  h2,
-  h3 {
-    scroll-margin-block-start: 4rem;
+  .toc {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    inset-block-start: calc(var(--nav-size) + 1rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    max-block-size: calc(100dvh - var(--nav-size) - 2rem);
+    margin: 0;
+    font-size: 0.875rem;
+    border-image-source: none;
+
+    summary {
+      padding-block: 0 0.5rem;
+    }
+
+    .toc-current {
+      display: none;
+    }
+
+    details > ul {
+      position: static;
+      overflow: visible;
+      max-block-size: none;
+      padding: 0;
+      border: none;
+      border-inline-start: 1px solid var(--color-line);
+      border-radius: 0;
+      box-shadow: none;
+    }
+
+    a {
+      padding: 0.25rem 0.75rem;
+      margin-inline-start: -1px;
+    }
+
+    ul ul a {
+      padding-inline-start: 1.5rem;
+    }
   }
 }
 
@@ -812,7 +911,6 @@ kbd {
   .site-header,
   .site-footer,
   .toc,
-  .toc-heading,
   .copy-button,
   .post-nav,
   .gallery-filter,

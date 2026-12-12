@@ -16,12 +16,16 @@
 </script>
 {% endblock head %}
 
+{% block container_class %} post{% endblock container_class %}
+
 {% block content %}
 {%- if page.toc %}
-<h2 id="table-of-contents" class="toc-heading">Table of contents</h2>
-<details class="toc">
-  <summary aria-label="Show table of contents" title="Table of contents">{{<icon name="list"/>}}</summary>
-  <nav aria-labelledby="table-of-contents">
+{#- One table of contents for every screen size. Narrow screens: a bar that sticks below the site
+    header, shows the current section and opens the list over the text. Wide screens: a sidebar
+    next to the text that stays in view. #}
+<nav class="toc" aria-labelledby="toc-title">
+  <details>
+    <summary>{{<icon name="list"/>}}<span id="toc-title" class="toc-title">Contents</span><span class="toc-current"></span>{{<icon name="chevron-right" class="toc-chevron"/>}}</summary>
     <ul role="list">
       {%- for h1 in page.toc %}
       <li><a href="#{{ h1.id }}">{{ h1.title }}</a>
@@ -35,8 +39,10 @@
       </li>
       {%- endfor %}
     </ul>
-  </nav>
-</details>
+  </details>
+</nav>
+{#- The sidebar starts open. This runs before the first paint, so it does not pop open later. #}
+<script>document.querySelector(".toc details").open = matchMedia("(width >= 1124px)").matches;</script>
 {%- endif %}
 <article class="prose">
   {{ page.content | safe }}
@@ -78,21 +84,28 @@
     if (pre.scrollWidth > pre.clientWidth) pre.tabIndex = 0;
   }
 
-  const toc = document.querySelector("details.toc");
+  const toc = document.querySelector(".toc");
   if (toc) {
+    const details = toc.querySelector("details");
     const summary = toc.querySelector("summary");
+    const current = toc.querySelector(".toc-current");
     const tocLinks = [...toc.querySelectorAll("a")];
+    // The sidebar is open by default and the bar closed (same width as in the CSS).
+    const wide = matchMedia("(width >= 1124px)");
+    let sidebar = wide.matches;
+    wide.addEventListener("change", () => { details.open = sidebar = wide.matches; });
 
-    // Opening moves focus into the list (to the current section), closing returns it.
-    toc.addEventListener("toggle", () => {
-      if (toc.open) (toc.querySelector("[aria-current]") ?? tocLinks[0])?.focus({ preventScroll: true });
+    // The bar's list covers the text: opening it moves focus to the current section, and picking
+    // a section, clicking elsewhere or Escape closes it.
+    details.addEventListener("toggle", () => {
+      if (details.open && !sidebar) (toc.querySelector("[aria-current]") ?? tocLinks[0]).focus({ preventScroll: true });
     });
     document.addEventListener("click", ({ target }) => {
-      if (toc.open && !target.closest(".toc summary")) toc.open = false;
+      if (details.open && !sidebar && !summary.contains(target)) details.open = false;
     });
     toc.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && toc.open) {
-        toc.open = false;
+      if (event.key === "Escape" && details.open && !sidebar) {
+        details.open = false;
         summary.focus();
       }
       // Arrow keys move through the list.
@@ -104,16 +117,26 @@
       }
     });
 
-    // Mark the section that is currently being read.
-    const headings = tocLinks.map((link) => document.getElementById(decodeURIComponent(link.hash.slice(1)))).filter(Boolean);
+    // Mark the section that is being read (in the list, and by name in the bar), and keep it in
+    // view when the sidebar list scrolls.
+    const headings = tocLinks.map((link) => document.getElementById(decodeURIComponent(link.hash.slice(1))));
+    let currentLink;
     const markCurrent = () => {
       const line = innerHeight * 0.25;
-      const currentHeading = headings.findLast((heading) => heading.getBoundingClientRect().top <= line);
-      for (const link of tocLinks) {
-        link.hash === `#${currentHeading?.id}` ? link.setAttribute("aria-current", "location") : link.removeAttribute("aria-current");
+      const index = headings.findLastIndex((heading) => heading?.getBoundingClientRect().top <= line);
+      const link = tocLinks[index];
+      if (link === currentLink) return;
+      currentLink?.removeAttribute("aria-current");
+      link?.setAttribute("aria-current", "location");
+      current.textContent = link?.textContent ?? "";
+      currentLink = link;
+      if (link && sidebar && toc.scrollHeight > toc.clientHeight) {
+        const offset = link.getBoundingClientRect().top - toc.getBoundingClientRect().top;
+        if (offset < 0 || offset > toc.clientHeight - link.offsetHeight) toc.scrollTop += offset - toc.clientHeight / 3;
       }
     };
-    addEventListener("scroll", markCurrent, { passive: true });
+    let frame;
+    addEventListener("scroll", () => { frame ||= requestAnimationFrame(() => { frame = 0; markCurrent(); }); }, { passive: true });
     markCurrent();
   }
 
