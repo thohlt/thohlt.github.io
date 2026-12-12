@@ -8,8 +8,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}{{ current_title }}{% if current_title != site_title %} - {{ site_title }}{% endif %}{% endblock title %}</title>
 <meta name="description" content="{% block description %}{{ page?.description or section?.description or config.description }}{% endblock description %}">
-<meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#262626">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)" data-scheme="light">
+<meta name="theme-color" content="#262626" media="(prefers-color-scheme: dark)" data-scheme="dark">
+{#- Apply a saved light/dark choice before the first paint, so the page never flashes in the
+    wrong theme. Without a saved choice the site follows the system setting. #}
+<script>
+  try {
+    const theme = localStorage.getItem("theme");
+    if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+  } catch {}
+</script>
 <meta name="apple-mobile-web-app-title" content="THohlt">
 {%- if current_url %}
 <link rel="canonical" href="{{ current_url | safe }}">
@@ -55,6 +64,15 @@
       {%- if path is starting_with(pat=item.prefix) %} aria-current="{% if path == item.prefix %}page{% else %}true{% endif %}"{% endif %}>{{<icon name={item.icon}/>}}</a>
     {%- endfor %}
     <a href="{{ get_url(path='rss.xml') }}" aria-label="RSS feed" title="RSS feed">{{<icon name="rss"/>}}</a>
+    {#- The theme switcher needs JavaScript, so it stays hidden until the script shows it. #}
+    <button type="button" class="theme-button" popovertarget="theme-menu" aria-label="Theme" title="Theme" hidden>
+      {{<icon name="sun" class="theme-icon-light"/>}}{{<icon name="moon" class="theme-icon-dark"/>}}{{<icon name="computer-desktop" class="theme-icon-system"/>}}
+    </button>
+    <div id="theme-menu" class="theme-menu" popover role="group" aria-label="Theme">
+      <button type="button" data-theme-choice="light" aria-pressed="false">{{<icon name="sun"/>}}Light</button>
+      <button type="button" data-theme-choice="dark" aria-pressed="false">{{<icon name="moon"/>}}Dark</button>
+      <button type="button" data-theme-choice="system" aria-pressed="false">{{<icon name="computer-desktop"/>}}System</button>
+    </div>
   </nav>
 </header>
 <main id="main">
@@ -80,12 +98,60 @@
       <li><a href="mailto:contact@thilohohlt.com" aria-label="E-mail" title="E-mail">{{<icon name="mail"/>}}</a></li>
       {#- <li><a href="" aria-label="LinkedIn" title="LinkedIn">{{<icon name="linkedin"/>}}</a></li> #}
       <li><a href="https://github.com/thohlt" aria-label="GitHub" title="GitHub">{{<icon name="github"/>}}</a></li>
-      <li><a href="https://open.spotify.com/user/31gui3cyqufvz5c6jk3zuxx5zgt4" aria-label="Spotify" title="Spotify">{{<icon name="spotify"/>}}</a></li>
     </ul>
   </div>
 </footer>
 {% block body_scripts %}{% endblock body_scripts %}
 <script type="module">
+  // Theme switcher: light, dark or system (the default). The choice is saved in localStorage
+  // and applied in <head> before the first paint; colours come from light-dark() in the CSS.
+  const root = document.documentElement;
+  const themeButton = document.querySelector(".theme-button");
+  const themeMenu = document.getElementById("theme-menu");
+  const choices = [...themeMenu.querySelectorAll("[data-theme-choice]")];
+  const themeColors = document.querySelectorAll('meta[name="theme-color"]');
+
+  const applyTheme = (choice) => {
+    if (choice === "system") delete root.dataset.theme;
+    else root.dataset.theme = choice;
+    for (const button of choices) button.ariaPressed = String(button.dataset.themeChoice === choice);
+    themeButton.ariaLabel = themeButton.title = `Theme: ${choice[0].toUpperCase()}${choice.slice(1)}`;
+    // The browser UI colour follows a manual choice too.
+    for (const meta of themeColors) {
+      const { scheme } = meta.dataset;
+      meta.media = choice === "system" ? `(prefers-color-scheme: ${scheme})` : choice === scheme ? "all" : "not all";
+    }
+  };
+  const savedTheme = () => root.dataset.theme ?? "system";
+
+  for (const button of choices) {
+    button.addEventListener("click", () => {
+      const choice = button.dataset.themeChoice;
+      try {
+        choice === "system" ? localStorage.removeItem("theme") : localStorage.setItem("theme", choice);
+      } catch {}
+      applyTheme(choice);
+      themeMenu.hidePopover();
+      themeButton.focus();
+    });
+  }
+  // Keep other open tabs in sync.
+  addEventListener("storage", (event) => {
+    if (event.key === "theme") applyTheme(event.newValue ?? "system");
+  });
+  // Opening the menu focuses the current choice.
+  themeMenu.addEventListener("toggle", (event) => {
+    if (event.newState === "open") themeMenu.querySelector('[aria-pressed="true"]')?.focus();
+  });
+  themeMenu.addEventListener("keydown", (event) => {
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    choices.at((choices.indexOf(document.activeElement) + step) % choices.length).focus();
+  });
+  applyTheme(savedTheme());
+  themeButton.hidden = false;
+
   // Press "/" anywhere to search, like on GitHub or MDN.
   addEventListener("keydown", (event) => {
     if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;

@@ -36,25 +36,36 @@
   line-gap-override: 0%;
 }
 
+// Colours: light-dark(light, dark) picks the value for the active color-scheme. The scheme
+// follows the system unless the theme switcher set data-theme on <html>.
 :root {
-  color-scheme: dark;
+  color-scheme: light dark;
   --font-sans: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible Next Fallback", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Menlo, Consolas, monospace;
-  --color-text: #e5e5e5;
-  --color-bg: #262626;
-  --color-bg-hover: #404040;
-  --color-bg-footer: #1f1f1f;
-  --color-bg-backdrop: rgb(38 38 38 / 90%);
+  --color-text: light-dark(#262626, #e5e5e5);
+  --color-bg: light-dark(#fafafa, #262626);
+  --color-bg-hover: light-dark(#e5e5e5, #404040);
+  --color-bg-footer: light-dark(#f0f0f0, #1f1f1f);
+  --color-bg-backdrop: light-dark(rgb(250 250 250 / 90%), rgb(38 38 38 / 90%));
+  --color-bg-code: light-dark(#262626, #404040);
   --color-border: #737373;
-  --color-link: #8ec5ff;
-  --color-text-muted: #b5b5b5;
-  --color-highlight: rgb(142 197 255 / 25%);
+  --color-link: light-dark(#0b57a4, #8ec5ff);
+  --color-text-muted: light-dark(#525252, #b5b5b5);
+  --color-highlight: light-dark(rgb(11 87 164 / 18%), rgb(142 197 255 / 25%));
   --border: 1px solid var(--color-border);
   --underline: 0.1875rem;
   --radius: 0.25rem;
   // Icon (1.5rem) + link padding (2 × 0.5rem) + underline.
   --nav-size: calc(2.5rem + var(--underline));
   --gallery-max: 1440px;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 // Text grows gently with the viewport: 16px on phones, up to 20px on large screens. The rem
@@ -166,12 +177,71 @@ a {
     padding: 0.5rem;
   }
 
+  .theme-button {
+    @extend %icon-link;
+    padding: 0.5rem;
+    background: none;
+    border-inline: none;
+    border-block-start: none;
+    cursor: pointer;
+    anchor-name: --theme-button;
+
+    .icon {
+      display: none;
+    }
+  }
+
   .home {
     margin-inline-end: auto;
 
     svg {
       inline-size: 3rem;
       block-size: 1.5rem;
+    }
+  }
+}
+
+// Only the icon of the active theme choice shows in the nav.
+:root:not([data-theme]) .theme-icon-system,
+:root[data-theme="light"] .theme-icon-light,
+:root[data-theme="dark"] .theme-icon-dark {
+  display: block;
+}
+
+// The menu is a popover anchored below the theme button. Without anchor positioning it falls
+// back to its place in the nav.
+.theme-menu {
+  position-anchor: --theme-button;
+  position-area: block-end span-inline-start;
+  inset: auto;
+  margin: 0;
+  padding: 0.25rem;
+  color: var(--color-text);
+  background-color: var(--color-bg);
+  border: var(--border);
+  border-radius: var(--radius);
+
+  &:popover-open {
+    display: grid;
+  }
+
+  button {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem 0.5rem 0.5rem;
+    background: none;
+    border: none;
+    border-radius: var(--radius);
+    cursor: pointer;
+
+    &:hover {
+      background-color: var(--color-bg-hover);
+    }
+
+    &[aria-pressed="true"] {
+      font-weight: bold;
+      color: var(--color-link);
     }
   }
 }
@@ -245,8 +315,9 @@ h3 {
 pre {
   overflow-x: auto;
   padding: 1rem;
-  // Overrides the inline background colour of the syntax highlighting theme.
-  background-color: var(--color-bg-hover) !important;
+  // Overrides the inline background colour of the syntax highlighting theme. Code stays dark in
+  // the light theme too, because the highlighting colours are made for a dark background.
+  background-color: var(--color-bg-code) !important;
   border-radius: var(--radius);
   font-size: 0.875rem;
 }
@@ -364,6 +435,7 @@ thead tr {
 }
 
 .copy-button {
+  color: var(--color-text);
   position: absolute;
   inset-block-start: 0.5rem;
   inset-inline-end: 0.5rem;
@@ -604,7 +676,7 @@ kbd {
 
     // Expand icon on hover and keyboard focus.
     &::before {
-      content: url("data:image/svg+xml,%3Csvg width='24' height='24' xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23e5e5e5'%3E%3Cpath fill-rule='evenodd' d='M15 3.75a.75.75 0 0 1 .75-.75h4.5a.75.75 0 0 1 .75.75v4.5a.75.75 0 0 1-1.5 0V5.56l-3.97 3.97a.75.75 0 1 1-1.06-1.06l3.97-3.97h-2.69a.75.75 0 0 1-.75-.75Zm-12 0A.75.75 0 0 1 3.75 3h4.5a.75.75 0 0 1 0 1.5H5.56l3.97 3.97a.75.75 0 0 1-1.06 1.06L4.5 5.56v2.69a.75.75 0 0 1-1.5 0v-4.5Zm11.47 11.78a.75.75 0 1 1 1.06-1.06l3.97 3.97v-2.69a.75.75 0 0 1 1.5 0v4.5a.75.75 0 0 1-.75.75h-4.5a.75.75 0 0 1 0-1.5h2.69l-3.97-3.97Zm-4.94-1.06a.75.75 0 0 1 0 1.06L5.56 19.5h2.69a.75.75 0 0 1 0 1.5h-4.5a.75.75 0 0 1-.75-.75v-4.5a.75.75 0 0 1 1.5 0v2.69l3.97-3.97a.75.75 0 0 1 1.06 0Z' clip-rule='evenodd'/%3E%3C/svg%3E") / "";
+      content: url("data:image/svg+xml,%3Csvg width='24' height='24' xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23737373'%3E%3Cpath fill-rule='evenodd' d='M15 3.75a.75.75 0 0 1 .75-.75h4.5a.75.75 0 0 1 .75.75v4.5a.75.75 0 0 1-1.5 0V5.56l-3.97 3.97a.75.75 0 1 1-1.06-1.06l3.97-3.97h-2.69a.75.75 0 0 1-.75-.75Zm-12 0A.75.75 0 0 1 3.75 3h4.5a.75.75 0 0 1 0 1.5H5.56l3.97 3.97a.75.75 0 0 1-1.06 1.06L4.5 5.56v2.69a.75.75 0 0 1-1.5 0v-4.5Zm11.47 11.78a.75.75 0 1 1 1.06-1.06l3.97 3.97v-2.69a.75.75 0 0 1 1.5 0v4.5a.75.75 0 0 1-.75.75h-4.5a.75.75 0 0 1 0-1.5h2.69l-3.97-3.97Zm-4.94-1.06a.75.75 0 0 1 0 1.06L5.56 19.5h2.69a.75.75 0 0 1 0 1.5h-4.5a.75.75 0 0 1-.75-.75v-4.5a.75.75 0 0 1 1.5 0v2.69l3.97-3.97a.75.75 0 0 1 1.06 0Z' clip-rule='evenodd'/%3E%3C/svg%3E") / "";
       position: absolute;
       inset: 0;
       display: grid;
