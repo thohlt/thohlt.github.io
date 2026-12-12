@@ -9,7 +9,7 @@
 <title>{% block title %}{{ current_title }}{% if current_title != site_title %} - {{ site_title }}{% endif %}{% endblock title %}</title>
 <meta name="description" content="{% block description %}{{ page?.description or section?.description or config.description }}{% endblock description %}">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)" data-scheme="light">
+<meta name="theme-color" content="#f4f4f2" media="(prefers-color-scheme: light)" data-scheme="light">
 <meta name="theme-color" content="#262626" media="(prefers-color-scheme: dark)" data-scheme="dark">
 {#- Apply a saved light/dark choice before the first paint, so the page never flashes in the
     wrong theme. Without a saved choice the site follows the system setting. #}
@@ -64,15 +64,6 @@
       {%- if path is starting_with(pat=item.prefix) %} aria-current="{% if path == item.prefix %}page{% else %}true{% endif %}"{% endif %}>{{<icon name={item.icon}/>}}</a>
     {%- endfor %}
     <a href="{{ get_url(path='rss.xml') }}" aria-label="RSS feed" title="RSS feed">{{<icon name="rss"/>}}</a>
-    {#- The theme switcher needs JavaScript, so it stays hidden until the script shows it. #}
-    <button type="button" class="theme-button" popovertarget="theme-menu" aria-label="Theme" title="Theme" hidden>
-      {{<icon name="sun" class="theme-icon-light"/>}}{{<icon name="moon" class="theme-icon-dark"/>}}{{<icon name="computer-desktop" class="theme-icon-system"/>}}
-    </button>
-    <div id="theme-menu" class="theme-menu" popover role="group" aria-label="Theme">
-      <button type="button" data-theme-choice="light" aria-pressed="false">{{<icon name="sun"/>}}Light</button>
-      <button type="button" data-theme-choice="dark" aria-pressed="false">{{<icon name="moon"/>}}Dark</button>
-      <button type="button" data-theme-choice="system" aria-pressed="false">{{<icon name="computer-desktop"/>}}System</button>
-    </div>
   </nav>
 </header>
 <main id="main">
@@ -98,6 +89,17 @@
       <li><a href="mailto:contact@thilohohlt.com" aria-label="E-mail" title="E-mail">{{<icon name="mail"/>}}</a></li>
       {#- <li><a href="" aria-label="LinkedIn" title="LinkedIn">{{<icon name="linkedin"/>}}</a></li> #}
       <li><a href="https://github.com/thohlt" aria-label="GitHub" title="GitHub">{{<icon name="github"/>}}</a></li>
+      <li class="theme-switcher">
+        {#- The theme switcher needs JavaScript, so it stays hidden until the script shows it. #}
+        <button type="button" class="theme-button" popovertarget="theme-menu" aria-label="Theme" title="Theme" hidden>
+          {{<icon name="sun" class="theme-icon-light"/>}}{{<icon name="moon" class="theme-icon-dark"/>}}{{<icon name="computer-desktop" class="theme-icon-system"/>}}
+        </button>
+        <div id="theme-menu" class="theme-menu" popover role="group" aria-label="Theme">
+          <button type="button" data-theme-choice="light" aria-pressed="false">{{<icon name="sun"/>}}Light</button>
+          <button type="button" data-theme-choice="dark" aria-pressed="false">{{<icon name="moon"/>}}Dark</button>
+          <button type="button" data-theme-choice="system" aria-pressed="false">{{<icon name="computer-desktop"/>}}System</button>
+        </div>
+      </li>
     </ul>
   </div>
 </footer>
