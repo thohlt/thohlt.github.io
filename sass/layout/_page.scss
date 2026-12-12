@@ -1,3 +1,8 @@
+@function bar($thickness, $bottom, $strength) {
+  @return linear-gradient(to right, color-mix(in srgb, var(--color-border) #{$strength}, transparent), transparent)
+    left 0 bottom #{$bottom} / 100% #{$thickness} no-repeat;
+}
+
 main {
   flex: 1;
   padding-block: 2rem 4rem;
@@ -9,7 +14,9 @@ main {
   gap: 1rem;
   margin-block-end: 2rem;
   padding-block-end: 2rem;
-  border-block-end: 0.5625rem double var(--color-border);
+  // Four bars that get thinner and lighter downwards, each fading out to the
+  // right. Whole pixels, so they stay crisp.
+  background: bar(4px, 13px, 90%), bar(3px, 8px, 70%), bar(2px, 4px, 50%), bar(1px, 1px, 35%);
 }
 
 .content {

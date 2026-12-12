@@ -17,14 +17,12 @@
   }
 
   a,
-  .theme-button,
-  .menu-button {
+  .theme-button {
     @include nav-item;
     padding: var(--nav-item-padding);
   }
 
-  .theme-button,
-  .menu-button {
+  .theme-button {
     background: none;
     border-inline: none;
     border-block-start: none;
@@ -41,71 +39,19 @@
   }
 }
 
-.menu-button {
-  anchor-name: --menu-button;
-
-  &:has(+ .site-menu [aria-current]) {
-    @include nav-item-active;
-  }
-}
-
-:where(.menu-icon-close),
-.menu-button:has(+ :popover-open) .menu-icon-open {
+// Blog and Photography: icons on narrow screens, text from $nav-labels.
+// The label stays in the link either way, so it is the accessible name.
+.menu-item .icon {
   display: none;
 }
 
-.menu-button:has(+ :popover-open) .menu-icon-close {
-  display: block;
-}
-
-@media (width >= $inline-menu) {
-  .menu-button {
-    display: none;
+@media (width < $nav-labels) {
+  .menu-item .icon {
+    display: block;
   }
 
-  .site-header .site-menu {
-    display: flex;
-    align-self: stretch;
-    position: static;
-    overflow: visible;
-    margin: 0;
-    padding: 0;
-    color: inherit;
-    background: none;
-    border: none;
-  }
-}
-
-.site-menu {
-  @include popover-panel;
-  position-anchor: --menu-button;
-  position-area: block-end span-inline-end;
-  position-try-fallbacks: flip-inline;
-
-  li {
-    display: flex;
-  }
-
-  a {
-    display: flex;
-    flex: 1;
-    align-items: center;
-  }
-
-  .site-header &:popover-open a {
-    padding-inline-end: 2rem;
-    border: none;
-    border-radius: var(--radius);
-
-    &[aria-current] {
-      font-weight: bold;
-      color: var(--color-link);
-      background: none;
-    }
-
-    &:hover {
-      background-color: var(--color-bg-hover);
-    }
+  .menu-label {
+    @include visually-hidden;
   }
 }
 
