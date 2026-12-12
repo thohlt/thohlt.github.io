@@ -348,7 +348,7 @@ thead tr {
 }
 
 // A heading reached through a link (table of contents, anchor) lights up briefly.
-:target {
+.prose :target {
   animation: target-highlight 2s ease-out;
 }
 
@@ -712,28 +712,15 @@ kbd {
 
 // Motion, only for people who have not asked for less of it.
 
+// The photography page is deliberately instant: no fades on the grid or the lightbox, and no
+// smooth scrolling when focus returns to a photo.
 @media (prefers-reduced-motion: no-preference) {
-  html {
+  html:not(:has(.gallery)) {
     scroll-behavior: smooth;
   }
 
-  .gallery a::before,
   .site-footer .social a {
-    transition: opacity 0.3s, color 0.3s, scale 0.3s;
-  }
-
-  .lightbox {
-    transition: opacity 0.2s, display 0.2s allow-discrete, overlay 0.2s allow-discrete;
-
-    &:not([open]) {
-      opacity: 0;
-    }
-  }
-
-  @starting-style {
-    .lightbox[open] {
-      opacity: 0;
-    }
+    transition: color 0.3s, scale 0.3s;
   }
 }
 
