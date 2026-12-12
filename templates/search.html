@@ -1,63 +1,58 @@
 {% extends "base.html" %}
 
+{% block head %}
+<link rel="modulepreload" href="{{ get_url(path='js/fuse-7.5.0.min.mjs') }}">
+<link rel="preload" href="{{ get_url(path='search_index.en.json') }}" as="fetch" crossorigin>
+{% endblock head %}
+
 {% block content %}
-<form class="global-search">
-    <noscript>You currently have JavaScript disabled, which is required to use the search functionality.</noscript>
-    <label for="global-search">Fuzzy search entire <a href="{{ get_url(path='search_index.en.json') }}">website index</a>:</label>
-    <input id="global-search" type="text" placeholder="privacy..." />
-</form>
-<div class="search-results"></div>
+<search class="search">
+  <form role="search">
+    <label for="search-input">Fuzzy search the entire website:</label>
+    <input id="search-input" name="q" type="search" placeholder="privacy..." autocomplete="off" spellcheck="false">
+  </form>
+  <noscript><p>The search needs JavaScript. You can also browse the raw <a href="{{ get_url(path='search_index.en.json') }}">website index</a>.</p></noscript>
+  <div class="search-results" aria-live="polite"></div>
+</search>
 {% endblock content %}
 
 {% block body_scripts %}
 <script type="module">
-    import Fuse from "https://cdn.jsdelivr.net/npm/fuse.js@7.1.0/dist/fuse.mjs"
+  import Fuse from "{{ get_url(path='js/fuse-7.5.0.min.mjs') }}";
 
-    const response = await fetch("/search_index.en.json")
-    const searchIndex = await response.json()
+  const input = document.getElementById("search-input");
+  const output = document.querySelector(".search-results");
+  const index = await fetch("{{ get_url(path='search_index.en.json') }}").then((response) => response.json());
+  const fuse = new Fuse(index, { includeScore: true, ignoreLocation: true, keys: ["title", "description", "body"] });
 
-    const searchInputElement = document.querySelector('input[id="global-search"]')
-    const searchResultsElement = document.querySelector(".search-results")
+  const kind = (url) => /\/blog\/[^/]+\/?$/.test(new URL(url).pathname) ? "Blog post" : "Page";
 
-    searchInputElement.addEventListener("input", e => {
-        const target = e.target
-        const searchValue = target.value.trim().replace(/\s+/g, " ")
+  const render = () => {
+    const query = input.value.trim().replace(/\s+/g, " ");
+    const url = new URL(location.href);
+    query ? url.searchParams.set("q", query) : url.searchParams.delete("q");
+    history.replaceState(null, "", url);
 
-        const searchOptions = {
-            includeScore: true,
-            keys: ["title", "description", "body"]
-        }
-        const fuse = new Fuse(searchIndex, searchOptions)
+    if (!query) return output.replaceChildren();
 
-        const searchResults = fuse.search(searchValue)
+    const results = fuse.search(query);
+    const count = Object.assign(document.createElement("p"), {
+      textContent: `${results.length} result${results.length === 1 ? "" : "s"} found`,
+    });
+    const list = document.createElement("ul");
+    list.append(...results.map(({ item, score }) => {
+      const li = document.createElement("li");
+      const link = Object.assign(document.createElement("a"), { href: item.url, textContent: item.title });
+      const meta = Object.assign(document.createElement("p"), { textContent: `(${kind(item.url)}, score ≈ ${score.toFixed(4)})` });
+      li.append(link, meta);
+      return li;
+    }));
+    output.replaceChildren(count, ...(results.length ? [list] : []));
+  };
 
-        searchResultsElement.innerHTML = ""
-
-        if (searchValue === "") {
-            return
-        }
-
-        const countElement = document.createElement("p")
-        countElement.textContent = `${searchResults.length} result${searchResults.length !== 1 ? "s" : ""} found`
-        searchResultsElement.appendChild(countElement)
-
-        if (searchResults.length > 0) {
-            const ul = document.createElement("ul")
-            for (const result of searchResults) {
-                const li = document.createElement("li")
-                const anchor = document.createElement("a")
-                const p = document.createElement("p")
-                const url = result.item.url
-                const normalizedUrl = url.endsWith("/") ? url.slice(0, -1) : url
-                anchor.href = url
-                anchor.textContent = result.item.title
-                p.textContent = `(${normalizedUrl.includes("/blog") && !normalizedUrl.endsWith("/blog") ? "Blog post" : "Page"}, score ≈ ${result.score.toFixed(4)})`
-                li.appendChild(anchor)
-                li.appendChild(p)
-                ul.appendChild(li)
-            }
-            searchResultsElement.appendChild(ul)
-        }
-    })
+  input.form.addEventListener("submit", (event) => event.preventDefault());
+  input.addEventListener("input", render);
+  input.value = new URLSearchParams(location.search).get("q") ?? "";
+  render();
 </script>
 {% endblock body_scripts %}

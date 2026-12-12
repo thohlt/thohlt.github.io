@@ -1,17 +1,17 @@
 {% extends "base.html" %}
 
-{% block title %}404: Not found - Thilo Hohlt{% endblock title %}
+{% block title %}404: Not found - {{ config.title }}{% endblock title %}
 {% block description %}Requested page not found.{% endblock description %}
+{% block head %}
+<meta name="robots" content="noindex">
+{% endblock head %}
 {% block header %}404: Not found{% endblock header %}
 
 {% block content %}
-<p>
-    The file associated with the requested path (<code id="requested-path">this URL</code>) could not be found.
-</p>
+<p>The file associated with the requested path (<code id="requested-path">this URL</code>) could not be found.</p>
+<p><a href="{{ get_url(path='@/_index.md') }}">Go to the home page</a> or <a href="{{ get_url(path='@/search/index.md') }}">search the website</a>.</p>
 {% endblock content %}
 
 {% block body_scripts %}
-<script type="module">
-    document.getElementById("requested-path").textContent = window.location.pathname
-</script>
+<script>document.getElementById("requested-path").textContent = location.pathname;</script>
 {% endblock body_scripts %}

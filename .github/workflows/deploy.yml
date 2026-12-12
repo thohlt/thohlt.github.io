@@ -1,17 +1,41 @@
 name: Deploy to GitHub Pages
+
 on:
   push:
-    branches:
-      - main
+    branches: [main]
+  # Rebuild on January 1st, so the copyright year in the footer stays current.
+  schedule:
+    - cron: "0 3 1 1 *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: deploy
+  cancel-in-progress: true
+
 jobs:
-  build:
+  deploy:
     name: Publish site
     runs-on: ubuntu-latest
     steps:
       - name: Checkout main
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
+
+      # Git LFS bandwidth is metered, so keep the photos in the Actions cache
+      # and only download the ones that changed.
+      - name: List LFS objects
+        run: git lfs ls-files --long | cut -d ' ' -f1 | sort > .lfs-assets-id
+      - name: Restore LFS cache
+        uses: actions/cache@v6
         with:
-          lfs: true
+          path: .git/lfs
+          key: lfs-${{ hashFiles('.lfs-assets-id') }}
+          restore-keys: lfs-
+      - name: Pull LFS objects
+        run: git lfs pull
+
       - name: Build and deploy
         uses: shalzz/zola-deploy-action@v0.23.6
         env:

@@ -1,0 +1,8 @@
+{
+  "extends": ["html-validate:standard", "html-validate:a11y"],
+  "rules": {
+    "valid-id": ["error", { "relaxed": true }],
+    "no-redundant-role": "off",
+    "wcag/h32": "off"
+  }
+}

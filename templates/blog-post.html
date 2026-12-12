@@ -1,39 +1,67 @@
 {% extends "base.html" %}
 
+{% block head %}
+<script type="application/ld+json">
+{{ {
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": page.title,
+  "description": page.description,
+  "datePublished": page.date,
+  "dateModified": page.updated or page.date,
+  "author": [{"@type": "Person", "name": author, "url": config.base_url} for author in page.authors],
+  "url": page.permalink,
+  "mainEntityOfPage": page.permalink,
+} | json_encode | safe }}
+</script>
+{% endblock head %}
+
 {% block content %}
-{% if page.toc %}
-<h2 id="table-of-contents">
-    <a class="zola-anchor" href="#table-of-contents" aria-label="Anchor link for: table-of-contents">Table of
-        contents</a>
-</h2>
-<details class="table-of-contents">
-    <summary title="Table of Contents">
-        <svg width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
-            <title>Table of Contents</title>
-            <path fill-rule="evenodd"
-                d="M2.625 6.75a1.125 1.125 0 1 1 2.25 0 1.125 1.125 0 0 1-2.25 0Zm4.875 0A.75.75 0 0 1 8.25 6h12a.75.75 0 0 1 0 1.5h-12a.75.75 0 0 1-.75-.75ZM2.625 12a1.125 1.125 0 1 1 2.25 0 1.125 1.125 0 0 1-2.25 0ZM7.5 12a.75.75 0 0 1 .75-.75h12a.75.75 0 0 1 0 1.5h-12A.75.75 0 0 1 7.5 12Zm-4.875 5.25a1.125 1.125 0 1 1 2.25 0 1.125 1.125 0 0 1-2.25 0Zm4.875 0a.75.75 0 0 1 .75-.75h12a.75.75 0 0 1 0 1.5h-12a.75.75 0 0 1-.75-.75Z"
-                clip-rule="evenodd" />
-        </svg>
-    </summary>
-    <ul>
-        {% for h1 in page.toc %}
-        <li>
-            <a href="{{ h1.permalink | safe }}">{{ h1.title }}</a>
-            {% if h1.children %}
-            <ul>
-                {% for h2 in h1.children %}
-                <li>
-                    <a href="{{ h2.permalink | safe }}">{{ h2.title }}</a>
-                </li>
-                {% endfor %}
-            </ul>
-            {% endif %}
-        </li>
-        {% endfor %}
+{%- if page.toc %}
+<h2 id="table-of-contents" class="toc-heading">Table of contents</h2>
+<details class="toc">
+  <summary aria-label="Show table of contents" title="Table of contents">{{<icon name="list"/>}}</summary>
+  <nav aria-labelledby="table-of-contents">
+    <ul role="list">
+      {%- for h1 in page.toc %}
+      <li><a href="#{{ h1.id }}">{{ h1.title }}</a>
+        {%- if h1.children %}
+        <ul role="list">
+          {%- for h2 in h1.children %}
+          <li><a href="#{{ h2.id }}">{{ h2.title }}</a></li>
+          {%- endfor %}
+        </ul>
+        {%- endif %}
+      </li>
+      {%- endfor %}
     </ul>
+  </nav>
 </details>
-{% endif %}
-<article class="blog-post-content">
-    {{ page.content | safe }}
+{%- endif %}
+<article class="prose">
+  {{ page.content | safe }}
 </article>
 {% endblock content %}
+
+{% block body_scripts %}
+<script type="module">
+  // Code blocks that scroll sideways must be reachable with the keyboard (WCAG 2.1.1).
+  for (const pre of document.querySelectorAll(".prose pre")) {
+    if (pre.scrollWidth > pre.clientWidth) pre.tabIndex = 0;
+  }
+
+  // Close the sticky table of contents after picking an entry, on outside clicks and on Escape.
+  const toc = document.querySelector("details.toc");
+  if (toc) {
+    document.addEventListener("click", ({ target }) => {
+      if (toc.open && !target.closest(".toc summary")) toc.open = false;
+    });
+    toc.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && toc.open) {
+        toc.open = false;
+        toc.querySelector("summary").focus();
+      }
+    });
+  }
+</script>
+{% endblock body_scripts %}
