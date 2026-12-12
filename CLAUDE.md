@@ -46,6 +46,24 @@ Templates use Tera v2, which is stricter than v1:
 - Site-wide: `/` opens or focuses the search, smooth scrolling (unless reduced motion), print styles, and the 404 page suggests a search built from the broken URL.
 - RSS goes to `rss.xml`, using `title`/`description` from `zola.toml`.
 
+### Fonts
+
+Self-hosted in `static/fonts/` under the SIL Open Font License (licence files next to them): Atkinson Hyperlegible Next (body, by the Braille Institute, made for legibility) and JetBrains Mono (code; it has the box-drawing characters used in terminal output). The `@font-face` rules and metric-adjusted fallbacks are at the top of `sass/style.scss`, and `base.html` preloads the regular body font. Root font size is fluid: `clamp(100%, 0.8rem + 0.4vw, 125%)`, so 16px on phones and up to 20px on large screens; layout sizes are in rem/ch and scale with it.
+
+The variable TTFs from [google/fonts](https://github.com/google/fonts) were cut down with fontTools (`pip install fonttools brotli`):
+
+```sh
+U="U+0020-007E,U+00A0-00FF,U+0131,U+0152-0153,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2190-2193,U+2212,U+2248,U+FFFD"
+fonttools varLib.instancer "AtkinsonHyperlegibleNext[wght].ttf" wght=400:700 -o next.ttf
+fonttools varLib.instancer "AtkinsonHyperlegibleNext-Italic[wght].ttf" wght=400:700 -o next-italic.ttf
+fonttools varLib.instancer "JetBrainsMono[wght].ttf" wght=400 -o mono.ttf
+pyftsubset next.ttf --unicodes="$U" --flavor=woff2 --layout-features='kern,liga,calt,ccmp,locl,mark,mkmk' --output-file=atkinson-hyperlegible-next.woff2
+pyftsubset next-italic.ttf --unicodes="$U" --flavor=woff2 --layout-features='kern,liga,calt,ccmp,locl,mark,mkmk' --output-file=atkinson-hyperlegible-next-italic.woff2
+pyftsubset mono.ttf --unicodes="$U,U+2500-257F" --flavor=woff2 --layout-features='kern,ccmp,locl,mark,mkmk' --output-file=jetbrains-mono.woff2
+```
+
+If a post needs characters outside this range, add them to `U` and run the commands again.
+
 ### Photography gallery
 
 - Originals: `static/photography/DSC*.JPG`. WebP versions: `static/photography/optimized/DSC*.WEBP`. Both are stored in **Git LFS** (see `.gitattributes`), and CI checks out with `lfs: true`.
