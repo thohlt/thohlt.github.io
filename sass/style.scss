@@ -9,6 +9,8 @@
   --color-bg-backdrop: rgb(38 38 38 / 90%);
   --color-border: #737373;
   --color-link: #8ec5ff;
+  --color-text-muted: #b5b5b5;
+  --color-highlight: rgb(142 197 255 / 25%);
   --border: 1px solid var(--color-border);
   --underline: 0.1875rem;
   --radius: 0.25rem;
@@ -231,7 +233,7 @@ thead tr {
   }
 
   // The date comes after the title in the markup, but is shown above it.
-  time {
+  .post-meta {
     order: -1;
   }
 }
@@ -267,6 +269,75 @@ thead tr {
 
 :where(.prose > * + *) {
   margin-block-start: 1rem;
+}
+
+// A heading reached through a link (table of contents, anchor) lights up briefly.
+:target {
+  animation: target-highlight 2s ease-out;
+}
+
+@keyframes target-highlight {
+  from {
+    background-color: var(--color-highlight);
+    box-shadow: 0 0 0 0.5rem var(--color-highlight);
+  }
+}
+
+.code-block {
+  position: relative;
+}
+
+.copy-button {
+  position: absolute;
+  inset-block-start: 0.5rem;
+  inset-inline-end: 0.5rem;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.75rem;
+  background-color: var(--color-bg);
+  border: var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  opacity: 0.8;
+
+  &:hover,
+  &:focus-visible {
+    opacity: 1;
+    background-color: var(--color-bg-hover);
+  }
+}
+
+.post-nav {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 25ch), 1fr));
+  gap: 1rem;
+  margin-block-start: 4rem;
+  padding-block-start: 2rem;
+  border-block-start: var(--border);
+
+  a {
+    display: grid;
+    gap: 0.25rem;
+    padding: 1rem;
+    border: var(--border);
+    border-radius: var(--radius);
+    text-decoration: none;
+
+    &:hover {
+      background-color: var(--color-bg-hover);
+    }
+
+    &[rel="next"] {
+      grid-column: -2;
+      text-align: end;
+    }
+  }
+
+  span {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--color-text-muted);
+  }
 }
 
 .toc-heading {
@@ -315,6 +386,11 @@ thead tr {
     &:hover {
       background-color: var(--color-bg-hover);
     }
+
+    &[aria-current] {
+      font-weight: bold;
+      background-color: var(--color-bg-hover);
+    }
   }
 }
 
@@ -357,18 +433,85 @@ thead tr {
   }
 }
 
-.search-results {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  margin-block-start: 1rem;
+// Form controls shared by the search field and the gallery filter.
+select {
+  padding: 0.25rem 0.5rem;
+  background-color: var(--color-bg);
+  border: var(--border);
+  border-radius: var(--radius);
+}
 
-  p {
-    font-style: italic;
+.search-hint,
+.search-status,
+.gallery-count {
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+}
+
+.search-status {
+  margin-block: 2rem 1rem;
+}
+
+.search-results {
+  display: grid;
+  gap: 1.5rem;
+
+  li {
+    display: grid;
+    gap: 0.25rem;
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 1.125rem;
   }
 }
 
+.search-kind {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-text-muted);
+}
+
+.search-excerpt {
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+}
+
+mark {
+  color: var(--color-text);
+  background-color: var(--color-highlight);
+  border-radius: 0.125rem;
+}
+
+kbd {
+  padding: 0 0.25rem;
+  font-family: inherit;
+  border: var(--border);
+  border-block-end-width: 2px;
+  border-radius: var(--radius);
+}
+
 // Photography
+
+.gallery-filter:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+  margin-block-end: 1rem;
+
+  label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+}
+
+.gallery-count {
+  margin-inline-start: auto;
+}
 
 .gallery {
   display: grid;
@@ -407,6 +550,8 @@ thead tr {
 }
 
 .lightbox {
+  // Horizontal swipes are handled by the script.
+  touch-action: pan-y pinch-zoom;
   max-inline-size: none;
   max-block-size: none;
   padding: 0;
@@ -492,6 +637,10 @@ thead tr {
 // Motion, only for people who have not asked for less of it.
 
 @media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+
   .gallery a::before,
   .site-footer .social a {
     transition: opacity 0.3s, color 0.3s, scale 0.3s;
@@ -509,5 +658,59 @@ thead tr {
     .lightbox[open] {
       opacity: 0;
     }
+  }
+}
+
+// Print: plain black on white, no navigation, and link targets written out.
+
+@media print {
+  :root {
+    color-scheme: light;
+    --color-text: #000;
+    --color-text-muted: #444;
+    --color-bg: #fff;
+    --color-bg-hover: #f2f2f2;
+    --color-bg-footer: #fff;
+    --color-link: #000;
+  }
+
+  .skip-link,
+  .site-header,
+  .site-footer,
+  .toc,
+  .toc-heading,
+  .copy-button,
+  .post-nav,
+  .gallery-filter,
+  .search form {
+    display: none;
+  }
+
+  pre {
+    white-space: pre-wrap;
+    border: var(--border);
+
+    // The syntax colours are made for a dark background.
+    &,
+    * {
+      color: #000 !important;
+    }
+  }
+
+  .prose a[href^="http"]::after {
+    content: " (" attr(href) ")";
+    font-size: 0.875em;
+    overflow-wrap: anywhere;
+  }
+
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+
+  pre,
+  img,
+  tr {
+    break-inside: avoid;
   }
 }

@@ -41,27 +41,89 @@
 <article class="prose">
   {{ page.content | safe }}
 </article>
+{%- if page.lower or page.higher %}
+<nav class="post-nav" aria-label="More posts">
+  {%- if page.higher %}
+  <a href="{{ page.higher.permalink | safe }}" rel="prev"><span>Older post</span>{{ page.higher.title }}</a>
+  {%- endif %}
+  {%- if page.lower %}
+  <a href="{{ page.lower.permalink | safe }}" rel="next"><span>Newer post</span>{{ page.lower.title }}</a>
+  {%- endif %}
+</nav>
+{%- endif %}
 {% endblock content %}
 
 {% block body_scripts %}
 <script type="module">
-  // Code blocks that scroll sideways must be reachable with the keyboard (WCAG 2.1.1).
-  for (const pre of document.querySelectorAll(".prose pre")) {
+  const prose = document.querySelector(".prose");
+
+  // Code blocks: a copy button, and keyboard access when they scroll sideways (WCAG 2.1.1).
+  for (const pre of prose.querySelectorAll("pre")) {
+    const wrapper = Object.assign(document.createElement("div"), { className: "code-block" });
+    const button = Object.assign(document.createElement("button"), {
+      type: "button", className: "copy-button", textContent: "Copy",
+    });
+    button.setAttribute("aria-label", "Copy code");
+    button.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(pre.innerText.trimEnd());
+        button.textContent = "Copied";
+      } catch {
+        button.textContent = "Copy failed";
+      }
+      setTimeout(() => { button.textContent = "Copy"; }, 2000);
+    });
+    pre.replaceWith(wrapper);
+    wrapper.append(pre, button);
     if (pre.scrollWidth > pre.clientWidth) pre.tabIndex = 0;
   }
 
-  // Close the sticky table of contents after picking an entry, on outside clicks and on Escape.
   const toc = document.querySelector("details.toc");
   if (toc) {
+    const summary = toc.querySelector("summary");
+    const tocLinks = [...toc.querySelectorAll("a")];
+
+    // Opening moves focus into the list (to the current section), closing returns it.
+    toc.addEventListener("toggle", () => {
+      if (toc.open) (toc.querySelector("[aria-current]") ?? tocLinks[0])?.focus({ preventScroll: true });
+    });
     document.addEventListener("click", ({ target }) => {
       if (toc.open && !target.closest(".toc summary")) toc.open = false;
     });
     toc.addEventListener("keydown", (event) => {
       if (event.key === "Escape" && toc.open) {
         toc.open = false;
-        toc.querySelector("summary").focus();
+        summary.focus();
+      }
+      // Arrow keys move through the list.
+      const index = tocLinks.indexOf(document.activeElement);
+      const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+      if (index !== -1 && step) {
+        event.preventDefault();
+        tocLinks.at((index + step) % tocLinks.length).focus();
       }
     });
+
+    // Mark the section that is currently being read.
+    const headings = tocLinks.map((link) => document.getElementById(decodeURIComponent(link.hash.slice(1)))).filter(Boolean);
+    const markCurrent = () => {
+      const line = innerHeight * 0.25;
+      const currentHeading = headings.findLast((heading) => heading.getBoundingClientRect().top <= line);
+      for (const link of tocLinks) {
+        link.hash === `#${currentHeading?.id}` ? link.setAttribute("aria-current", "location") : link.removeAttribute("aria-current");
+      }
+    };
+    addEventListener("scroll", markCurrent, { passive: true });
+    markCurrent();
   }
+
+  // Jumping to a section highlights its heading briefly (see :target in the CSS). Clicking the
+  // same link again replays the highlight.
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest('a[href^="#"]');
+    const target = link && document.getElementById(decodeURIComponent(link.hash.slice(1)));
+    if (!target || location.hash !== link.hash) return;
+    target.getAnimations().forEach((animation) => { animation.cancel(); animation.play(); });
+  });
 </script>
 {% endblock body_scripts %}

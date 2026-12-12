@@ -8,11 +8,13 @@
 {% block content %}
 <search class="search">
   <form role="search">
-    <label for="search-input">Fuzzy search the entire website:</label>
-    <input id="search-input" name="q" type="search" placeholder="privacy..." autocomplete="off" spellcheck="false">
+    <label for="search-input">Search all blog posts and pages</label>
+    <input id="search-input" name="q" type="search" placeholder="For example: privacy, NixOS, email" autocomplete="off" spellcheck="false" autofocus aria-describedby="search-hint">
+    <p id="search-hint" class="search-hint">Results update as you type. Small typos are fine. Press <kbd>/</kbd> on any page to come back here.</p>
   </form>
   <noscript><p>The search needs JavaScript. You can also browse the raw <a href="{{ get_url(path='search_index.en.json') }}">website index</a>.</p></noscript>
-  <div class="search-results" aria-live="polite"></div>
+  <p class="search-status" role="status"></p>
+  <ol class="search-results" role="list"></ol>
 </search>
 {% endblock content %}
 
@@ -21,11 +23,57 @@
   import Fuse from "{{ get_url(path='js/fuse-7.5.0.min.mjs') }}";
 
   const input = document.getElementById("search-input");
-  const output = document.querySelector(".search-results");
+  const status = document.querySelector(".search-status");
+  const list = document.querySelector(".search-results");
   const index = await fetch("{{ get_url(path='search_index.en.json') }}").then((response) => response.json());
-  const fuse = new Fuse(index, { includeScore: true, ignoreLocation: true, keys: ["title", "description", "body"] });
+  const fuse = new Fuse(index, {
+    keys: [{ name: "title", weight: 3 }, { name: "description", weight: 2 }, "body"],
+    includeMatches: true,
+    ignoreLocation: true,
+    threshold: 0.35,
+    minMatchCharLength: 2,
+  });
 
   const kind = (url) => /\/blog\/[^/]+\/?$/.test(new URL(url).pathname) ? "Blog post" : "Page";
+
+  // Fuzzy matches come back as many tiny ranges. Join ranges with small gaps and drop the
+  // tiny leftovers, so whole words light up instead of single letters.
+  const tidy = (ranges = []) => ranges
+    .toSorted((a, b) => a[0] - b[0])
+    .reduce((merged, [start, end]) => {
+      const previous = merged.at(-1);
+      if (previous && start - previous[1] <= 3) previous[1] = Math.max(previous[1], end);
+      else merged.push([start, end]);
+      return merged;
+    }, [])
+    .filter(([start, end]) => end - start >= 2);
+
+  // Text with the matched ranges wrapped in <mark>, built from DOM nodes (no innerHTML).
+  const highlight = (text, ranges = [], offset = 0) => {
+    const nodes = [];
+    let last = 0;
+    for (const [start, end] of tidy(ranges)) {
+      const from = start - offset;
+      const to = end - offset + 1;
+      if (to - from < 2 || from < last || to > text.length) continue;
+      nodes.push(text.slice(last, from), Object.assign(document.createElement("mark"), { textContent: text.slice(from, to) }));
+      last = to;
+    }
+    nodes.push(text.slice(last));
+    return nodes;
+  };
+
+  // A short excerpt around the longest match in the page text.
+  const excerpt = (body, ranges) => {
+    const [start, end] = ranges.reduce((best, range) => (range[1] - range[0] > best[1] - best[0] ? range : best));
+    const from = Math.max(0, body.lastIndexOf(" ", Math.max(0, start - 60)) + 1);
+    const to = Math.min(body.length, body.indexOf(" ", end + 80) === -1 ? body.length : body.indexOf(" ", end + 80));
+    const text = body.slice(from, to).replace(/\s+/g, " ");
+    const inside = ranges.filter(([a, b]) => a >= from && b < to && b - a >= 1);
+    // Whitespace was collapsed, so only highlight when the excerpt kept its length.
+    const nodes = text.length === to - from ? highlight(text, inside, from) : [text];
+    return [from > 0 ? "…" : "", ...nodes, to < body.length ? "…" : ""];
+  };
 
   const render = () => {
     const query = input.value.trim().replace(/\s+/g, " ");
@@ -33,24 +81,44 @@
     query ? url.searchParams.set("q", query) : url.searchParams.delete("q");
     history.replaceState(null, "", url);
 
-    if (!query) return output.replaceChildren();
+    if (!query) {
+      status.textContent = "";
+      return list.replaceChildren();
+    }
 
     const results = fuse.search(query);
-    const count = Object.assign(document.createElement("p"), {
-      textContent: `${results.length} result${results.length === 1 ? "" : "s"} found`,
-    });
-    const list = document.createElement("ul");
-    list.append(...results.map(({ item, score }) => {
+    status.textContent = results.length
+      ? `${results.length} ${results.length === 1 ? "result" : "results"} for “${query}”, best match first`
+      : `Nothing found for “${query}”. Try a shorter or different word.`;
+
+    list.replaceChildren(...results.map(({ item, matches }) => {
+      const match = (key) => matches.find((m) => m.key === key)?.indices;
       const li = document.createElement("li");
-      const link = Object.assign(document.createElement("a"), { href: item.url, textContent: item.title });
-      const meta = Object.assign(document.createElement("p"), { textContent: `(${kind(item.url)}, score ≈ ${score.toFixed(4)})` });
-      li.append(link, meta);
+      const label = Object.assign(document.createElement("span"), { className: "search-kind", textContent: kind(item.url) });
+      const link = Object.assign(document.createElement("a"), { href: item.url });
+      link.append(...highlight(item.title, match("title")));
+      const title = document.createElement("h2");
+      title.append(link);
+      li.append(label, title);
+      if (item.description) {
+        const description = document.createElement("p");
+        description.append(...highlight(item.description, match("description")));
+        li.append(description);
+      }
+      const bodyMatch = match("body");
+      if (bodyMatch && !match("title") && !match("description")) {
+        const snippet = Object.assign(document.createElement("p"), { className: "search-excerpt" });
+        snippet.append(...excerpt(item.body, bodyMatch));
+        li.append(snippet);
+      }
       return li;
     }));
-    output.replaceChildren(count, ...(results.length ? [list] : []));
   };
 
-  input.form.addEventListener("submit", (event) => event.preventDefault());
+  input.form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    list.querySelector("a")?.focus();
+  });
   input.addEventListener("input", render);
   input.value = new URLSearchParams(location.search).get("q") ?? "";
   render();

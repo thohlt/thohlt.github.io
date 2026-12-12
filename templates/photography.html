@@ -3,11 +3,39 @@
 {% block container_class %} container-wide{% endblock container_class %}
 
 {% block content %}
+{%- set photos = page.extra.photos | reverse %}
+{%- set countries = [photo.caption | split(pat=", ") | last for photo in photos] | unique | sort %}
+{%- set years = [photo.year for photo in photos] | unique | sort | reverse %}
+
+{#- The filter needs JavaScript, so it stays hidden until the script shows it.
+    The year filter only appears once there is more than one year to choose from. -#}
+<form class="gallery-filter" hidden>
+  <label>Country
+    <select name="country">
+      <option value="">All countries</option>
+      {%- for country in countries %}
+      <option value="{{ country }}">{{ country }}</option>
+      {%- endfor %}
+    </select>
+  </label>
+  {%- if years | length > 1 %}
+  <label>Year
+    <select name="year">
+      <option value="">All years</option>
+      {%- for year in years %}
+      <option value="{{ year }}">{{ year }}</option>
+      {%- endfor %}
+    </select>
+  </label>
+  {%- endif %}
+  <p class="gallery-count" role="status"></p>
+</form>
+
 {#- Newest photos sit at the bottom of the front matter, so show the list reversed.
     Each grid image is a small thumbnail Zola makes at build time. The large version is the
     committed WebP from optimize-images.sh; if that file is missing, Zola makes it from the JPG. -#}
 <ul class="gallery" role="list">
-  {%- for photo in page.extra.photos | reverse %}
+  {%- for photo in photos %}
   {%- set stem = photo.file | replace(from=".JPG", to="") %}
   {%- set webp = "photography/optimized/" ~ stem ~ ".WEBP" %}
   {%- set meta = get_image_metadata(path=webp, allow_missing=true) %}
@@ -21,7 +49,7 @@
   {%- set small = resize_image(path=source, width=480, op="fit_width", format="webp", quality=70) %}
   {%- set medium = resize_image(path=source, width=960, op="fit_width", format="webp", quality=70) %}
   {%- set label = photo.caption ~ ", " ~ photo.year %}
-  <li>
+  <li data-country="{{ photo.caption | split(pat=', ') | last }}" data-year="{{ photo.year }}">
     <a id="{{ stem | replace(from='DSC', to='') }}" href="{{ large.url | safe }}"
       data-width="{{ large.width }}" data-height="{{ large.height }}"
       data-caption="{{ label }}" data-original="{{ get_url(path='photography/' ~ photo.file) }}">
@@ -36,50 +64,100 @@
 
 <dialog id="lightbox" class="lightbox" aria-label="Photo viewer">
   <figure>
-    <figcaption><span></span> | <a>Original</a></figcaption>
+    <figcaption><span class="lightbox-caption"></span> <span class="lightbox-position"></span> | <a>Original</a></figcaption>
   </figure>
   <button type="button" class="lightbox-close" command="close" commandfor="lightbox" aria-label="Close" title="Close (Esc)" autofocus>{{<icon name="close"/>}}</button>
-  <button type="button" class="lightbox-prev" aria-label="Previous photo" title="Previous photo">{{<icon name="chevron-left"/>}}</button>
-  <button type="button" class="lightbox-next" aria-label="Next photo" title="Next photo">{{<icon name="chevron-right"/>}}</button>
+  <button type="button" class="lightbox-prev" aria-label="Previous photo" title="Previous photo (←)">{{<icon name="chevron-left"/>}}</button>
+  <button type="button" class="lightbox-next" aria-label="Next photo" title="Next photo (→)">{{<icon name="chevron-right"/>}}</button>
 </dialog>
 {% endblock content %}
 
 {% block body_scripts %}
 <script type="module">
-  const links = [...document.querySelectorAll(".gallery a")];
+  const gallery = document.querySelector(".gallery");
+  const items = [...gallery.children];
+  const filter = document.querySelector(".gallery-filter");
+  const count = filter.querySelector(".gallery-count");
   const dialog = document.querySelector(".lightbox");
-  const image = new Image();
-  dialog.querySelector("figure").prepend(image);
-  const caption = dialog.querySelector("figcaption span");
+  const figure = dialog.querySelector("figure");
+  const caption = dialog.querySelector(".lightbox-caption");
+  const position = dialog.querySelector(".lightbox-position");
   const original = dialog.querySelector("figcaption a");
   const [close, prev, next] = dialog.querySelectorAll("button");
+  let links = [];
   let current = -1;
+
+  // Filter
+
+  const applyFilter = () => {
+    const params = new URLSearchParams(location.search);
+    for (const select of filter.querySelectorAll("select")) {
+      select.value ? params.set(select.name, select.value) : params.delete(select.name);
+    }
+    const country = params.get("country");
+    const year = params.get("year");
+    for (const item of items) {
+      item.hidden = Boolean((country && item.dataset.country !== country) || (year && item.dataset.year !== year));
+    }
+    links = items.filter((item) => !item.hidden).map((item) => item.firstElementChild);
+    count.textContent = links.length === items.length
+      ? `${items.length} photos`
+      : `Showing ${links.length} of ${items.length} photos`;
+    history.replaceState(null, "", location.pathname + (params.size ? `?${params}` : "") + location.hash);
+  };
+
+  // Restore the filter from the URL, so a filtered view can be shared.
+  const initial = new URLSearchParams(location.search);
+  for (const select of filter.querySelectorAll("select")) {
+    const value = initial.get(select.name);
+    if ([...select.options].some((option) => option.value === value)) select.value = value;
+  }
+  filter.addEventListener("change", applyFilter);
+  filter.addEventListener("submit", (event) => event.preventDefault());
+  filter.hidden = false;
+  applyFilter();
+
+  // Lightbox
 
   const show = (index) => {
     const link = links[index];
     if (!link) return;
     current = index;
     const { width, height, caption: text, original: href } = link.dataset;
-    // The cached thumbnail stays visible as a background until the large photo has loaded.
-    image.style.backgroundImage = `url("${link.querySelector("img").currentSrc}")`;
+
+    // A fresh <img> for every photo, so the previous photo can never flash. It starts with the
+    // thumbnail (already in the cache) and switches to the large photo once that has decoded.
+    const image = new Image(+width, +height);
+    image.alt = text;
     image.style.setProperty("--ratio", width / height);
-    Object.assign(image, { src: link.href, width, height, alt: text });
+    const thumbnail = link.querySelector("img").currentSrc;
+    image.src = thumbnail || link.href;
+    figure.querySelector("img")?.remove();
+    figure.prepend(image);
+    if (thumbnail) {
+      const large = new Image();
+      large.src = link.href;
+      const swap = () => { image.src = large.src; };
+      large.decode().then(swap, swap);
+    }
+
     caption.textContent = text;
+    position.textContent = `(${index + 1} of ${links.length})`;
     original.href = href;
     prev.disabled = index === 0;
     next.disabled = index === links.length - 1;
     if (document.activeElement?.disabled) close.focus();
-    history.replaceState(null, "", `#${link.id}`);
-    // Warm the cache for the neighbours, so arrow keys feel instant.
+    history.replaceState(null, "", `${location.pathname}${location.search}#${link.id}`);
+    // Warm the cache for the neighbours, so the arrow keys feel instant.
     for (const neighbour of [links[index - 1], links[index + 1]]) {
       if (neighbour) new Image().src = neighbour.href;
     }
     if (!dialog.open) dialog.showModal();
   };
 
-  document.querySelector(".gallery").addEventListener("click", (event) => {
+  gallery.addEventListener("click", (event) => {
     const link = event.target.closest("a");
-    if (!link || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     show(links.indexOf(link));
   });
@@ -90,8 +168,23 @@
   if (!("command" in HTMLButtonElement.prototype)) close.addEventListener("click", () => dialog.close());
 
   dialog.addEventListener("keydown", (event) => {
-    if (event.key === "ArrowLeft") show(current - 1);
-    if (event.key === "ArrowRight") show(current + 1);
+    const target = { ArrowLeft: current - 1, ArrowRight: current + 1, Home: 0, End: links.length - 1 }[event.key];
+    if (target === undefined) return;
+    event.preventDefault();
+    show(target);
+  });
+
+  // Swipe left or right on touch screens.
+  let start = null;
+  dialog.addEventListener("pointerdown", (event) => {
+    if (event.pointerType !== "mouse") start = { x: event.clientX, y: event.clientY };
+  });
+  dialog.addEventListener("pointerup", (event) => {
+    if (!start) return;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    start = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) show(current + (dx < 0 ? 1 : -1));
   });
 
   // Clicks on the backdrop land on the dialog element itself.
