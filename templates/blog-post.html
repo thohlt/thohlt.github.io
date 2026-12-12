@@ -60,24 +60,37 @@
 {% endblock content %}
 
 {% block body_scripts %}
+<template id="copy-icons">{{<icon name="clipboard"/>}}{{<icon name="clipboard-check"/>}}</template>
+<p class="copy-status visually-hidden" role="status"></p>
 <script type="module">
   const prose = document.querySelector(".prose");
 
   // Code blocks: a copy button, and keyboard access when they scroll sideways (WCAG 2.1.1).
+  const [copyIcon, copiedIcon] = document.getElementById("copy-icons").content.children;
+  const status = document.querySelector(".copy-status");
   for (const pre of prose.querySelectorAll("pre")) {
     const wrapper = Object.assign(document.createElement("div"), { className: "code-block" });
     const button = Object.assign(document.createElement("button"), {
-      type: "button", className: "copy-button", textContent: "Copy",
+      type: "button", className: "copy-button", title: "Copy code",
     });
-    button.setAttribute("aria-label", "Copy code");
+    button.ariaLabel = "Copy code";
+    button.append(copyIcon.cloneNode(true));
+    let timer;
     button.addEventListener("click", async () => {
+      let message = "Copied";
       try {
         await navigator.clipboard.writeText(pre.innerText.trimEnd());
-        button.textContent = "Copied";
+        button.replaceChildren(copiedIcon.cloneNode(true));
       } catch {
-        button.textContent = "Copy failed";
+        message = "Copy failed";
       }
-      setTimeout(() => { button.textContent = "Copy"; }, 2000);
+      button.title = status.textContent = message;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        button.replaceChildren(copyIcon.cloneNode(true));
+        button.title = "Copy code";
+        status.textContent = "";
+      }, 2000);
     });
     pre.replaceWith(wrapper);
     wrapper.append(pre, button);

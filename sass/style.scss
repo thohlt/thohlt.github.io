@@ -177,26 +177,69 @@ a {
   }
 
   a,
-  .theme-button {
+  .theme-button,
+  .menu-button {
     @extend %icon-link;
     padding: 0.5rem;
   }
 
-  .theme-button {
+  .theme-button,
+  .menu-button {
     background: none;
     border-inline: none;
     border-block-start: none;
     cursor: pointer;
-    anchor-name: --theme-button;
   }
 
   .home {
     margin-inline-end: auto;
 
     svg {
-      inline-size: 3rem;
+      inline-size: 2.5rem;
       block-size: 1.5rem;
     }
+  }
+}
+
+.theme-button {
+  anchor-name: --theme-button;
+}
+
+// Blog and Photography: inline links, or a menu behind a button on narrow screens.
+.menu-button {
+  anchor-name: --menu-button;
+
+  // Marked like a current link when the current page is in the menu.
+  &:has(+ .site-menu [aria-current]) {
+    background-color: var(--color-bg-hover);
+    border-color: var(--color-border);
+  }
+}
+
+:where(.menu-icon-close),
+.menu-button:has(+ :popover-open) .menu-icon-open {
+  display: none;
+}
+
+.menu-button:has(+ :popover-open) .menu-icon-close {
+  display: block;
+}
+
+@media (width >= 30em) {
+  .menu-button {
+    display: none;
+  }
+
+  // The popover is shown as a plain list of links (more specific than the popover styles).
+  .site-header .site-menu {
+    display: flex;
+    position: static;
+    overflow: visible;
+    margin: 0;
+    padding: 0;
+    color: inherit;
+    background: none;
+    border: none;
   }
 }
 
@@ -211,8 +254,26 @@ a {
   display: block;
 }
 
-// The menu is a popover anchored below the theme button in the nav. Without anchor
-// positioning it falls back to its place in the nav.
+// The menus are popovers anchored below their button in the nav. Without anchor positioning
+// they fall back to the centre of the screen.
+.site-menu {
+  position-anchor: --menu-button;
+  position-area: block-end span-inline-end;
+  position-try-fallbacks: flip-inline;
+  inset: auto;
+  margin: 0;
+  padding: 0.25rem;
+  color: var(--color-text);
+  background-color: var(--color-bg);
+  border: var(--border);
+  border-radius: var(--radius);
+
+  .site-header &:popover-open a {
+    display: block;
+    padding-inline-end: 2rem;
+  }
+}
+
 .theme-menu {
   position-anchor: --theme-button;
   position-area: block-end span-inline-start;
@@ -439,23 +500,36 @@ thead tr {
 }
 
 .copy-button {
-  color: var(--color-text);
   position: absolute;
   inset-block-start: 0.5rem;
   inset-inline-end: 0.5rem;
-  padding: 0.125rem 0.5rem;
-  font-size: 0.75rem;
-  background-color: var(--color-bg);
-  border: var(--border);
+  display: grid;
+  padding: 0.375rem;
+  color: var(--color-text-muted);
+  background-color: var(--color-bg-code);
+  border: 1px solid var(--color-line);
   border-radius: var(--radius);
   cursor: pointer;
-  opacity: 0.8;
+
+  .icon {
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+  }
 
   &:hover,
   &:focus-visible {
-    opacity: 1;
+    color: var(--color-text);
     background-color: var(--color-bg-hover);
   }
+}
+
+.visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .post-nav {
@@ -560,7 +634,7 @@ thead tr {
     background-color: var(--color-bg);
     border: 1px solid var(--color-line);
     border-radius: 0 0 var(--radius) var(--radius);
-    box-shadow: 0 0.5rem 1rem rgb(0 0 0 / 15%);
+    box-shadow: 0 0.5rem 1rem light-dark(rgb(0 0 0 / 15%), rgb(0 0 0 / 50%));
   }
 
   ul ul a {
@@ -614,7 +688,8 @@ h3 {
     inline-size: auto;
     margin-inline-end: 1rem;
 
-    > * {
+    // Not the .toc: this selector is more specific than the .toc rule below.
+    > :not(.toc) {
       grid-column: 1;
     }
 
@@ -777,19 +852,31 @@ kbd {
     border: var(--border);
     border-radius: var(--radius);
 
-    // Expand icon on hover and keyboard focus.
+    // Expand icon on hover and keyboard focus: white on a dark chip, and the photo dimmed
+    // around it, so it stands out on any photo and in both themes.
     &::before {
-      content: url("data:image/svg+xml,%3Csvg width='24' height='24' xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23737373'%3E%3Cpath fill-rule='evenodd' d='M15 3.75a.75.75 0 0 1 .75-.75h4.5a.75.75 0 0 1 .75.75v4.5a.75.75 0 0 1-1.5 0V5.56l-3.97 3.97a.75.75 0 1 1-1.06-1.06l3.97-3.97h-2.69a.75.75 0 0 1-.75-.75Zm-12 0A.75.75 0 0 1 3.75 3h4.5a.75.75 0 0 1 0 1.5H5.56l3.97 3.97a.75.75 0 0 1-1.06 1.06L4.5 5.56v2.69a.75.75 0 0 1-1.5 0v-4.5Zm11.47 11.78a.75.75 0 1 1 1.06-1.06l3.97 3.97v-2.69a.75.75 0 0 1 1.5 0v4.5a.75.75 0 0 1-.75.75h-4.5a.75.75 0 0 1 0-1.5h2.69l-3.97-3.97Zm-4.94-1.06a.75.75 0 0 1 0 1.06L5.56 19.5h2.69a.75.75 0 0 1 0 1.5h-4.5a.75.75 0 0 1-.75-.75v-4.5a.75.75 0 0 1 1.5 0v2.69l3.97-3.97a.75.75 0 0 1 1.06 0Z' clip-rule='evenodd'/%3E%3C/svg%3E") / "";
+      content: url("data:image/svg+xml,%3Csvg width='24' height='24' xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23fff'%3E%3Cpath fill-rule='evenodd' d='M15 3.75a.75.75 0 0 1 .75-.75h4.5a.75.75 0 0 1 .75.75v4.5a.75.75 0 0 1-1.5 0V5.56l-3.97 3.97a.75.75 0 1 1-1.06-1.06l3.97-3.97h-2.69a.75.75 0 0 1-.75-.75Zm-12 0A.75.75 0 0 1 3.75 3h4.5a.75.75 0 0 1 0 1.5H5.56l3.97 3.97a.75.75 0 0 1-1.06 1.06L4.5 5.56v2.69a.75.75 0 0 1-1.5 0v-4.5Zm11.47 11.78a.75.75 0 1 1 1.06-1.06l3.97 3.97v-2.69a.75.75 0 0 1 1.5 0v4.5a.75.75 0 0 1-.75.75h-4.5a.75.75 0 0 1 0-1.5h2.69l-3.97-3.97Zm-4.94-1.06a.75.75 0 0 1 0 1.06L5.56 19.5h2.69a.75.75 0 0 1 0 1.5h-4.5a.75.75 0 0 1-.75-.75v-4.5a.75.75 0 0 1 1.5 0v2.69l3.97-3.97a.75.75 0 0 1 1.06 0Z' clip-rule='evenodd'/%3E%3C/svg%3E") / "";
       position: absolute;
       inset: 0;
+      z-index: 1;
       display: grid;
       place-content: center;
-      background-color: var(--color-bg-backdrop);
+      inline-size: 3rem;
+      block-size: 3rem;
+      margin: auto;
+      background-color: rgb(0 0 0 / 70%);
+      border-radius: 50%;
       opacity: 0;
     }
 
-    &:is(:hover, :focus-visible)::before {
-      opacity: 1;
+    &:is(:hover, :focus-visible) {
+      &::before {
+        opacity: 1;
+      }
+
+      img {
+        filter: brightness(0.8);
+      }
     }
   }
 
