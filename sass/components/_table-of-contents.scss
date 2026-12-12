@@ -11,7 +11,9 @@ $page-edge: 1rem;
   margin-block: -1rem 2rem;
   border-image-source: linear-gradient(to top, var(--color-line) 1px, var(--color-bg) 1px);
   border-image-slice: 0 fill;
-  border-image-outset: 0 100vmax;
+  // The top outset reaches under the site header (which paints above it),
+  // so no sub-pixel seam shows between the two while scrolling.
+  border-image-outset: 0.25rem 100vmax 0;
 
   summary {
     display: flex;

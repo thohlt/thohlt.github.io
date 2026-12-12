@@ -1,3 +1,5 @@
+@use "../abstracts/mixins" as *;
+
 .icon {
   inline-size: var(--icon-size);
   block-size: var(--icon-size);
@@ -17,12 +19,7 @@
 }
 
 .visually-hidden {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+  @include visually-hidden;
 }
 
 .skip-link {
