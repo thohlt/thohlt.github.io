@@ -66,7 +66,7 @@
       data-width="{{ large.width }}" data-height="{{ large.height }}"
       data-caption="{{ label }}" data-original="{{ get_url(path='photography/' ~ photo.file) }}">
       <img src="{{ small.url | safe }}" srcset="{{ small.url | safe }} {{ small.width }}w, {{ medium.url | safe }} {{ medium.width }}w"
-        sizes="(min-width: 75rem) 30rem, (min-width: 50rem) 50vw, 100vw"
+        sizes="(min-width: 66rem) min(33vw, 30rem), (min-width: 43rem) 50vw, 100vw"
         width="{{ small.width }}" height="{{ small.height }}" alt="{{ label }}"
         {%- if loop.index > 3 %} loading="lazy"{% elif loop.first %} fetchpriority="high"{% endif %} decoding="async">
     </a>

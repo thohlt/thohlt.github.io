@@ -144,8 +144,9 @@ a {
 }
 
 // The gallery is capped in px rather than ch, so the fluid font size does not stretch it to
-// the edges of large screens.
-.container-wide {
+// the edges of large screens. The nav, title and footer line up with it.
+.container-wide,
+body:has(.container-wide) :is(.site-header nav, .page-header, .site-footer > .container) {
   inline-size: min(100% - 2rem, var(--gallery-max));
 }
 
@@ -170,6 +171,11 @@ a {
   inset-block-start: 0;
   z-index: 10;
   background-color: var(--color-bg);
+
+  // Inside the bar, so the ring is not cut off at the top of the window.
+  :focus-visible {
+    outline-offset: -2px;
+  }
 
   nav {
     display: flex;
@@ -233,6 +239,8 @@ a {
   // The popover is shown as a plain list of links (more specific than the popover styles).
   .site-header .site-menu {
     display: flex;
+    // Full nav height, so the hover and current marks line up with the icon links.
+    align-self: stretch;
     position: static;
     overflow: visible;
     margin: 0;
@@ -268,8 +276,17 @@ a {
   border: var(--border);
   border-radius: var(--radius);
 
+  li {
+    display: flex;
+  }
+
+  a {
+    display: flex;
+    flex: 1;
+    align-items: center;
+  }
+
   .site-header &:popover-open a {
-    display: block;
     padding-inline-end: 2rem;
   }
 }
@@ -475,10 +492,6 @@ thead tr {
   }
 }
 
-.prose {
-  margin-block-start: 2rem;
-}
-
 :where(.prose > * + *) {
   margin-block-start: 1rem;
 }
@@ -574,7 +587,7 @@ thead tr {
   position: sticky;
   z-index: 5;
   inset-block-start: var(--nav-size);
-  margin-block: -1rem 1rem;
+  margin-block: -1rem 2rem;
   // Full-width background and bottom line (border-image outset neither scrolls nor clips).
   border-image-source: linear-gradient(to top, var(--color-line) 1px, var(--color-bg) 1px);
   border-image-slice: 0 fill;
@@ -691,10 +704,6 @@ h3 {
     // Not the .toc: this selector is more specific than the .toc rule below.
     > :not(.toc) {
       grid-column: 1;
-    }
-
-    > .prose {
-      margin-block-start: 0;
     }
 
     :is(h2, h3) {
@@ -841,7 +850,7 @@ kbd {
 
 .gallery {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 35ch), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
   gap: 1rem;
 
   a {
@@ -875,7 +884,7 @@ kbd {
       }
 
       img {
-        filter: brightness(0.8);
+        filter: brightness(0.6);
       }
     }
   }
@@ -919,6 +928,8 @@ kbd {
     position: absolute;
     inset-block-start: 0;
     inset-inline-end: 0;
+    // Wraps instead of running under the close button on small screens.
+    max-inline-size: calc(100% - 3rem);
     padding: 0.25rem 0.5rem;
     font-size: 0.875rem;
     background-color: var(--color-bg-backdrop);
