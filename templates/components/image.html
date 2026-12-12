@@ -1,0 +1,5 @@
+{% component image(path: string, alt: string) %}
+{%- set meta = get_image_metadata(path=path) -%}
+{%- set img = resize_image(path=path, width=(meta.width if meta.width < 1400 else 1400), op="fit_width", format="webp", quality=90) -%}
+<img src="{{ img.url | safe }}" width="{{ img.width }}" height="{{ img.height }}" alt="{{ alt }}" loading="lazy" decoding="async">
+{%- endcomponent image %}

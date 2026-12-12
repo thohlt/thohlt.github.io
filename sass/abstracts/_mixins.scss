@@ -1,0 +1,32 @@
+@mixin nav-item {
+  color: inherit;
+  text-decoration: none;
+  border-block-end: var(--underline) solid transparent;
+
+  &:hover,
+  &[aria-current] {
+    @include nav-item-active;
+  }
+}
+
+@mixin nav-item-active {
+  background-color: var(--color-bg-hover);
+  border-color: var(--color-border);
+}
+
+@mixin popover-panel {
+  inset: auto;
+  margin: 0;
+  padding: 0.25rem;
+  color: var(--color-text);
+  background-color: var(--color-bg);
+  border: var(--border);
+  border-radius: var(--radius);
+}
+
+@mixin small-caps-label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-text-muted);
+}

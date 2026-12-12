@@ -1,0 +1,49 @@
+@media print {
+  :root {
+    color-scheme: light;
+    --color-text: #000;
+    --color-text-muted: #444;
+    --color-bg: #fff;
+    --color-bg-hover: #f2f2f2;
+    --color-bg-footer: #fff;
+    --color-link: #000;
+  }
+
+  .skip-link,
+  .site-header,
+  .site-footer,
+  .toc,
+  .copy-button,
+  .post-nav,
+  .gallery-filter,
+  .search form {
+    display: none;
+  }
+
+  pre {
+    white-space: pre-wrap;
+    border: var(--border);
+
+    &,
+    * {
+      color: #000 !important;
+    }
+  }
+
+  .prose a[href^="http"]::after {
+    content: " (" attr(href) ")";
+    font-size: 0.875em;
+    overflow-wrap: anywhere;
+  }
+
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+
+  pre,
+  img,
+  tr {
+    break-inside: avoid;
+  }
+}

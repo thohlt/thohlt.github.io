@@ -1,0 +1,17 @@
+main {
+  flex: 1;
+  padding-block: 2rem 4rem;
+}
+
+.page-header {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-block-end: 2rem;
+  padding-block-end: 2rem;
+  border-block-end: 0.5625rem double var(--color-border);
+}
+
+.content {
+  container: main-content / inline-size;
+}

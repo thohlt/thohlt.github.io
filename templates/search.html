@@ -1,63 +1,24 @@
 {% extends "base.html" %}
 
+{% block head %}
+<link rel="modulepreload" href="{{ get_url(path='js/search.mjs', cachebust=true) }}">
+<link rel="modulepreload" href="{{ get_url(path='js/fuse-7.5.0.min.mjs') }}">
+<link rel="preload" href="{{ get_url(path='search_index.en.json') }}" as="fetch" crossorigin>
+{% endblock head %}
+
 {% block content %}
-<form class="global-search">
-    <noscript>You currently have JavaScript disabled, which is required to use the search functionality.</noscript>
-    <label for="global-search">Fuzzy search entire <a href="{{ get_url(path='search_index.en.json') }}">website index</a>:</label>
-    <input id="global-search" type="text" placeholder="privacy..." />
-</form>
-<div class="search-results"></div>
+<search class="search">
+  <form role="search">
+    <label for="search-input">Search all blog posts and pages</label>
+    <input id="search-input" name="q" type="search" placeholder="For example: privacy, NixOS, email" autocomplete="off" spellcheck="false" autofocus aria-describedby="search-hint">
+    <p id="search-hint" class="search-hint">Results update as you type. Small typos are fine. Press <kbd>/</kbd> on any page to come back here.</p>
+  </form>
+  <noscript><p>The search needs JavaScript. You can also browse the raw <a href="{{ get_url(path='search_index.en.json') }}">website index</a>.</p></noscript>
+  <p class="search-status" role="status"></p>
+  <ol class="search-results" role="list"></ol>
+</search>
 {% endblock content %}
 
 {% block body_scripts %}
-<script type="module">
-    import Fuse from "https://cdn.jsdelivr.net/npm/fuse.js@7.1.0/dist/fuse.mjs"
-
-    const response = await fetch("/search_index.en.json")
-    const searchIndex = await response.json()
-
-    const searchInputElement = document.querySelector('input[id="global-search"]')
-    const searchResultsElement = document.querySelector(".search-results")
-
-    searchInputElement.addEventListener("input", e => {
-        const target = e.target
-        const searchValue = target.value.trim().replace(/\s+/g, " ")
-
-        const searchOptions = {
-            includeScore: true,
-            keys: ["title", "description", "body"]
-        }
-        const fuse = new Fuse(searchIndex, searchOptions)
-
-        const searchResults = fuse.search(searchValue)
-
-        searchResultsElement.innerHTML = ""
-
-        if (searchValue === "") {
-            return
-        }
-
-        const countElement = document.createElement("p")
-        countElement.textContent = `${searchResults.length} result${searchResults.length !== 1 ? "s" : ""} found`
-        searchResultsElement.appendChild(countElement)
-
-        if (searchResults.length > 0) {
-            const ul = document.createElement("ul")
-            for (const result of searchResults) {
-                const li = document.createElement("li")
-                const anchor = document.createElement("a")
-                const p = document.createElement("p")
-                const url = result.item.url
-                const normalizedUrl = url.endsWith("/") ? url.slice(0, -1) : url
-                anchor.href = url
-                anchor.textContent = result.item.title
-                p.textContent = `(${normalizedUrl.includes("/blog") && !normalizedUrl.endsWith("/blog") ? "Blog post" : "Page"}, score ≈ ${result.score.toFixed(4)})`
-                li.appendChild(anchor)
-                li.appendChild(p)
-                ul.appendChild(li)
-            }
-            searchResultsElement.appendChild(ul)
-        }
-    })
-</script>
+{{<module src="js/search.mjs"/>}}
 {% endblock body_scripts %}

@@ -1,0 +1,95 @@
+html {
+  font-size: clamp(100%, 0.8rem + 0.4vw, 125%);
+}
+
+body {
+  min-block-size: 100dvh;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-sans);
+  color: var(--color-text);
+  background-color: var(--color-bg);
+}
+
+a {
+  color: var(--color-link);
+
+  &:hover {
+    text-decoration: none;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-link);
+  outline-offset: 2px;
+}
+
+h2 ~ h2 {
+  margin-block-start: 2rem;
+}
+
+h2,
+h3 {
+  margin-block-end: 1rem;
+  scroll-margin-block-start: calc(var(--nav-size) + 1rem);
+}
+
+pre {
+  overflow-x: auto;
+  padding: 1rem;
+  background-color: var(--color-bg-code) !important;
+  border: 1px solid var(--color-border-code);
+  color-scheme: inherit !important;
+  border-radius: var(--radius);
+  font-size: 0.875rem;
+}
+
+code,
+pre {
+  font-family: var(--font-mono);
+  font-variant-ligatures: none;
+}
+
+table {
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding-block: 0.5rem;
+  text-align: start;
+
+  &:not(:last-child) {
+    padding-inline-end: 1rem;
+  }
+
+  &:last-child {
+    padding-inline-start: 1rem;
+  }
+}
+
+tr:not(:last-child),
+thead tr {
+  border-block-end: var(--border);
+}
+
+select {
+  padding: 0.25rem 0.5rem;
+  background-color: var(--color-bg);
+  border: var(--border);
+  border-radius: var(--radius);
+}
+
+mark {
+  color: var(--color-text);
+  background-color: var(--color-highlight);
+  border-radius: 0.125rem;
+}
+
+kbd {
+  padding: 0 0.25rem;
+  font-family: inherit;
+  border: var(--border);
+  border-block-end-width: 2px;
+  border-radius: var(--radius);
+}

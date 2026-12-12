@@ -1,0 +1,71 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Keep in step with the version used by the deploy action.
+  ZOLA_VERSION: 0.23.6
+  BASE_URL: http://localhost:8080
+
+jobs:
+  check:
+    name: Build, validate and audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # Only the WebP photos are needed to build the gallery thumbnails.
+      - name: List LFS objects
+        run: git lfs ls-files --long --include="static/photography/optimized/*" | cut -d ' ' -f1 | sort > .lfs-assets-id
+      - name: Restore LFS cache
+        uses: actions/cache@v6
+        with:
+          path: .git/lfs
+          key: lfs-webp-${{ hashFiles('.lfs-assets-id') }}
+          restore-keys: lfs-webp-
+      - name: Pull LFS objects
+        run: git lfs pull --include="static/photography/optimized/*"
+
+      - name: Install Zola
+        run: |
+          curl -fsSL "https://github.com/getzola/zola/releases/download/v${ZOLA_VERSION}/zola-v${ZOLA_VERSION}-x86_64-unknown-linux-gnu.tar.gz" \
+            | tar -xz -C /usr/local/bin zola
+          zola --version
+
+      - name: Check internal links
+        run: zola check --skip-external-links
+
+      - name: Build
+        run: zola build --base-url "$BASE_URL"
+
+      - name: Check that every photo has its original
+        run: |
+          status=0
+          for file in $(grep -oP '^file = "\K[^"]+' content/photography/index.md); do
+            [ -f "static/photography/$file" ] || { echo "::error::Missing static/photography/$file"; status=1; }
+          done
+          exit $status
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+
+      - name: Validate HTML and accessibility markup
+        run: npx --yes html-validate@11 "public/**/*.html"
+
+      - name: Lighthouse
+        uses: treosh/lighthouse-ci-action@v13
+        with:
+          configPath: ./lighthouserc.json
+          uploadArtifacts: true

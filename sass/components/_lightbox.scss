@@ -1,0 +1,100 @@
+html:has(dialog[open]) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+
+html[data-opening-photo] {
+  overflow: hidden;
+
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    background-color: var(--color-bg-backdrop);
+  }
+}
+
+.lightbox {
+  touch-action: pan-y pinch-zoom;
+  max-inline-size: none;
+  max-block-size: none;
+  padding: 0;
+  overflow: hidden;
+  color: inherit;
+  background-color: var(--color-bg);
+  border: var(--border);
+  border-radius: var(--radius);
+
+  &::backdrop {
+    background-color: var(--color-bg-backdrop);
+  }
+
+  figure {
+    position: relative;
+  }
+
+  img {
+    inline-size: min(100vw - 2rem, var(--gallery-max), (100dvh - 2rem) * var(--ratio, 1.5));
+    aspect-ratio: var(--ratio, 1.5);
+    block-size: auto;
+    background: center / cover no-repeat;
+  }
+
+  figcaption {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    max-inline-size: calc(100% - 3rem);
+    padding: 0.25rem 0.5rem;
+    font-size: 0.875rem;
+    background-color: var(--color-bg-backdrop);
+    border-inline-start: var(--border);
+    border-block-end: var(--border);
+    border-end-start-radius: var(--radius);
+  }
+
+  button {
+    position: absolute;
+    padding: 0.25rem;
+    background-color: var(--color-bg-backdrop);
+    border: var(--border);
+    cursor: pointer;
+
+    &:hover {
+      background-color: var(--color-bg-hover);
+    }
+
+    &:disabled {
+      visibility: hidden;
+    }
+  }
+
+  .lightbox-close {
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    border-block-start: none;
+    border-inline-start: none;
+    border-end-end-radius: var(--radius);
+  }
+
+  .lightbox-prev,
+  .lightbox-next {
+    inset-block-start: 50%;
+    translate: 0 -50%;
+  }
+
+  .lightbox-prev {
+    inset-inline-start: 0;
+    border-inline-start: none;
+    border-start-end-radius: var(--radius);
+    border-end-end-radius: var(--radius);
+  }
+
+  .lightbox-next {
+    inset-inline-end: 0;
+    border-inline-end: none;
+    border-start-start-radius: var(--radius);
+    border-end-start-radius: var(--radius);
+  }
+}

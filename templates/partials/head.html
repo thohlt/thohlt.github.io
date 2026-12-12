@@ -1,0 +1,34 @@
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f4f4f2" media="(prefers-color-scheme: light)" data-scheme="light">
+<meta name="theme-color" content="#262626" media="(prefers-color-scheme: dark)" data-scheme="dark">
+<script>
+  document.documentElement.dataset.js = "";
+  try {
+    const theme = localStorage.getItem("theme");
+    if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+  } catch {}
+</script>
+<meta name="apple-mobile-web-app-title" content="THohlt">
+{%- if current_url %}
+<link rel="canonical" href="{{ current_url | safe }}">
+<meta property="og:url" content="{{ current_url | safe }}">
+{%- endif %}
+<meta property="og:site_name" content="{{ site_title }}">
+<meta property="og:title" content="{{ current_title }}">
+<meta property="og:description" content="{{ description }}">
+<meta property="og:image" content="{{ get_url(path='web-app-manifest-512x512.png') }}">
+<meta property="og:locale" content="en_US">
+{%- if page?.date %}
+<meta property="og:type" content="article">
+<meta property="article:published_time" content="{{ page.date | date(format='%Y-%m-%dT%H:%M:%S%:z') }}">
+{%- else %}
+<meta property="og:type" content="website">
+{%- endif %}
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="{{ get_url(path='favicon.ico') }}" sizes="32x32">
+<link rel="icon" href="{{ get_url(path='favicon.svg') }}" type="image/svg+xml">
+<link rel="apple-touch-icon" href="{{ get_url(path='apple-touch-icon.png') }}">
+<link rel="manifest" href="{{ get_url(path='site.webmanifest') }}">
+<link rel="alternate" type="application/rss+xml" title="{{ site_title }}" href="{{ get_url(path='rss.xml') }}">
+<link rel="preload" href="{{ get_url(path='fonts/atkinson-hyperlegible-next.woff2') }}" as="font" type="font/woff2" crossorigin>
+<style>{{ load_data(path="style.css") | safe }}</style>

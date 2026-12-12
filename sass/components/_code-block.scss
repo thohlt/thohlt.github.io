@@ -1,0 +1,27 @@
+.code-block {
+  position: relative;
+}
+
+.copy-button {
+  position: absolute;
+  inset-block-start: 0.5rem;
+  inset-inline-end: 0.5rem;
+  display: grid;
+  padding: 0.375rem;
+  color: var(--color-text-muted);
+  background-color: var(--color-bg-code);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  cursor: pointer;
+
+  .icon {
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+  }
+
+  &:hover,
+  &:focus-visible {
+    color: var(--color-text);
+    background-color: var(--color-bg-hover);
+  }
+}

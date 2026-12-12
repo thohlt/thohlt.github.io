@@ -1,0 +1,3 @@
+{% component post_meta(date: string, reading_time: integer) %}
+<p class="post-meta"><time datetime="{{ date | date(format='%Y-%m-%d') }}">{{ date | date(format="%B %d, %Y") }}</time> · {{ reading_time }} min read</p>
+{%- endcomponent post_meta %}

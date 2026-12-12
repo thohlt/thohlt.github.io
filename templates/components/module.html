@@ -1,0 +1,3 @@
+{% component module(src: string) %}
+<script type="module" src="{{ get_url(path=src, cachebust=true) }}"></script>
+{%- endcomponent module %}

@@ -1,0 +1,24 @@
+:where(.prose > * + *) {
+  margin-block-start: 1rem;
+}
+
+.prose :target {
+  animation: target-highlight 2s ease-out;
+}
+
+@keyframes target-highlight {
+  from {
+    background-color: var(--color-highlight);
+    box-shadow: 0 0 0 0.5rem var(--color-highlight);
+  }
+}
+
+.zola-anchor {
+  color: inherit;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 0.125rem;
+  }
+}
