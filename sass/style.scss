@@ -175,9 +175,18 @@ a {
     align-items: center;
   }
 
-  a {
+  a,
+  .theme-button {
     @extend %icon-link;
     padding: 0.5rem;
+  }
+
+  .theme-button {
+    background: none;
+    border-inline: none;
+    border-block-start: none;
+    cursor: pointer;
+    anchor-name: --theme-button;
   }
 
   .home {
@@ -201,13 +210,13 @@ a {
   display: block;
 }
 
-// The menu is a popover anchored above the theme button in the footer. Without anchor
-// positioning it falls back to its place in the footer.
+// The menu is a popover anchored below the theme button in the nav. Without anchor
+// positioning it falls back to its place in the nav.
 .theme-menu {
   position-anchor: --theme-button;
-  position-area: block-start span-inline-start;
+  position-area: block-end span-inline-start;
   inset: auto;
-  margin: 0 0 0.5rem;
+  margin: 0;
   padding: 0.25rem;
   color: var(--color-text);
   background-color: var(--color-bg);
@@ -281,8 +290,7 @@ main {
   .social {
     margin-inline-start: auto;
 
-    a,
-    .theme-button {
+    a {
       display: block;
       color: inherit;
 
@@ -290,14 +298,6 @@ main {
         color: var(--color-link);
         scale: 1.1;
       }
-    }
-
-    .theme-button {
-      padding: 0;
-      background: none;
-      border: none;
-      cursor: pointer;
-      anchor-name: --theme-button;
     }
   }
 }
@@ -790,7 +790,7 @@ kbd {
 
 // Motion is kept to a minimum: no smooth scrolling, and no fades on the photography page.
 @media (prefers-reduced-motion: no-preference) {
-  .site-footer .social :is(a, .theme-button) {
+  .site-footer .social a {
     transition: color 0.3s, scale 0.3s;
   }
 }
