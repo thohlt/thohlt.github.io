@@ -34,16 +34,16 @@ $expand-icon: url("data:image/svg+xml,%3Csvg width='24' height='24' xmlns='http:
     border-radius: var(--radius);
 
     &::before {
-      content: $expand-icon / "";
+      // A background, not `content: url()`: an image as content sits on the
+      // text baseline of a line box and ends up above the chip's centre.
+      content: "";
       position: absolute;
       inset: 0;
       z-index: 1;
-      display: grid;
-      place-content: center;
       inline-size: 3rem;
       block-size: 3rem;
       margin: auto;
-      background-color: rgb(0 0 0 / 50%);
+      background: $expand-icon center / 1.5rem no-repeat rgb(0 0 0 / 50%);
       border-radius: 50%;
       opacity: 0;
     }
