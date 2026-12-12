@@ -10,6 +10,10 @@ dir="$(dirname "$0")/static/photography"
 mkdir -p "$dir/optimized"
 
 for f in "$dir"/*.JPG; do
+  if [ "$(head -c 7 "$f")" = "version" ]; then
+    echo "$(basename "$f") is a Git LFS pointer, not the photo. Run: git lfs install && git lfs pull" >&2
+    exit 1
+  fi
   out="$dir/optimized/$(basename "${f%.JPG}").WEBP"
   [ -f "$out" ] && continue
   echo "Optimizing $(basename "$f")"
