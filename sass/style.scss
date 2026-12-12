@@ -712,13 +712,8 @@ kbd {
 
 // Motion, only for people who have not asked for less of it.
 
-// The photography page is deliberately instant: no fades on the grid or the lightbox, and no
-// smooth scrolling when focus returns to a photo.
+// Motion is kept to a minimum: no smooth scrolling, and no fades on the photography page.
 @media (prefers-reduced-motion: no-preference) {
-  html:not(:has(.gallery)) {
-    scroll-behavior: smooth;
-  }
-
   .site-footer .social a {
     transition: color 0.3s, scale 0.3s;
   }
