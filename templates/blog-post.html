@@ -21,7 +21,8 @@
 {% block content %}
 {%- if page.toc %}
 <nav class="toc" aria-labelledby="toc-title">
-  <details>
+  {#- Open without JavaScript (an in-flow list at the top on narrow screens); the script below closes it on narrow screens. #}
+  <details open>
     <summary>{{<icon name="list"/>}}<span id="toc-title" class="toc-title">Contents</span><span class="toc-current"></span>{{<icon name="chevron-right" class="toc-chevron"/>}}</summary>
     <ul role="list">
       {%- for h1 in page.toc %}

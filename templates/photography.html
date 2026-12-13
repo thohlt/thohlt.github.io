@@ -7,6 +7,10 @@
   if (/^#\d+$/.test(location.hash)) {
     document.documentElement.dataset.openingPhoto = "";
     new Image().src = `{{ get_url(path='photography/optimized/') }}DSC${location.hash.slice(1)}.WEBP`;
+    // If lightbox.mjs did not run (blocked or failed), uncover the page so the gallery stays usable.
+    addEventListener("load", () => {
+      if (!document.getElementById("lightbox")?.hasAttribute("data-ready")) delete document.documentElement.dataset.openingPhoto;
+    });
   }
 </script>
 {% endblock head %}

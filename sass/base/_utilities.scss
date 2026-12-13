@@ -14,7 +14,8 @@
   inline-size: min(100% - 2rem, var(--gallery-max));
 }
 
-:root:not([data-js]) .requires-js {
+:root:not([data-js]) .requires-js,
+:root[data-js] .no-js {
   display: none;
 }
 
