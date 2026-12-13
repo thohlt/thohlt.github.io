@@ -20,6 +20,8 @@
 {%- set countries = [photo.caption | split(pat=", ") | last for photo in photos] | unique | sort %}
 {%- set years = [photo.year for photo in photos] | unique | sort | reverse %}
 
+<p class="gallery-note no-js">JavaScript is off, so each photo opens on its own page and the country and year filter is not available.</p>
+
 <form class="gallery-filter requires-js">
   <label>Country
     <select name="country">
