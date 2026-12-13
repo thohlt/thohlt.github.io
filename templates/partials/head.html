@@ -16,7 +16,7 @@
 <meta property="og:site_name" content="{{ site_title }}">
 <meta property="og:title" content="{{ current_title }}">
 <meta property="og:description" content="{{ description }}">
-<meta property="og:image" content="{{ get_url(path='og-image.png') }}">
+<meta property="og:image" content="{{ get_url(path='icon-512.png') }}">
 <meta property="og:locale" content="en_US">
 {%- if page?.date %}
 <meta property="og:type" content="article">
@@ -28,6 +28,7 @@
 <link rel="icon" href="{{ get_url(path='favicon.ico') }}" sizes="32x32">
 <link rel="icon" href="{{ get_url(path='favicon.svg') }}" type="image/svg+xml">
 <link rel="apple-touch-icon" href="{{ get_url(path='apple-touch-icon.png') }}">
+<link rel="manifest" href="{{ get_url(path='site.webmanifest') }}">
 <link rel="alternate" type="application/rss+xml" title="{{ site_title }}" href="{{ get_url(path='rss.xml') }}">
 <link rel="preload" href="{{ get_url(path='fonts/atkinson-hyperlegible-next.woff2') }}" as="font" type="font/woff2" crossorigin>
 <style>{{ load_data(path="style.css") | safe }}</style>
