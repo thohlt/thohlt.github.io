@@ -94,6 +94,22 @@ $page-edge: 1rem;
   }
 }
 
+// Without JavaScript nothing closes the list after a pick, so on narrow screens
+// it is a plain list at the top of the post instead of a sticky bar with an overlay.
+@media (width < $toc-sidebar) {
+  :root:not([data-js]) .toc {
+    position: static;
+
+    details > ul {
+      position: static;
+      overflow: visible;
+      max-block-size: none;
+      margin-block-end: 1rem;
+      box-shadow: none;
+    }
+  }
+}
+
 .post :is(h2, h3) {
   scroll-margin-block-start: calc(var(--nav-size) + 3.5rem);
 }

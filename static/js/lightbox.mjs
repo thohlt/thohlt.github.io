@@ -132,4 +132,5 @@ dialog.addEventListener("close", () => {
 });
 
 addEventListener("hashchange", openFromHash);
+dialog.dataset.ready = "";
 openFromHash();

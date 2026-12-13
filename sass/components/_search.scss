@@ -12,6 +12,15 @@
     background-color: var(--color-bg);
     border: var(--border);
   }
+
+  [type="submit"] {
+    align-self: start;
+    cursor: pointer;
+
+    &:hover {
+      background-color: var(--color-bg-hover);
+    }
+  }
 }
 
 .search-hint,

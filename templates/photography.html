@@ -7,6 +7,10 @@
   if (/^#\d+$/.test(location.hash)) {
     document.documentElement.dataset.openingPhoto = "";
     new Image().src = `{{ get_url(path='photography/optimized/') }}DSC${location.hash.slice(1)}.WEBP`;
+    // If lightbox.mjs did not run (blocked or failed), uncover the page so the gallery stays usable.
+    addEventListener("load", () => {
+      if (!document.getElementById("lightbox")?.hasAttribute("data-ready")) delete document.documentElement.dataset.openingPhoto;
+    });
   }
 </script>
 {% endblock head %}
@@ -15,6 +19,8 @@
 {%- set photos = page.extra.photos | reverse %}
 {%- set countries = [photo.caption | split(pat=", ") | last for photo in photos] | unique | sort %}
 {%- set years = [photo.year for photo in photos] | unique | sort | reverse %}
+
+<p class="gallery-note no-js">JavaScript is off, so each photo opens on its own page and the country and year filter is not available.</p>
 
 <form class="gallery-filter requires-js">
   <label>Country
