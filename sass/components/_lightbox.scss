@@ -18,7 +18,18 @@ html[data-opening-photo] {
 // The dialog covers the whole viewport and the photo is as large as fits in it.
 // The controls sit at the viewport edges, so they only overlap the photo where
 // the photo reaches that edge (e.g. not above a landscape photo on a phone).
+//
+// lightbox.mjs sets data-controls from the widest photo in the set, so the
+// buttons stay put while paging through it:
+// - "side": there is room for the arrows beside the photo. They sit at the left
+//   and right edges, and the count joins the close button at the top.
+// - "below": the arrows would cover the photo. They sit in a bar at the bottom
+//   with the count between them (in thumb reach on phones), and the photo
+//   shrinks just enough to stay clear of it.
 .lightbox {
+  --control: 2.75rem;
+  --photo-height: 100dvh;
+
   touch-action: pan-y pinch-zoom;
   inset: 0;
   inline-size: 100%;
@@ -48,7 +59,7 @@ html[data-opening-photo] {
   }
 
   img {
-    inline-size: min(100dvw, 100dvh * var(--ratio, 1.5));
+    inline-size: min(100%, var(--photo-height) * var(--ratio, 1.5));
     aspect-ratio: var(--ratio, 1.5);
     block-size: auto;
     background: center / cover no-repeat;
@@ -69,7 +80,11 @@ html[data-opening-photo] {
 
   button {
     position: absolute;
-    padding: 0.25rem;
+    display: grid;
+    place-items: center;
+    inline-size: var(--control);
+    block-size: var(--control);
+    padding: 0;
     background-color: var(--color-bg-backdrop);
     border: var(--border);
     cursor: pointer;
@@ -91,23 +106,96 @@ html[data-opening-photo] {
     border-end-end-radius: var(--radius);
   }
 
-  .lightbox-prev,
-  .lightbox-next {
-    inset-block-start: 50%;
-    translate: 0 -50%;
+  // Wraps the arrows and the count; only a box in the bottom bar.
+  .lightbox-nav {
+    display: contents;
   }
 
-  .lightbox-prev {
-    inset-inline-start: 0;
-    border-inline-start: none;
-    border-start-end-radius: var(--radius);
-    border-end-end-radius: var(--radius);
+  .lightbox-position {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    block-size: var(--control);
+    padding-inline: 0.75rem;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
 
-  .lightbox-next {
-    inset-inline-end: 0;
-    border-inline-end: none;
-    border-start-start-radius: var(--radius);
-    border-end-start-radius: var(--radius);
+  &:not([data-controls="below"]) {
+    .lightbox-close {
+      border-end-end-radius: 0;
+    }
+
+    .lightbox-position {
+      inset-block-start: 0;
+      inset-inline-start: var(--control);
+      background-color: var(--color-bg-backdrop);
+      border-block-end: var(--border);
+      border-inline-end: var(--border);
+      border-end-end-radius: var(--radius);
+    }
+
+    .lightbox-prev,
+    .lightbox-next {
+      inset-block-start: 50%;
+      translate: 0 -50%;
+    }
+
+    .lightbox-prev {
+      inset-inline-start: 0;
+      border-inline-start: none;
+      border-start-end-radius: var(--radius);
+      border-end-end-radius: var(--radius);
+    }
+
+    .lightbox-next {
+      inset-inline-end: 0;
+      border-inline-end: none;
+      border-start-start-radius: var(--radius);
+      border-end-start-radius: var(--radius);
+    }
+  }
+
+  &[data-controls="below"] {
+    --photo-height: calc(100dvh - var(--control));
+
+    padding-block-end: var(--control);
+
+    .lightbox-nav {
+      position: absolute;
+      inset-block-end: 0;
+      inset-inline: 0;
+      display: flex;
+      inline-size: fit-content;
+      margin-inline: auto;
+      background-color: var(--color-bg-backdrop);
+      border: var(--border);
+      border-block-end: none;
+      border-start-start-radius: var(--radius);
+      border-start-end-radius: var(--radius);
+    }
+
+    .lightbox-nav > * {
+      position: static;
+    }
+
+    // A disabled arrow stays visible (dimmed), so the bar keeps its shape.
+    .lightbox-nav button {
+      background: none;
+      border: none;
+
+      &:hover:enabled {
+        background-color: var(--color-bg-hover);
+      }
+
+      &:disabled {
+        visibility: visible;
+        color: var(--color-text-muted);
+        opacity: 0.4;
+        cursor: default;
+      }
+    }
   }
 }
