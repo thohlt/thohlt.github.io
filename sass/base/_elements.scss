@@ -27,20 +27,6 @@ a {
   outline-offset: 2px;
 }
 
-// The focus ring snaps in from a little further out.
-@media (prefers-reduced-motion: no-preference) {
-  :focus-visible {
-    animation: focus-ring var(--duration-fast) var(--ease-out);
-  }
-}
-
-@keyframes focus-ring {
-  from {
-    outline-offset: 6px;
-    outline-color: transparent;
-  }
-}
-
 // Shared entrance: fade in while rising (post list, search results, gallery).
 @keyframes rise-in {
   from {

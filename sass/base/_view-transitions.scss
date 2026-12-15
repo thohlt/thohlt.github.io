@@ -84,13 +84,13 @@
 // Gallery filter (gallery-filter.mjs): photos in view slide to their new
 // places, the ones filtered out fade away and new ones fade in.
 :root[data-transition="gallery"]::view-transition-group(*) {
-  animation-duration: 400ms;
+  animation-duration: 300ms;
 }
 
 // Lightbox (lightbox.mjs): the photo grows out of its thumbnail and shrinks
 // back into it on close, while the backdrop and controls fade.
 :root[data-transition="lightbox"]::view-transition-group(lightbox-photo) {
-  animation-duration: 350ms;
+  animation-duration: 300ms;
 }
 
 // Theme switch (theme-switcher.mjs): the new theme spreads from the theme
@@ -111,7 +111,7 @@
   }
 
   &::view-transition-new(root) {
-    animation: 500ms ease-in-out theme-reveal;
+    animation: 400ms ease-in-out theme-reveal;
   }
 }
 

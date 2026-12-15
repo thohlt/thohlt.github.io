@@ -49,7 +49,7 @@
 // The posts rise in one after another when the page opens.
 @media (prefers-reduced-motion: no-preference) {
   .post-list > li {
-    animation: rise-in 400ms var(--ease-out) both;
+    animation: rise-in 300ms var(--ease-out) both;
 
     @for $i from 2 through 3 {
       &:nth-child(#{$i}) {

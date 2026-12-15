@@ -9,14 +9,30 @@ main {
 }
 
 .page-header {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 1rem;
   margin-block-end: 2rem;
   padding-block-end: 2rem;
+
   // Four bars that get thinner and lighter downwards, each fading out to the
-  // right. Whole pixels, so they stay crisp.
-  background: bar(4px, 13px, 90%), bar(3px, 8px, 70%), bar(2px, 4px, 50%), bar(1px, 1px, 35%);
+  // right. Whole pixels, so they stay crisp. On a pseudo-element of their
+  // own, so drawing them in is a compositor-only `scale`.
+  &::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    block-size: 17px;
+    background: bar(4px, 13px, 90%), bar(3px, 8px, 70%), bar(2px, 4px, 50%), bar(1px, 1px, 35%);
+    transform-origin: left;
+  }
+}
+
+// On the search page, the footer starts below the fold, so results filling in
+// after the index loads don't push it down on screen (a layout shift).
+:root[data-js] main:has(.search) {
+  min-block-size: calc(100dvh - var(--nav-size));
 }
 
 .content {
@@ -25,13 +41,13 @@ main {
 
 // The title bars draw in from the left when a page opens.
 @media (prefers-reduced-motion: no-preference) {
-  .page-header {
-    animation: draw-bars 600ms var(--ease-out) both;
+  .page-header::after {
+    animation: draw-bars 500ms var(--ease-out) both;
   }
 }
 
 @keyframes draw-bars {
   from {
-    background-size: 0 4px, 0 3px, 0 2px, 0 1px;
+    scale: 0 1;
   }
 }

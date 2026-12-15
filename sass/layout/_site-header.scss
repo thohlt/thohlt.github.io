@@ -166,7 +166,7 @@
 // The theme button's new icon turns in while the new theme spreads.
 @media (prefers-reduced-motion: no-preference) {
   :root[data-transition="theme"] .theme-button .icon {
-    animation: icon-turn 500ms var(--ease-out);
+    animation: icon-turn 400ms var(--ease-out);
   }
 }
 
