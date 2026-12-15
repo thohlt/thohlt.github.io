@@ -27,6 +27,37 @@ a {
   outline-offset: 2px;
 }
 
+// The focus ring snaps in from a little further out.
+@media (prefers-reduced-motion: no-preference) {
+  :focus-visible {
+    animation: focus-ring var(--duration-fast) var(--ease-out);
+  }
+}
+
+@keyframes focus-ring {
+  from {
+    outline-offset: 6px;
+    outline-color: transparent;
+  }
+}
+
+// Shared entrance: fade in while rising (post list, search results, gallery).
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    translate: 0 var(--rise, 1rem);
+  }
+}
+
+// Table rows light up under the pointer.
+tbody tr {
+  transition: background-color var(--duration-fast);
+
+  &:hover {
+    background-color: var(--color-bg-hover);
+  }
+}
+
 h2 ~ h2 {
   margin-block-start: 2rem;
 }

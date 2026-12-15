@@ -23,10 +23,9 @@ main {
   container: main-content / inline-size;
 }
 
-// The title bars draw in from the left when a page opens (not on the
-// photography page: no animations there, by request).
+// The title bars draw in from the left when a page opens.
 @media (prefers-reduced-motion: no-preference) {
-  main:not(:has(.gallery)) .page-header {
+  .page-header {
     animation: draw-bars 600ms var(--ease-out) both;
   }
 }

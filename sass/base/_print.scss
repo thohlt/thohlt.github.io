@@ -49,4 +49,12 @@
   tr {
     break-inside: avoid;
   }
+
+  // Scroll-driven reveals would leave photos and images below the fold faded.
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

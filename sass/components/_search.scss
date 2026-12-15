@@ -57,3 +57,21 @@
   font-size: 0.875rem;
   color: var(--color-text-muted);
 }
+
+// New results rise in one after another (search.mjs sets data-entering on the
+// results that were not shown before, with --order for the delay), so results
+// that stay while typing do not flicker.
+@media (prefers-reduced-motion: no-preference) {
+  .search-results [data-entering] {
+    animation: rise-in var(--duration) var(--ease-out) both;
+    animation-delay: calc(min(var(--order, 0), 8) * 40ms);
+  }
+
+  .search input {
+    transition: border-color var(--duration-fast);
+  }
+}
+
+.search input:hover {
+  border-color: var(--color-text-muted);
+}

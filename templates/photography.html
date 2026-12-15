@@ -3,8 +3,6 @@
 {% block container_class %} container-wide{% endblock container_class %}
 
 {% block head %}
-{#- No animations on the photography page (by request), so no page transitions into or out of it. #}
-<style>@view-transition { navigation: none; }</style>
 <script>
   if (/^#\d+$/.test(location.hash)) {
     document.documentElement.dataset.openingPhoto = "";

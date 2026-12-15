@@ -46,7 +46,7 @@ const revealTheme = (theme) => {
 
   const transition = document.startViewTransition(() => applyTheme(theme));
   transition.finished.finally(() => {
-    delete root.dataset.themeTransition;
+    delete root.dataset.transition;
     for (const property of ["--reveal-x", "--reveal-y", "--reveal-radius"]) root.style.removeProperty(property);
     if (!root.style.length) root.removeAttribute("style");
   });
@@ -56,7 +56,7 @@ const chooseTheme = (theme) => {
   const changes = theme !== savedTheme();
   saveTheme(theme);
   if (changes && document.startViewTransition && !reducedMotion.matches) {
-    root.dataset.themeTransition = ""; // before closing, so the menu closes without fading
+    root.dataset.transition = "theme"; // before closing, so the menu closes without fading
     menu.hidePopover();
     revealTheme(theme);
   } else {

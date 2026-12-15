@@ -243,3 +243,29 @@ html[data-opening-photo] {
     }
   }
 }
+
+// Motion (lightbox.mjs): the photo carries the view-transition-name that its
+// thumbnail takes while the lightbox opens or closes, and a photo paged to
+// slides in from the side it comes from. `transform`, not `translate`, which
+// centres the photo above the bottom bar. No view transition for paging: while
+// one runs, taps and swipes go to the root instead of the dialog.
+.lightbox img {
+  view-transition-name: lightbox-photo;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lightbox img[data-enter] {
+    animation: photo-enter var(--duration) var(--ease-out);
+  }
+
+  .lightbox button {
+    transition: background-color var(--duration-fast);
+  }
+}
+
+@keyframes photo-enter {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--enter) * 3rem));
+  }
+}

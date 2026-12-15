@@ -117,6 +117,21 @@ const keepQueryInUrl = (query) => {
   history.replaceState(null, "", url);
 };
 
+// Results that were not shown before rise in (see _search.scss); the others
+// stay still while typing.
+let shownUrls = new Set();
+
+const markEntering = (elements, results) => {
+  let order = 0;
+  elements.forEach((element, index) => {
+    if (shownUrls.has(results[index].item.url)) return;
+    element.dataset.entering = "";
+    element.style.setProperty("--order", order++);
+  });
+  shownUrls = new Set(results.map(({ item }) => item.url));
+  return elements;
+};
+
 const render = () => {
   const query = input.value.trim().replace(/\s+/g, " ");
   keepQueryInUrl(query);
@@ -124,13 +139,14 @@ const render = () => {
   if (!query) {
     status.textContent = "";
     resultList.replaceChildren();
+    shownUrls = new Set();
     return;
   }
 
   queryWords = query.split(" ").filter((word) => word.length > 1);
   const results = queryWords.length ? searchAllWords(queryWords) : [];
   status.textContent = statusText(query, results.length);
-  resultList.replaceChildren(...results.map(renderResult));
+  resultList.replaceChildren(...markEntering(results.map(renderResult), results));
 };
 
 input.form.addEventListener("submit", (event) => {

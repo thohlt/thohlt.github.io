@@ -31,12 +31,53 @@ const keepOnlyImages = (urls) => {
   for (const url of decodedImages.keys()) if (!urls.has(url)) decodedImages.delete(url);
 };
 
-const placeImage = (image, link) => {
+// Paging slides the new photo in from the side it comes from (data-enter and
+// --enter: 1 from the right, -1 from the left). When the large photo replaces
+// the thumbnail mid-slide, it takes over the slide where it is.
+const placeImage = (image, link, enter = 0) => {
   const { width, height, caption: text } = link.dataset;
+  const current = figure.querySelector("img");
+  const elapsed = current?.getAnimations()[0]?.currentTime;
   image.alt = text;
   image.style.setProperty("--ratio", width / height);
-  if (!figure.querySelector("img")) figure.prepend(document.createElement("img"));
-  if (figure.firstElementChild !== image) figure.querySelector("img").replaceWith(image);
+  image.style.setProperty("--enter", enter);
+  image.style.animationDelay = enter && current && elapsed ? `${-elapsed}ms` : "";
+  image.toggleAttribute("data-enter", enter !== 0);
+  if (!current) figure.prepend(image);
+  else if (current !== image) current.replaceWith(image);
+};
+
+// Opening and closing: the photo grows out of its thumbnail and shrinks back
+// into it (a view transition, see base/_view-transitions.scss). The thumbnail
+// has the photo's view-transition-name only while it runs. Without view
+// transitions or with reduced motion, the lightbox just opens and closes.
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const canAnimate = () => Boolean(document.startViewTransition) && !reducedMotion.matches;
+
+const thumbnailOf = (link) => link?.querySelector("img");
+
+const isInView = (element) => {
+  const { top, bottom } = element.getBoundingClientRect();
+  return bottom > 0 && top < innerHeight;
+};
+
+const transitionLightbox = (update, thumbnail) => {
+  if (!canAnimate()) {
+    update();
+    return;
+  }
+  const opening = !dialog.open;
+  const morph = thumbnail && isInView(thumbnail);
+  root.dataset.transition = "lightbox";
+  if (opening && morph) thumbnail.style.viewTransitionName = "lightbox-photo";
+  const transition = document.startViewTransition(() => {
+    if (morph) thumbnail.style.viewTransitionName = opening ? "" : "lightbox-photo";
+    update();
+  });
+  transition.finished.finally(() => {
+    delete root.dataset.transition;
+    if (thumbnail) thumbnail.removeAttribute("style");
+  });
 };
 
 const updateDetails = (index, link) => {
@@ -65,20 +106,26 @@ const show = async (index) => {
   const firstReady = await Promise.race([large.ready, thumbnail.ready]);
   if (request !== latestRequest) return;
 
+  const enter = dialog.open && currentIndex !== -1 ? Math.sign(index - currentIndex) : 0;
   currentIndex = index;
-  placeImage(firstReady, link);
+  placeImage(firstReady, link, enter);
   updateDetails(index, link);
   history.replaceState(null, "", `${location.pathname}${location.search}#${link.id}`);
   if (!dialog.open) {
-    dialog.showModal();
-    placeControls();
+    const fromHash = root.hasAttribute("data-opening-photo");
+    const openDialog = () => {
+      dialog.showModal();
+      placeControls();
+    };
+    if (fromHash) openDialog();
+    else transitionLightbox(openDialog, thumbnailElement);
   }
   root.removeAttribute("data-opening-photo");
   preloadNeighbours(index, link, thumbnail);
 
   if (firstReady !== large) {
     await large.ready;
-    if (request === latestRequest) placeImage(large, link);
+    if (request === latestRequest) placeImage(large, link, enter);
   }
 };
 
@@ -94,6 +141,10 @@ const placeControls = () => {
   const room = (width - Math.min(width, height * widest)) / 2 - inset;
   dialog.style.setProperty("--widest", widest);
   dialog.dataset.controls = room >= parseFloat(style.getPropertyValue("--control")) ? "side" : "below";
+};
+
+const close = () => {
+  if (dialog.open) transitionLightbox(() => dialog.close(), thumbnailOf(links[currentIndex]));
 };
 
 const open = (link) => {
@@ -120,7 +171,17 @@ gallery.addEventListener("click", (event) => {
 
 previousButton.addEventListener("click", () => show(currentIndex - 1));
 nextButton.addEventListener("click", () => show(currentIndex + 1));
-if (!("command" in HTMLButtonElement.prototype)) closeButton.addEventListener("click", () => dialog.close());
+// The button's command="close" closes at once; the script closes with the transition.
+closeButton.addEventListener("click", (event) => {
+  event.preventDefault();
+  close();
+});
+
+// Escape (and the Android back gesture): close with the transition too.
+dialog.addEventListener("cancel", (event) => {
+  event.preventDefault();
+  close();
+});
 
 dialog.addEventListener("keydown", (event) => {
   const target = { ArrowLeft: currentIndex - 1, ArrowRight: currentIndex + 1, Home: 0, End: links.length - 1 }[event.key];
@@ -163,7 +224,7 @@ dialog.addEventListener("pointerup", (event) => {
 });
 
 dialog.addEventListener("click", (event) => {
-  if (event.target === dialog) dialog.close();
+  if (event.target === dialog) close();
 });
 
 dialog.addEventListener("close", () => {

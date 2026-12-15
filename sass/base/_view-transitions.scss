@@ -1,9 +1,12 @@
 // Page changes: same-origin navigations cross-fade with the new page rising
 // slightly, the site header stays put (only its current item changes), and
 // a blog post's title moves between the blog list, the older/newer links and
-// the post (view-transition-name set in the templates). photography.html
-// opts out: no animations on the photography page, by request.
+// the post (view-transition-name set in the templates).
 // Browsers without cross-document view transitions just load the page.
+//
+// Same-document transitions started by the scripts set data-transition on
+// <html> while they run: "theme", "gallery" (filter) and "lightbox" (open and
+// close). They cross-fade the rest of the page without the rise.
 @media (prefers-reduced-motion: no-preference) {
   @view-transition {
     navigation: auto;
@@ -62,9 +65,37 @@
   }
 }
 
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+:root[data-transition] {
+  &::view-transition-old(root) {
+    animation: var(--duration) both fade-out;
+  }
+
+  &::view-transition-new(root) {
+    animation: var(--duration) both fade-in;
+  }
+}
+
+// Gallery filter (gallery-filter.mjs): photos in view slide to their new
+// places, the ones filtered out fade away and new ones fade in.
+:root[data-transition="gallery"]::view-transition-group(*) {
+  animation-duration: 400ms;
+}
+
+// Lightbox (lightbox.mjs): the photo grows out of its thumbnail and shrinks
+// back into it on close, while the backdrop and controls fade.
+:root[data-transition="lightbox"]::view-transition-group(lightbox-photo) {
+  animation-duration: 350ms;
+}
+
 // Theme switch (theme-switcher.mjs): the new theme spreads from the theme
 // button in a circle. The header joins the page for it, so it is revealed too.
-:root[data-theme-transition] {
+:root[data-transition="theme"] {
   .site-header,
   .site-header nav {
     view-transition-name: none;

@@ -52,6 +52,7 @@ $expand-icon: url("data:image/svg+xml,%3Csvg width='24' height='24' xmlns='http:
       background: $expand-icon center / 1.5rem no-repeat rgb(0 0 0 / 50%);
       border-radius: 50%;
       opacity: 0;
+      transition: opacity var(--duration);
     }
 
     &:is(:hover, :focus-visible) {
@@ -69,5 +70,55 @@ $expand-icon: url("data:image/svg+xml,%3Csvg width='24' height='24' xmlns='http:
     inline-size: 100%;
     block-size: 100%;
     object-fit: cover;
+    transition: filter var(--duration);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  // On hover the photo zooms in a little and the chip grows into place.
+  .gallery a {
+    &::before {
+      scale: 0.8;
+      transition:
+        opacity var(--duration),
+        scale var(--duration) var(--ease-out);
+    }
+
+    img {
+      transition:
+        filter var(--duration),
+        scale 400ms var(--ease-out);
+    }
+
+    &:is(:hover, :focus-visible) {
+      &::before {
+        scale: 1;
+      }
+
+      img {
+        scale: 1.04;
+      }
+    }
+  }
+
+  // Photos rise and fade in as they scroll into view; the ones in view when
+  // the page opens are already in place. Longhands only (see _site-header.scss).
+  @supports (animation-timeline: view()) {
+    .gallery > li {
+      --rise: 2rem;
+      animation-name: rise-in;
+      animation-fill-mode: both;
+      animation-timing-function: var(--ease-out);
+      animation-timeline: view();
+      animation-range: entry 0% entry 90%;
+    }
+  }
+}
+
+.gallery-filter select {
+  transition: border-color var(--duration-fast);
+
+  &:hover {
+    border-color: var(--color-text-muted);
   }
 }

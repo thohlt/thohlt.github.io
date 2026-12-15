@@ -31,7 +31,39 @@ const applyFilter = () => {
   history.replaceState(null, "", location.pathname + (params.size ? `?${params}` : "") + location.hash);
 };
 
+// Photos in view slide to their new places (see base/_view-transitions.scss).
+// Only the photos in view get a view-transition-name, and only while it runs:
+// names on every photo would make every page transition capture them all.
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+const isInView = (item) => {
+  const { top, bottom } = item.getBoundingClientRect();
+  return !item.hidden && bottom > 0 && top < innerHeight;
+};
+
+const nameItemsInView = () => {
+  for (const item of items.filter(isInView)) item.style.viewTransitionName = `photo-${item.firstElementChild.id}`;
+};
+
+const animateFilter = () => {
+  if (!document.startViewTransition || reducedMotion.matches) {
+    applyFilter();
+    return;
+  }
+  const root = document.documentElement;
+  root.dataset.transition = "gallery";
+  nameItemsInView();
+  const transition = document.startViewTransition(() => {
+    applyFilter();
+    nameItemsInView();
+  });
+  transition.finished.finally(() => {
+    delete root.dataset.transition;
+    for (const item of items) item.removeAttribute("style");
+  });
+};
+
 restoreFromUrl();
-filter.addEventListener("change", applyFilter);
+filter.addEventListener("change", animateFilter);
 filter.addEventListener("submit", (event) => event.preventDefault());
 applyFilter();
