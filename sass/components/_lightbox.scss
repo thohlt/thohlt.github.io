@@ -50,11 +50,9 @@ html[data-opening-photo] {
   --photo-height: 100cqh;
 
   container-type: size;
-  // Only pinch zoom: a one-finger drag is a swipe for lightbox.mjs and never a
-  // browser pan. A pan (even a vertical one, when nothing scrolls) can leave a
-  // fling running, and Chrome on Android swallows the next tap to stop it, so
-  // the first tap beside the photo after a swipe did nothing. Once zoomed in
-  // (data-zoomed), dragging pans the zoomed view again and swipes are off.
+  // Only pinch zoom; lightbox.mjs also cancels one-finger touchmoves, so a drag
+  // is a swipe and never a browser pan. Once zoomed in (data-zoomed), dragging
+  // pans the zoomed view again and swipes are off.
   touch-action: pinch-zoom;
   inset: 0;
   inline-size: 100%;

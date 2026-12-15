@@ -133,6 +133,20 @@ dialog.addEventListener("keydown", (event) => {
 const isZoomed = () => (visualViewport?.scale ?? 1) > 1.01;
 visualViewport?.addEventListener("resize", () => dialog.toggleAttribute("data-zoomed", isZoomed()));
 
+// A one-finger drag in the lightbox is only ever a swipe: cancel its touchmove
+// so the browser never starts a pan for it. Otherwise, after a drag that the
+// browser did not scroll (touch-action, nothing to scroll), Chrome on Android
+// drops the click of the next tap, and a tap beside the photo after a swipe
+// did not close the lightbox. Two fingers (pinch zoom) and drags while zoomed
+// in (panning the zoomed photo) are left to the browser.
+dialog.addEventListener(
+  "touchmove",
+  (event) => {
+    if (event.touches.length === 1 && !isZoomed()) event.preventDefault();
+  },
+  { passive: false },
+);
+
 let swipeStart = null;
 dialog.addEventListener("pointerdown", (event) => {
   swipeStart = event.pointerType !== "mouse" && event.isPrimary && !isZoomed() ? { x: event.clientX, y: event.clientY } : null;
