@@ -37,4 +37,8 @@
   &:not(:focus) {
     translate: 0 calc(-100% - 1rem);
   }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: translate var(--duration-fast) var(--ease-out);
+  }
 }

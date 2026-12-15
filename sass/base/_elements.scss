@@ -11,11 +11,14 @@ body {
   background-color: var(--color-bg);
 }
 
+// The underline fades out on hover instead of disappearing.
 a {
   color: var(--color-link);
+  text-decoration-color: currentColor;
+  transition: text-decoration-color var(--duration-fast);
 
   &:hover {
-    text-decoration: none;
+    text-decoration-color: transparent;
   }
 }
 

@@ -81,6 +81,10 @@ $page-edge: 1rem;
     border-inline-start: var(--underline) solid transparent;
     color: inherit;
     text-decoration: none;
+    transition:
+      color var(--duration-fast),
+      background-color var(--duration-fast),
+      border-color var(--duration-fast);
 
     &:hover {
       background-color: var(--color-bg-hover);
@@ -90,6 +94,59 @@ $page-edge: 1rem;
       font-weight: bold;
       color: var(--color-link);
       border-color: currentColor;
+    }
+  }
+}
+
+// Opening and closing: the chevron turns; on narrow screens the list fades and
+// slides in below the bar, in the sidebar it unfolds. The closing half needs
+// ::details-content (content-visibility switches at the end); browsers without
+// it close at once.
+@media (prefers-reduced-motion: no-preference) {
+  .toc .toc-chevron {
+    transition: rotate var(--duration) var(--ease-out);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (width < $toc-sidebar) {
+  :root[data-js] .toc {
+    details::details-content {
+      transition: content-visibility var(--duration-fast) allow-discrete;
+    }
+
+    details > ul {
+      transition:
+        opacity var(--duration-fast),
+        translate var(--duration-fast) var(--ease-out);
+    }
+
+    details:not([open]) > ul {
+      opacity: 0;
+      translate: 0 -0.5rem;
+    }
+
+    @starting-style {
+      details[open] > ul {
+        opacity: 0;
+        translate: 0 -0.5rem;
+      }
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (width >= $toc-sidebar) {
+  .toc details {
+    interpolate-size: allow-keywords;
+
+    &::details-content {
+      overflow: clip;
+      transition:
+        block-size var(--duration) var(--ease-out),
+        content-visibility var(--duration) allow-discrete;
+    }
+
+    &:not([open])::details-content {
+      block-size: 0;
     }
   }
 }

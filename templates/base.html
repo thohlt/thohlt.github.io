@@ -18,7 +18,7 @@
 {% include "partials/site-header.html" %}
 <main id="main">
   <header class="page-header container">
-    <h1>{% block header %}{{ current_title }}{% endblock header %}</h1>
+    <h1{% if page?.date %} style="view-transition-name: post-{{ page.slug }}"{% endif %}>{% block header %}{{ current_title }}{% endblock header %}</h1>
     {%- if page?.date %}
     {{<post_meta date={page.date} reading_time={page.reading_time}/>}}
     {%- endif %}

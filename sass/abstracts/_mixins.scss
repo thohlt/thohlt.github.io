@@ -2,6 +2,9 @@
   color: inherit;
   text-decoration: none;
   border-block-end: var(--underline) solid transparent;
+  transition:
+    background-color var(--duration-fast),
+    border-color var(--duration-fast);
 
   &:hover,
   &[aria-current] {
@@ -22,6 +25,32 @@
   background-color: var(--color-bg);
   border: var(--border);
   border-radius: var(--radius);
+}
+
+// Fades and grows in from $origin when it opens, and fades out when it closes.
+// display and overlay switch at the end of the closing transition, so it stays
+// in the top layer until it has faded.
+@mixin popover-transition($origin) {
+  @media (prefers-reduced-motion: no-preference) {
+    transform-origin: $origin;
+    transition:
+      opacity var(--duration-fast),
+      scale var(--duration-fast) var(--ease-out),
+      display var(--duration-fast) allow-discrete,
+      overlay var(--duration-fast) allow-discrete;
+
+    &:not(:popover-open) {
+      opacity: 0;
+      scale: 0.95;
+    }
+
+    @starting-style {
+      &:popover-open {
+        opacity: 0;
+        scale: 0.95;
+      }
+    }
+  }
 }
 
 @mixin small-caps-label {

@@ -15,10 +15,10 @@
 
 .zola-anchor {
   color: inherit;
-  text-decoration: none;
+  text-decoration: underline transparent;
+  text-decoration-thickness: 0.125rem;
 
   &:hover {
-    text-decoration: underline;
-    text-decoration-thickness: 0.125rem;
+    text-decoration-color: currentColor;
   }
 }

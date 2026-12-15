@@ -32,10 +32,37 @@ const applyTheme = (theme) => {
   for (const meta of themeColorMetas) meta.media = browserColorMedia(theme, meta.dataset.scheme);
 };
 
+// The new theme spreads from the theme button in a circle (see base/_view-transitions.scss).
+// Without view transitions, or with reduced motion, it switches at once.
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+const revealTheme = (theme) => {
+  const { left, top, width, height } = button.getBoundingClientRect();
+  const x = left + width / 2;
+  const y = top + height / 2;
+  root.style.setProperty("--reveal-x", `${x}px`);
+  root.style.setProperty("--reveal-y", `${y}px`);
+  root.style.setProperty("--reveal-radius", `${Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))}px`);
+
+  const transition = document.startViewTransition(() => applyTheme(theme));
+  transition.finished.finally(() => {
+    delete root.dataset.themeTransition;
+    for (const property of ["--reveal-x", "--reveal-y", "--reveal-radius"]) root.style.removeProperty(property);
+    if (!root.style.length) root.removeAttribute("style");
+  });
+};
+
 const chooseTheme = (theme) => {
+  const changes = theme !== savedTheme();
   saveTheme(theme);
-  applyTheme(theme);
-  menu.hidePopover();
+  if (changes && document.startViewTransition && !reducedMotion.matches) {
+    root.dataset.themeTransition = ""; // before closing, so the menu closes without fading
+    menu.hidePopover();
+    revealTheme(theme);
+  } else {
+    menu.hidePopover();
+    applyTheme(theme);
+  }
   button.focus();
 };
 

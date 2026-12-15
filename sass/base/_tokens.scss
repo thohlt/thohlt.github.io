@@ -28,6 +28,11 @@
   --content-width: 70ch;
   --gutter: max(1rem, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
   --gallery-max: 1440px;
+
+  // Motion: short and eased out, so things feel quick rather than slow.
+  --duration-fast: 150ms;
+  --duration: 250ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 :root[data-theme="light"] {

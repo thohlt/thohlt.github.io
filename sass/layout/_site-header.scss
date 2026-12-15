@@ -73,6 +73,13 @@
   @include popover-panel;
   position-anchor: --theme-button;
   position-area: block-end span-inline-start;
+  @include popover-transition(top right);
+
+  // The theme switch reveals the new theme in a circle; the menu must not be
+  // caught half faded in the snapshot of the old page.
+  :root[data-theme-transition] & {
+    transition: none;
+  }
 
   &:popover-open {
     display: grid;
@@ -87,6 +94,7 @@
     border: none;
     border-radius: var(--radius);
     cursor: pointer;
+    transition: background-color var(--duration-fast);
 
     &:hover {
       background-color: var(--color-bg-hover);
@@ -96,5 +104,61 @@
       font-weight: bold;
       color: var(--color-link);
     }
+  }
+}
+
+// Scroll-driven (no JavaScript; browsers without scroll timelines show neither):
+// - a line under the header fades in once the page scrolls under it, except
+//   above a narrow table of contents bar, which has its own line;
+// - on blog posts, a reading progress bar along the bottom of the header.
+@supports (animation-timeline: scroll()) {
+  .site-header::after,
+  body:has(.post) .site-header::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 0;
+    pointer-events: none;
+  }
+
+  // Longhands only: the HTML minifier turns an `animation` shorthand next to
+  // `animation-timeline` into `animation: none`.
+  .site-header::after {
+    block-size: 1px;
+    background-color: var(--color-line);
+    animation-name: fade-in;
+    animation-fill-mode: both;
+    animation-timing-function: linear;
+    animation-timeline: scroll(root);
+    animation-range: 0 2rem;
+  }
+
+  body:has(.post) .site-header::before {
+    z-index: 1;
+    block-size: 2px;
+    background-color: var(--color-link);
+    transform-origin: left;
+    animation-name: grow-x;
+    animation-fill-mode: both;
+    animation-timing-function: linear;
+    animation-timeline: scroll(root);
+  }
+
+  @media (width < $toc-sidebar) {
+    :root[data-js] body:has(.toc) .site-header::after {
+      content: none;
+    }
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes grow-x {
+  from {
+    scale: 0 1;
   }
 }

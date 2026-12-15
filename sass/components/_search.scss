@@ -16,6 +16,7 @@
   [type="submit"] {
     align-self: start;
     cursor: pointer;
+    transition: background-color var(--duration-fast);
 
     &:hover {
       background-color: var(--color-bg-hover);
