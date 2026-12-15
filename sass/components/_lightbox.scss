@@ -15,22 +15,47 @@ html[data-opening-photo] {
   }
 }
 
+// The safe area insets (notches, rounded corners, the Android gesture bar and
+// the iPhone home indicator; needs viewport-fit=cover) and the button size as
+// registered lengths, so lightbox.mjs can read them in px.
+@each $name in safe-top, safe-right, safe-bottom, safe-left, control {
+  @property --#{$name} {
+    syntax: "<length>";
+    inherits: true;
+    initial-value: 0px;
+  }
+}
+
 // The dialog covers the whole viewport and the photo is as large as fits in it.
 // The controls sit at the viewport edges, so they only overlap the photo where
 // the photo reaches that edge (e.g. not above a landscape photo on a phone).
+// Edge tabs reach the screen edge but pad their content out of the safe area
+// insets, so photos still go edge to edge while the controls stay reachable.
 //
-// lightbox.mjs sets data-controls from the widest photo in the set, so the
-// buttons stay put while paging through it:
+// lightbox.mjs sets data-controls from the widest photo in the set (and that
+// photo's ratio as --widest), so the buttons stay put while paging through it:
 // - "side": there is room for the arrows beside the photo. They sit at the left
 //   and right edges, and the count joins the close button at the top.
 // - "below": the arrows would cover the photo. They sit in a bar at the bottom
 //   with the count between them (in thumb reach on phones), and the photo
-//   shrinks just enough to stay clear of it.
+//   shrinks just enough to stay clear of it. The bar floats above the gesture
+//   bar or home indicator, with a gap below it when the widest photo leaves
+//   room for one.
 .lightbox {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
   --control: 2.75rem;
-  --photo-height: 100dvh;
+  --photo-height: 100cqh;
 
-  touch-action: pan-y pinch-zoom;
+  container-type: size;
+  // Only pinch zoom: a one-finger drag is a swipe for lightbox.mjs and never a
+  // browser pan. A pan (even a vertical one, when nothing scrolls) can leave a
+  // fling running, and Chrome on Android swallows the next tap to stop it, so
+  // the first tap beside the photo after a swipe did nothing. Once zoomed in
+  // (data-zoomed), dragging pans the zoomed view again and swipes are off.
+  touch-action: pinch-zoom;
   inset: 0;
   inline-size: 100%;
   block-size: 100%;
@@ -42,6 +67,10 @@ html[data-opening-photo] {
   color: inherit;
   background: none;
   border: none;
+
+  &[data-zoomed] {
+    touch-action: auto;
+  }
 
   &[open] {
     display: grid;
@@ -69,8 +98,8 @@ html[data-opening-photo] {
     position: absolute;
     inset-block-start: 0;
     inset-inline-end: 0;
-    max-inline-size: calc(100% - 3rem);
-    padding: 0.25rem 0.5rem;
+    max-inline-size: calc(100% - var(--control) - var(--safe-left) - 0.25rem);
+    padding: calc(0.25rem + var(--safe-top)) calc(0.5rem + var(--safe-right)) 0.25rem 0.5rem;
     font-size: 0.875rem;
     background-color: var(--color-bg-backdrop);
     border-inline-start: var(--border);
@@ -101,6 +130,10 @@ html[data-opening-photo] {
   .lightbox-close {
     inset-block-start: 0;
     inset-inline-start: 0;
+    inline-size: calc(var(--control) + var(--safe-left));
+    block-size: calc(var(--control) + var(--safe-top));
+    padding-block-start: var(--safe-top);
+    padding-inline-start: var(--safe-left);
     border-block-start: none;
     border-inline-start: none;
     border-end-end-radius: var(--radius);
@@ -130,7 +163,9 @@ html[data-opening-photo] {
 
     .lightbox-position {
       inset-block-start: 0;
-      inset-inline-start: var(--control);
+      inset-inline-start: calc(var(--control) + var(--safe-left));
+      block-size: calc(var(--control) + var(--safe-top));
+      padding-block-start: var(--safe-top);
       background-color: var(--color-bg-backdrop);
       border-block-end: var(--border);
       border-inline-end: var(--border);
@@ -145,6 +180,8 @@ html[data-opening-photo] {
 
     .lightbox-prev {
       inset-inline-start: 0;
+      inline-size: calc(var(--control) + var(--safe-left));
+      padding-inline-start: var(--safe-left);
       border-inline-start: none;
       border-start-end-radius: var(--radius);
       border-end-end-radius: var(--radius);
@@ -152,6 +189,8 @@ html[data-opening-photo] {
 
     .lightbox-next {
       inset-inline-end: 0;
+      inline-size: calc(var(--control) + var(--safe-right));
+      padding-inline-end: var(--safe-right);
       border-inline-end: none;
       border-start-start-radius: var(--radius);
       border-end-start-radius: var(--radius);
@@ -159,22 +198,29 @@ html[data-opening-photo] {
   }
 
   &[data-controls="below"] {
-    --photo-height: calc(100dvh - var(--control));
+    // Room left under the widest photo once the bar and the bottom inset are
+    // taken, capped at --gap-max: the gap under the bar.
+    --gap-max: 1rem;
+    --bar-size: calc(var(--control) + 2px); // + its border
+    --gap: clamp(0px, 100cqh - 100cqw / var(--widest, 1.5) - var(--bar-size) - var(--safe-bottom), var(--gap-max));
+    --bar-offset: calc(var(--safe-bottom) + var(--gap));
+    --photo-height: calc(100cqh - var(--bar-size) - var(--bar-offset));
 
-    padding-block-end: var(--control);
+    // Centre the photo in the space above the bar.
+    img {
+      translate: 0 calc((var(--bar-size) + var(--bar-offset)) / -2);
+    }
 
     .lightbox-nav {
       position: absolute;
-      inset-block-end: 0;
+      inset-block-end: var(--bar-offset);
       inset-inline: 0;
       display: flex;
       inline-size: fit-content;
       margin-inline: auto;
       background-color: var(--color-bg-backdrop);
       border: var(--border);
-      border-block-end: none;
-      border-start-start-radius: var(--radius);
-      border-start-end-radius: var(--radius);
+      border-radius: var(--radius);
     }
 
     .lightbox-nav > * {

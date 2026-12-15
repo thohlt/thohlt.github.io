@@ -5,13 +5,15 @@
   block-size: var(--icon-size);
 }
 
+// viewport-fit=cover (base.html) lets backgrounds and the lightbox reach the
+// screen edges, so the gutter grows to keep content out of a notch.
 .container {
-  inline-size: min(100% - 2rem, var(--content-width));
+  inline-size: min(100% - 2 * var(--gutter), var(--content-width));
   margin-inline: auto;
 }
 
 .container-wide {
-  inline-size: min(100% - 2rem, var(--gallery-max));
+  inline-size: min(100% - 2 * var(--gutter), var(--gallery-max));
 }
 
 :root:not([data-js]) .requires-js,

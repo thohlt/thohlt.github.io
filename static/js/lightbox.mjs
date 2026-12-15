@@ -82,15 +82,18 @@ const show = async (index) => {
   }
 };
 
-// Arrows beside the photo if they fit there without covering it, otherwise in
-// a bar below it. Decided for the widest photo of the set, so the buttons do not
-// jump between photos.
+// Arrows beside the photo if they fit there without covering it (and clear of
+// a notch), otherwise in a bar below it. Decided for the widest photo of the
+// set, so the buttons do not jump between photos.
 const placeControls = () => {
   if (!dialog.open) return;
   const widest = Math.max(...links.map((link) => link.dataset.width / link.dataset.height));
+  const style = getComputedStyle(dialog);
+  const inset = Math.max(parseFloat(style.getPropertyValue("--safe-left")), parseFloat(style.getPropertyValue("--safe-right"))) || 0;
   const { clientWidth: width, clientHeight: height } = dialog;
-  const room = (width - Math.min(width, height * widest)) / 2;
-  dialog.dataset.controls = room >= previousButton.offsetWidth ? "side" : "below";
+  const room = (width - Math.min(width, height * widest)) / 2 - inset;
+  dialog.style.setProperty("--widest", widest);
+  dialog.dataset.controls = room >= parseFloat(style.getPropertyValue("--control")) ? "side" : "below";
 };
 
 const open = (link) => {
@@ -126,9 +129,16 @@ dialog.addEventListener("keydown", (event) => {
   show(target);
 });
 
+// Swipes only when not zoomed in: then a drag pans the zoomed view instead.
+const isZoomed = () => (visualViewport?.scale ?? 1) > 1.01;
+visualViewport?.addEventListener("resize", () => dialog.toggleAttribute("data-zoomed", isZoomed()));
+
 let swipeStart = null;
 dialog.addEventListener("pointerdown", (event) => {
-  if (event.pointerType !== "mouse") swipeStart = { x: event.clientX, y: event.clientY };
+  swipeStart = event.pointerType !== "mouse" && event.isPrimary && !isZoomed() ? { x: event.clientX, y: event.clientY } : null;
+});
+dialog.addEventListener("pointercancel", () => {
+  swipeStart = null;
 });
 dialog.addEventListener("pointerup", (event) => {
   if (!swipeStart) return;
