@@ -32,7 +32,10 @@
 
   .prose a[href^="http"]::after {
     content: " (" attr(href) ")";
+    padding: 0;
     font-size: 0.875em;
+    background: none;
+    mask: none;
     overflow-wrap: anywhere;
   }
 
