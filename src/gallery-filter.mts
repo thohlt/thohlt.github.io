@@ -1,17 +1,20 @@
-const filter = document.querySelector(".gallery-filter");
-const selects = [...filter.querySelectorAll("select")];
-const count = filter.querySelector(".gallery-count");
-const items = [...document.querySelector(".gallery").children];
+import { childrenOf, required, requiredAll } from "./dom.mts";
+
+const filter = required(".gallery-filter", HTMLFormElement);
+const selects = requiredAll("select", HTMLSelectElement, filter);
+const count = required(".gallery-count", HTMLElement, filter);
+const items = childrenOf(required(".gallery", HTMLElement), HTMLElement);
 
 const restoreFromUrl = () => {
   const params = new URLSearchParams(location.search);
   for (const select of selects) {
     const value = params.get(select.name);
-    if ([...select.options].some((option) => option.value === value)) select.value = value;
+    if (value !== null && [...select.options].some((option) => option.value === value)) select.value = value;
   }
 };
 
-const countText = (visible, total) => (visible === total ? `${total} photos` : `Showing ${visible} of ${total} photos`);
+const countText = (visible: number, total: number) =>
+  visible === total ? `${total} photos` : `Showing ${visible} of ${total} photos`;
 
 const applyFilter = () => {
   const params = new URLSearchParams(location.search);
@@ -23,7 +26,7 @@ const applyFilter = () => {
   const country = params.get("country");
   const year = params.get("year");
   for (const item of items) {
-    item.hidden = Boolean((country && item.dataset.country !== country) || (year && item.dataset.year !== year));
+    item.hidden = Boolean((country && item.dataset["country"] !== country) || (year && item.dataset["year"] !== year));
   }
 
   const visible = items.filter((item) => !item.hidden).length;

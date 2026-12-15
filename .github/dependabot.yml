@@ -7,3 +7,11 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    # fuse.js only provides the types for the vendored static/js/fuse-<version>.min.mjs,
+    # so it is updated by hand together with that file.
+    ignore:
+      - dependency-name: fuse.js

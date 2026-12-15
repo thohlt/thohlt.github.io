@@ -1,0 +1,24 @@
+{
+  // Compiles src/*.mts to static/js/*.mjs, one file each, no bundling.
+  // The output keeps the source's syntax (target esnext): tsc only removes the types.
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "static/js",
+    "target": "esnext",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "lib": ["esnext", "dom", "dom.iterable"],
+    "types": [],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "rewriteRelativeImportExtensions": true,
+    "noEmitOnError": true,
+    "newLine": "lf"
+  },
+  "include": ["src"]
+}

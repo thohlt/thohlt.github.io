@@ -2,3 +2,7 @@ public
 static/processed_images
 .lfs-assets-id
 .lighthouseci
+node_modules
+# Compiled from src/ by tsc. The vendored Fuse.js build is the only checked-in file here.
+static/js/*
+!static/js/fuse-*.min.mjs

@@ -43,6 +43,16 @@ jobs:
             | tar -xz -C /usr/local/bin zola
           zola --version
 
+      # The templates cache-bust the compiled scripts, so Zola needs them before it can build.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Type-check and compile TypeScript
+        run: npm run build
+
       - name: Check internal links
         run: zola check --skip-external-links
 
@@ -56,10 +66,6 @@ jobs:
             [ -f "static/photography/$file" ] || { echo "::error::Missing static/photography/$file"; status=1; }
           done
           exit $status
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: lts/*
 
       - name: Validate HTML and accessibility markup
         run: npx --yes html-validate@11 "public/**/*.html"

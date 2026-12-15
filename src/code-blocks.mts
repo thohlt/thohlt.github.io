@@ -1,9 +1,12 @@
+import { childrenOf, required, requiredAll } from "./dom.mts";
+
 const RESET_AFTER_MS = 2000;
 
-const [copyIcon, copiedIcon] = document.getElementById("copy-icons").content.children;
-const status = document.querySelector(".copy-status");
+const [copyIcon, copiedIcon] = childrenOf(required("#copy-icons", HTMLTemplateElement).content, SVGSVGElement);
+if (!copyIcon || !copiedIcon) throw new Error("#copy-icons needs two icons: copy and copied");
+const status = required(".copy-status", HTMLElement);
 
-const createCopyButton = (pre) => {
+const createCopyButton = (pre: HTMLPreElement) => {
   const button = Object.assign(document.createElement("button"), {
     type: "button",
     className: "copy-button",
@@ -12,7 +15,7 @@ const createCopyButton = (pre) => {
   });
   button.append(copyIcon.cloneNode(true));
 
-  let resetTimer;
+  let resetTimer: ReturnType<typeof setTimeout> | undefined;
   const reset = () => {
     button.replaceChildren(copyIcon.cloneNode(true));
     button.title = "Copy code";
@@ -35,11 +38,11 @@ const createCopyButton = (pre) => {
   return button;
 };
 
-const makeScrollableByKeyboard = (pre) => {
+const makeScrollableByKeyboard = (pre: HTMLPreElement) => {
   if (pre.scrollWidth > pre.clientWidth) pre.tabIndex = 0;
 };
 
-for (const pre of document.querySelectorAll(".prose pre")) {
+for (const pre of requiredAll(".prose pre", HTMLPreElement)) {
   const wrapper = Object.assign(document.createElement("div"), { className: "code-block" });
   pre.replaceWith(wrapper);
   wrapper.append(pre, createCopyButton(pre));
