@@ -41,7 +41,7 @@ const placeImage = (image, link) => {
 
 const updateDetails = (index, link) => {
   caption.textContent = link.dataset.caption;
-  position.textContent = `(${index + 1} of ${links.length})`;
+  position.textContent = `${index + 1} of ${links.length}`;
   originalLink.href = link.dataset.original;
   previousButton.disabled = index === 0;
   nextButton.disabled = index === links.length - 1;
@@ -69,7 +69,10 @@ const show = async (index) => {
   placeImage(firstReady, link);
   updateDetails(index, link);
   history.replaceState(null, "", `${location.pathname}${location.search}#${link.id}`);
-  if (!dialog.open) dialog.showModal();
+  if (!dialog.open) {
+    dialog.showModal();
+    placeControls();
+  }
   root.removeAttribute("data-opening-photo");
   preloadNeighbours(index, link, thumbnail);
 
@@ -79,8 +82,21 @@ const show = async (index) => {
   }
 };
 
+// Arrows beside the photo if they fit there without covering it, otherwise in
+// a bar below it. Decided for the widest photo of the set, so the buttons do not
+// jump between photos.
+const placeControls = () => {
+  if (!dialog.open) return;
+  const widest = Math.max(...links.map((link) => link.dataset.width / link.dataset.height));
+  const { clientWidth: width, clientHeight: height } = dialog;
+  const room = (width - Math.min(width, height * widest)) / 2;
+  dialog.dataset.controls = room >= previousButton.offsetWidth ? "side" : "below";
+};
+
 const open = (link) => {
   links = visibleLinks();
+  // Reserve room for the longest count, so the arrows next to it stay put.
+  position.style.minInlineSize = `${`${links.length} of ${links.length}`.length}ch`;
   show(links.indexOf(link));
 };
 
@@ -131,6 +147,7 @@ dialog.addEventListener("close", () => {
   links[currentIndex]?.focus();
 });
 
+addEventListener("resize", placeControls);
 addEventListener("hashchange", openFromHash);
 dialog.dataset.ready = "";
 openFromHash();
