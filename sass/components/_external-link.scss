@@ -13,7 +13,7 @@ a[rel~="external"]::after {
   // Browsers without alternative text for `content` keep the first line.
   content: "\2060";
   content: "\2060" / " (external)";
-  padding-inline-end: 0.95em;
+  padding-inline-end: 1.2em;
   background-color: currentColor;
-  mask: $external-icon right center / 0.75em no-repeat;
+  mask: $external-icon right center / 1em no-repeat;
 }
