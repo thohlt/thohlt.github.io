@@ -15,27 +15,40 @@ html[data-opening-photo] {
   }
 }
 
+// The dialog covers the whole viewport and the photo is as large as fits in it.
+// The controls sit at the viewport edges, so they only overlap the photo where
+// the photo reaches that edge (e.g. not above a landscape photo on a phone).
 .lightbox {
   touch-action: pan-y pinch-zoom;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
   max-inline-size: none;
   max-block-size: none;
+  margin: 0;
   padding: 0;
   overflow: hidden;
   color: inherit;
-  background-color: var(--color-bg);
-  border: var(--border);
-  border-radius: var(--radius);
+  background: none;
+  border: none;
+
+  &[open] {
+    display: grid;
+    place-items: center;
+  }
 
   &::backdrop {
     background-color: var(--color-bg-backdrop);
   }
 
+  // Not a box: the photo is the grid item, the caption is placed on the dialog,
+  // and a click beside the photo lands on the dialog itself (closes it).
   figure {
-    position: relative;
+    display: contents;
   }
 
   img {
-    inline-size: min(100vw - 2rem, var(--gallery-max), (100dvh - 2rem) * var(--ratio, 1.5));
+    inline-size: min(100dvw, 100dvh * var(--ratio, 1.5));
     aspect-ratio: var(--ratio, 1.5);
     block-size: auto;
     background: center / cover no-repeat;
