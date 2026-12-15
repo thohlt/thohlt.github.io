@@ -129,9 +129,16 @@ dialog.addEventListener("keydown", (event) => {
   show(target);
 });
 
+// Swipes only when not zoomed in: then a drag pans the zoomed view instead.
+const isZoomed = () => (visualViewport?.scale ?? 1) > 1.01;
+visualViewport?.addEventListener("resize", () => dialog.toggleAttribute("data-zoomed", isZoomed()));
+
 let swipeStart = null;
 dialog.addEventListener("pointerdown", (event) => {
-  if (event.pointerType !== "mouse") swipeStart = { x: event.clientX, y: event.clientY };
+  swipeStart = event.pointerType !== "mouse" && event.isPrimary && !isZoomed() ? { x: event.clientX, y: event.clientY } : null;
+});
+dialog.addEventListener("pointercancel", () => {
+  swipeStart = null;
 });
 dialog.addEventListener("pointerup", (event) => {
   if (!swipeStart) return;
