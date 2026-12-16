@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Keep in step with the version used by the deploy action.
+  # Keep in step with ZOLA_VERSION in deploy.yml.
   ZOLA_VERSION: 0.23.6
   BASE_URL: http://localhost:8080
 

@@ -17,12 +17,12 @@ The first build after a clean checkout takes about 10 s because Zola makes the g
 
 ## Automation
 
-- `.github/workflows/deploy.yml`: every push to `main` (and once a year on January 1st, for the footer year) builds and publishes to GitHub Pages with `shalzz/zola-deploy-action`. Git LFS objects are cached between runs to save LFS bandwidth.
+- `.github/workflows/deploy.yml`: every push to `main` (and once a year on January 1st, for the footer year) installs Zola from its GitHub release, builds, and force-pushes `public/` to the `gh-pages` branch that GitHub Pages serves (no Docker image: the former `shalzz/zola-deploy-action` built one from Docker Hub, which rate-limits the shared runner IPs and made deploys fail). Git LFS objects are cached between runs to save LFS bandwidth.
 - `.github/workflows/ci.yml`: on pull requests and pushes, checks internal links, builds, checks every listed photo has its JPG, validates the HTML with html-validate (`.htmlvalidate.json`, standard + a11y presets) and runs Lighthouse CI (`lighthouserc.json`: accessibility, best practices and SEO must be 100, CLS under 0.05).
 - `.github/workflows/links.yml`: weekly external link check.
 - Dependabot keeps the GitHub Actions up to date.
 
-Keep `ZOLA_VERSION` in the workflows and the deploy action's version in step with the local Zola version (currently 0.23.6).
+Keep `ZOLA_VERSION` in both workflows in step with the local Zola version (currently 0.23.6).
 
 ## Zola 0.23 / Tera v2 constraints
 
