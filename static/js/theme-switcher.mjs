@@ -50,6 +50,15 @@ const moveFocusWithArrows = (event) => {
   choices.at((choices.indexOf(document.activeElement) + step) % choices.length).focus();
 };
 
+// Without CSS anchor positioning (Safari before 26), place the menu below the
+// button by hand: right edges aligned, like the anchor() insets in the CSS.
+const placeBelowButton = (event) => {
+  if (event.newState !== "open") return;
+  const { bottom, right } = button.getBoundingClientRect();
+  menu.style.insetBlockStart = `${bottom}px`;
+  menu.style.insetInlineEnd = `${root.clientWidth - right}px`;
+};
+
 const syncWithOtherTabs = (event) => {
   if (event.key === STORAGE_KEY) applyTheme(event.newValue ?? DEFAULT_THEME);
 };
@@ -57,6 +66,7 @@ const syncWithOtherTabs = (event) => {
 for (const choice of choices) {
   choice.addEventListener("click", () => chooseTheme(choice.dataset.themeChoice));
 }
+if (!CSS.supports("anchor-name: --a")) menu.addEventListener("beforetoggle", placeBelowButton);
 menu.addEventListener("toggle", focusPressedChoice);
 menu.addEventListener("keydown", moveFocusWithArrows);
 addEventListener("storage", syncWithOtherTabs);

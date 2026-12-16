@@ -69,10 +69,19 @@
   display: block;
 }
 
+// Below the theme button, right edges aligned. anchor() insets rather than
+// position-area: Safari 26.0 stretched a position-area popover over the whole
+// viewport height (and the grid rows, so the buttons, with it). Browsers
+// without anchor positioning (Safari before 26) ignore these insets, and
+// theme-switcher.mjs sets them from the button's position instead.
+// align-content keeps the rows at their own height should the menu ever be
+// taller than its content.
 .theme-menu {
   @include popover-panel;
   position-anchor: --theme-button;
-  position-area: block-end span-inline-start;
+  inset-block-start: anchor(bottom);
+  inset-inline-end: anchor(right);
+  align-content: start;
 
   &:popover-open {
     display: grid;
