@@ -6,12 +6,19 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+{#- GitHub Pages can't send headers, so the policy is a meta tag, before any script. Inline scripts are allowed by
+    their hash: after changing one, run ./check-csp.sh on the build, which prints the hash to put here.
+    Left out under `zola serve`, whose live reload connects to another port. #}
+{%- if config.mode != "serve" %}
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-yBSmAfmUzd0aFm0K0fGHUaiyTVjgjGJhdnzlwIp/vDE=' 'sha256-DtzfpoHV9IWMRAUlBOB9EjkzDNOKOlexOn2oKfaeUho=' 'sha256-4VVx1WKFoHk+ZxQfowWJcZ2UH8FFGxQi/4s6xXKIgHA=' 'sha256-7hxRs8Pf5gF2DKoy0PvZ7+3f9zGzqXqKX/FS4A9X7tA=' 'sha256-7oxokQ2xDqqwXkUvl4ErRjpUnMqlszLgSUG6lj0v6t8='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; form-action 'self' https://duckduckgo.com; base-uri 'none'; object-src 'none'; require-trusted-types-for 'script'; upgrade-insecure-requests">
+{%- endif %}
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{% block title %}{{ current_title }}{% if current_title != site_title %} - {{ site_title }}{% endif %}{% endblock title %}</title>
 <meta name="description" content="{% block description %}{{ description }}{% endblock description %}">
 {% include "partials/head.html" %}
 {%- block head %}{% endblock head %}
-<script type="speculationrules">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":["/*.xml","/*.json","/*.JPG","/*.WEBP"]}}]},"eagerness":"moderate"}]}</script>
+{#- Prerender likely next pages; the gallery only gets its HTML prefetched, because prerendering would download its photos. #}
+<script type="speculationrules">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":["/*.xml","/*.json","/*.JPG","/*.WEBP","/photography/"]}}]},"eagerness":"moderate"}],"prefetch":[{"where":{"href_matches":"/photography/"},"eagerness":"moderate"}]}</script>
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>

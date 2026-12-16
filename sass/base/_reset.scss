@@ -7,8 +7,9 @@
 }
 
 :where(html) {
-  -webkit-text-size-adjust: none;
-  text-size-adjust: none;
+  // 100%, not none: none can block text zoom in some WebKit builds.
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 :where(body) {

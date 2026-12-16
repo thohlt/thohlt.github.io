@@ -9,7 +9,7 @@
 {% block content %}
 <search class="search">
   {#- Without JavaScript the form searches this site on DuckDuckGo; search.mjs handles it on the page instead. #}
-  <form role="search" action="https://duckduckgo.com/" method="get">
+  <form action="https://duckduckgo.com/" method="get">
     <input type="hidden" name="sites" value="{{ config.base_url | replace(from='https://', to='') | replace(from='http://', to='') }}">
     <label for="search-input">Search all blog posts and pages</label>
     <input id="search-input" name="q" type="search" placeholder="For example: privacy, NixOS, email" autocomplete="off" spellcheck="false" autofocus aria-describedby="search-hint">
@@ -17,9 +17,9 @@
     {#- An input, because minify_html drops type="submit" from a button and html-validate then flags it. #}
     <input type="submit" class="no-js" value="Search on DuckDuckGo">
   </form>
-  <p class="search-status" role="status"></p>
-  <ol class="search-results" role="list"></ol>
 </search>
+<p class="search-status" role="status"></p>
+<ol class="search-results" role="list"></ol>
 {% endblock content %}
 
 {% block body_scripts %}

@@ -1,5 +1,8 @@
 html {
   font-size: clamp(100%, 0.8rem + 0.4vw, 125%);
+  // Keep jump targets and keyboard focus clear of the sticky site header
+  // (WCAG 2.4.11). Posts with the narrow TOC bar add its height.
+  scroll-padding-block-start: calc(var(--nav-size) + 1rem);
 }
 
 body {
@@ -31,7 +34,6 @@ h2 ~ h2 {
 h2,
 h3 {
   margin-block-end: 1rem;
-  scroll-margin-block-start: calc(var(--nav-size) + 1rem);
 }
 
 pre {
@@ -39,7 +41,6 @@ pre {
   padding: 1rem;
   background-color: var(--color-bg-code) !important;
   border: 1px solid var(--color-border-code);
-  color-scheme: inherit !important;
   border-radius: var(--radius);
   font-size: 0.875rem;
 }

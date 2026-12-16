@@ -1,7 +1,11 @@
 base_url = "https://thilohohlt.com"
 title = "Thilo Hohlt"
+# Fallback author for feeds and pages without `authors`.
+author = "Thilo Hohlt"
 description = "Thilo Hohlt - Software developer from Germany."
 compile_sass = true
+# Hard-link static files into public/ instead of copying them (the photos are large).
+hard_link_static = true
 # Minifies the generated HTML.
 minify_html = true
 build_search_index = true
@@ -23,5 +27,8 @@ lazy_async_image = true
 # which sets color-scheme on <html>).
 light_theme = "github-light-high-contrast"
 dark_theme = "github-dark-high-contrast"
-
-[extra]
+# No inline color-scheme on <pre>: it would pin code blocks to the system scheme,
+# and they should inherit the one the theme switcher sets.
+add_color_scheme = false
+# A typo in a code block's language fails the build instead of silently losing highlighting.
+error_on_missing_language = true

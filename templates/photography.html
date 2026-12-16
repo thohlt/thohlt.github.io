@@ -6,7 +6,8 @@
 <script>
   if (/^#\d+$/.test(location.hash)) {
     document.documentElement.dataset.openingPhoto = "";
-    new Image().src = `{{ get_url(path='photography/optimized/') }}DSC${location.hash.slice(1)}.WEBP`;
+    // Start loading the large photo early, unless lightbox.mjs will pick the smaller one (same rule there).
+    if (innerWidth * devicePixelRatio > 1600) new Image().src = `optimized/DSC${location.hash.slice(1)}.WEBP`;
     // If lightbox.mjs did not run (blocked or failed), uncover the page so the gallery stays usable.
     addEventListener("load", () => {
       if (!document.getElementById("lightbox")?.hasAttribute("data-ready")) delete document.documentElement.dataset.openingPhoto;
@@ -57,15 +58,20 @@
     {%- set large = resize_image(path=source, width=2560, op="fit_width", format="webp", quality=75) %}
   {%- endif %}
   {%- set small = resize_image(path=source, width=480, op="fit_width", format="webp", quality=70) %}
+  {%- set mid = resize_image(path=source, width=720, op="fit_width", format="webp", quality=70) %}
   {%- set medium = resize_image(path=source, width=960, op="fit_width", format="webp", quality=70) %}
+  {%- set screen = resize_image(path=source, width=1600, op="fit_width", format="webp", quality=75) %}
   {%- set label = photo.caption ~ ", " ~ photo.year %}
-  <li data-country="{{ photo.caption | split(pat=', ') | last }}" data-year="{{ photo.year }}">
+  {%- set country = photo.caption | split(pat=", ") | last %}
+  <li data-country="{{ country }}" data-year="{{ photo.year }}">
     <a id="{{ stem | replace(from='DSC', to='') }}" href="{{ large.url | safe }}"
       data-width="{{ large.width }}" data-height="{{ large.height }}"
-      data-caption="{{ label }}" data-original="{{ get_url(path='photography/' ~ photo.file) }}">
-      <img src="{{ small.url | safe }}" srcset="{{ small.url | safe }} {{ small.width }}w, {{ medium.url | safe }} {{ medium.width }}w"
-        sizes="(min-width: 66rem) min(33vw, 30rem), (min-width: 43rem) 50vw, 100vw"
-        width="{{ small.width }}" height="{{ small.height }}" alt="{{ label }}"
+      data-screen="{{ screen.url | safe }}" data-caption="{{ label }}" data-original="{{ get_url(path='photography/' ~ photo.file) }}">
+      <img src="{{ small.url | safe }}" srcset="{{ small.url | safe }} {{ small.width }}w, {{ mid.url | safe }} {{ mid.width }}w, {{ medium.url | safe }} {{ medium.width }}w"
+        {#- The grid only gets 3 columns from about 1102px (the root font size is fluid), so the hint switches at 70rem.
+            Lazy images use their laid-out width where the browser supports sizes="auto". #}
+        sizes="{% if loop.index > 3 %}auto, {% endif %}(min-width: 70rem) min(33vw, 30rem), (min-width: 43rem) calc(50vw - 1.5rem), calc(100vw - 2rem)"
+        width="{{ small.width }}" height="{{ small.height }}" alt="{{ photo?.alt or label }}"
         {%- if loop.index > 3 %} loading="lazy"{% elif loop.first %} fetchpriority="high"{% endif %} decoding="async">
     </a>
   </li>
@@ -74,8 +80,9 @@
 
 <dialog id="lightbox" class="lightbox" aria-label="Photo viewer">
   <figure>
-    <figcaption><span class="lightbox-caption"></span> | <a>Original</a></figcaption>
+    <figcaption><span class="lightbox-caption"></span><span aria-hidden="true"> | </span><a href="{{ get_url(path='photography/' ~ photos[0].file) }}">Original</a></figcaption>
   </figure>
+  <p class="lightbox-status visually-hidden" role="status"></p>
   <button type="button" class="lightbox-close" command="close" commandfor="lightbox" aria-label="Close" title="Close (Esc)" autofocus>{{<icon name="close"/>}}</button>
   <div class="lightbox-nav">
     <button type="button" class="lightbox-prev" aria-label="Previous photo" title="Previous photo (←)">{{<icon name="chevron-left"/>}}</button>

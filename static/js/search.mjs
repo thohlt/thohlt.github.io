@@ -3,12 +3,34 @@ import Fuse from "./fuse-7.5.0.min.mjs";
 const INDEX_URL = new URL("../search_index.en.json", import.meta.url);
 const EXCERPT_BEFORE = 60;
 const EXCERPT_AFTER = 80;
+const ANNOUNCE_DELAY_MS = 500;
 
 const input = document.getElementById("search-input");
 const status = document.querySelector(".search-status");
 const resultList = document.querySelector(".search-results");
 
-const index = await fetch(INDEX_URL).then((response) => response.json());
+// Set up the form before the index loads: keep what was typed while it loads,
+// and never let Enter fall through to the no-JS DuckDuckGo search.
+input.value ||= new URLSearchParams(location.search).get("q") ?? "";
+input.form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  resultList.querySelector("a")?.focus();
+});
+
+const loadIndex = async () => {
+  const response = await fetch(INDEX_URL);
+  if (!response.ok) throw new Error(`Search index: HTTP ${response.status}`);
+  return response.json();
+};
+
+let index;
+try {
+  index = await loadIndex();
+} catch (error) {
+  status.textContent = "The search could not be loaded. Reload the page to try again.";
+  throw error;
+}
+
 const fuse = new Fuse(index, {
   keys: [{ name: "title", weight: 3 }, { name: "description", weight: 2 }, "body"],
   includeMatches: true,
@@ -117,10 +139,13 @@ const keepQueryInUrl = (query) => {
   history.replaceState(null, "", url);
 };
 
+let announcement;
+
 const render = () => {
   const query = input.value.trim().replace(/\s+/g, " ");
   keepQueryInUrl(query);
 
+  clearTimeout(announcement);
   if (!query) {
     status.textContent = "";
     resultList.replaceChildren();
@@ -129,14 +154,12 @@ const render = () => {
 
   queryWords = query.split(" ").filter((word) => word.length > 1);
   const results = queryWords.length ? searchAllWords(queryWords) : [];
-  status.textContent = statusText(query, results.length);
+  // Announce the count once typing pauses, not after every key.
+  announcement = setTimeout(() => {
+    status.textContent = statusText(query, results.length);
+  }, ANNOUNCE_DELAY_MS);
   resultList.replaceChildren(...results.map(renderResult));
 };
 
-input.form.addEventListener("submit", (event) => {
-  event.preventDefault();
-  resultList.querySelector("a")?.focus();
-});
 input.addEventListener("input", render);
-input.value = new URLSearchParams(location.search).get("q") ?? "";
 render();

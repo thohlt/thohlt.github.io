@@ -1,6 +1,9 @@
 {
+  "id": "/",
   "name": "Thilo Hohlt",
   "short_name": "Thilo Hohlt",
+  "description": "Thilo Hohlt - Software developer from Germany.",
+  "lang": "en",
   "start_url": "/",
   "display": "browser",
   "theme_color": "#3a3a3a",

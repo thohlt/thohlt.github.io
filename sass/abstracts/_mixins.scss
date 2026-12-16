@@ -5,13 +5,14 @@
 
   &:hover,
   &[aria-current] {
-    @include nav-item-active;
+    background-color: var(--color-bg-hover);
+    border-color: var(--color-border);
   }
-}
 
-@mixin nav-item-active {
-  background-color: var(--color-bg-hover);
-  border-color: var(--color-border);
+  // The current page's underline keeps 3:1 against the hover background too.
+  &[aria-current] {
+    border-color: var(--color-text-muted);
+  }
 }
 
 @mixin popover-panel {

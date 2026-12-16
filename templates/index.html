@@ -1,5 +1,20 @@
 {% extends "base.html" %}
 
+{% block head %}
+<script type="application/ld+json">
+{{ {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "name": config.title,
+  "url": config.base_url,
+  "inLanguage": "en",
+  "author": {"@type": "Person", "name": config.author, "url": config.base_url, "sameAs": ["https://github.com/thohlt"]},
+} | json_encode | safe }}
+</script>
+{% endblock head %}
+
 {% block content %}
+<div class="prose">
 {{ section.content | safe }}
+</div>
 {% endblock content %}

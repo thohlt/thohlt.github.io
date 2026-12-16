@@ -89,7 +89,6 @@ html[data-opening-photo] {
     inline-size: min(100%, var(--photo-height) * var(--ratio, 1.5));
     aspect-ratio: var(--ratio, 1.5);
     block-size: auto;
-    background: center / cover no-repeat;
   }
 
   figcaption {

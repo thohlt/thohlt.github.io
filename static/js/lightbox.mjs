@@ -1,4 +1,7 @@
 const SWIPE_DISTANCE = 50;
+// Screens up to this many device pixels wide get the smaller photo (data-screen).
+// The same rule is in the head script of photography.html.
+const SCREEN_PHOTO_WIDTH = 1600;
 
 const root = document.documentElement;
 const gallery = document.querySelector(".gallery");
@@ -7,11 +10,15 @@ const figure = dialog.querySelector("figure");
 const caption = dialog.querySelector(".lightbox-caption");
 const position = dialog.querySelector(".lightbox-position");
 const originalLink = dialog.querySelector("figcaption a");
+const status = dialog.querySelector(".lightbox-status");
 const [closeButton, previousButton, nextButton] = dialog.querySelectorAll("button");
 
 let links = [];
 let currentIndex = -1;
 let latestRequest = 0;
+
+// The large photo is 2560px wide; phones and most laptops only need the smaller one.
+const photoUrl = (link) => (innerWidth * devicePixelRatio <= SCREEN_PHOTO_WIDTH && link.dataset.screen) || link.href;
 
 const visibleLinks = () => [...gallery.children].filter((item) => !item.hidden).map((item) => item.firstElementChild);
 
@@ -50,8 +57,8 @@ const updateDetails = (index, link) => {
 
 const preloadNeighbours = (index, link, thumbnail) => {
   const neighbours = [links[index - 1], links[index + 1]].filter(Boolean);
-  keepOnlyImages(new Set([link.href, thumbnail.src, ...neighbours.map((neighbour) => neighbour.href)]));
-  for (const neighbour of neighbours) loadImage(neighbour.href);
+  keepOnlyImages(new Set([photoUrl(link), thumbnail.src, ...neighbours.map(photoUrl)]));
+  for (const neighbour of neighbours) loadImage(photoUrl(neighbour));
 };
 
 const show = async (index) => {
@@ -60,7 +67,7 @@ const show = async (index) => {
 
   const request = ++latestRequest;
   const thumbnailElement = link.querySelector("img");
-  const large = loadImage(link.href);
+  const large = loadImage(photoUrl(link));
   const thumbnail = loadImage(thumbnailElement.currentSrc || thumbnailElement.src);
   const firstReady = await Promise.race([large.ready, thumbnail.ready]);
   if (request !== latestRequest) return;
@@ -69,7 +76,10 @@ const show = async (index) => {
   placeImage(firstReady, link);
   updateDetails(index, link);
   history.replaceState(null, "", `${location.pathname}${location.search}#${link.id}`);
-  if (!dialog.open) {
+  if (dialog.open) {
+    // Paging keeps focus on a button, so announce the new photo. Opening announces the dialog.
+    status.textContent = `${link.dataset.caption}, ${index + 1} of ${links.length}`;
+  } else {
     dialog.showModal();
     placeControls();
   }
@@ -167,6 +177,7 @@ dialog.addEventListener("click", (event) => {
 });
 
 dialog.addEventListener("close", () => {
+  status.textContent = "";
   history.replaceState(null, "", location.pathname + location.search);
   links[currentIndex]?.focus();
 });

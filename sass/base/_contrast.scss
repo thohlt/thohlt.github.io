@@ -1,0 +1,41 @@
+// Higher contrast when the system asks for it (AAA 7:1 for text and links).
+@media (prefers-contrast: more) {
+  :root {
+    --color-text: light-dark(#2b2b2b, #f0f0f0);
+    --color-text-muted: light-dark(#474747, #cfcfcf);
+    --color-link: light-dark(#1f4f86, #a8d4ff);
+    --color-border: light-dark(#696969, #8c8c8c);
+  }
+}
+
+// Forced colours (Windows High Contrast) drop backgrounds and make transparent
+// borders visible, so restore the cues that rely on them.
+@media (forced-colors: active) {
+  // Underlines only on hover and on the current item, not on every item.
+  .site-header :is(a, .theme-button),
+  .paginator a,
+  .toc a {
+    border-color: Canvas;
+  }
+
+  .site-header :is(a:hover, .theme-button:hover, [aria-current]),
+  .paginator :is(a:hover, [aria-current]),
+  .toc a:is(:hover, [aria-current]) {
+    border-color: Highlight;
+  }
+
+  // The icon is a mask over a background, which forced colours would remove.
+  a[rel~="external"]::after {
+    forced-color-adjust: none;
+    background-color: LinkText;
+  }
+
+  .lightbox::backdrop {
+    background-color: Canvas;
+  }
+
+  // Keep the dark chip behind the white expand icon.
+  .gallery a::before {
+    forced-color-adjust: none;
+  }
+}

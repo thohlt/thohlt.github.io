@@ -1,7 +1,6 @@
 +++
 title = "Legal notice"
 description = "Legal notice and contact details in accordance with German law."
-template = "legal-disclosure.html"
 +++
 
 Information according to &sect; 5 DDG:

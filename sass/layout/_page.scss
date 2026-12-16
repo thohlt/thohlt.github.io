@@ -18,7 +18,3 @@ main {
   // right. Whole pixels, so they stay crisp.
   background: bar(4px, 13px, 90%), bar(3px, 8px, 70%), bar(2px, 4px, 50%), bar(1px, 1px, 35%);
 }
-
-.content {
-  container: main-content / inline-size;
-}

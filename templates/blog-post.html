@@ -12,6 +12,8 @@
   "author": [{"@type": "Person", "name": author, "url": config.base_url} for author in page.authors],
   "url": page.permalink,
   "mainEntityOfPage": page.permalink,
+  "image": get_url(path="icon-512.png"),
+  "inLanguage": "en",
 } | json_encode | safe }}
 </script>
 {% endblock head %}
@@ -57,9 +59,11 @@
 {% endblock content %}
 
 {% block body_scripts %}
+{%- if "<pre" in page.content %}
 <template id="copy-icons">{{<icon name="clipboard"/>}}{{<icon name="clipboard-check"/>}}</template>
 <p class="copy-status visually-hidden" role="status"></p>
 {{<module src="js/code-blocks.mjs"/>}}
+{%- endif %}
 {%- if page.toc %}
 {{<module src="js/table-of-contents.mjs"/>}}
 {%- endif %}

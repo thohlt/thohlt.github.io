@@ -47,7 +47,9 @@ const moveFocusWithArrows = (event) => {
   const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
   if (!step) return;
   event.preventDefault();
-  choices.at((choices.indexOf(document.activeElement) + step) % choices.length).focus();
+  // Start from the first choice when focus is not on one (indexOf gives -1).
+  const index = Math.max(choices.indexOf(document.activeElement), 0);
+  choices.at((index + step) % choices.length).focus();
 };
 
 const syncWithOtherTabs = (event) => {

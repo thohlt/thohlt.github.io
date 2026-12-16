@@ -110,8 +110,12 @@ $page-edge: 1rem;
   }
 }
 
-.post :is(h2, h3) {
-  scroll-margin-block-start: calc(var(--nav-size) + 3.5rem);
+// The narrow bar sticks below the site header: keep jump targets and
+// keyboard focus clear of both (scroll-padding in base/elements).
+@media (width < $toc-sidebar) {
+  :root[data-js]:has(.toc) {
+    scroll-padding-block-start: calc(var(--nav-size) + 3.5rem);
+  }
 }
 
 @media (width >= $toc-sidebar) {
@@ -129,10 +133,6 @@ $page-edge: 1rem;
 
     > :not(.toc) {
       grid-column: 1;
-    }
-
-    :is(h2, h3) {
-      scroll-margin-block-start: calc(var(--nav-size) + 1rem);
     }
   }
 

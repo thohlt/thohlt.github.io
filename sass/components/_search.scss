@@ -56,3 +56,9 @@
   font-size: 0.875rem;
   color: var(--color-text-muted);
 }
+
+// Results arrive after the index loads. Reserve a screen for them, so the
+// footer is below the fold from the start and does not shift down (CLS).
+:root[data-js] .search-results {
+  min-block-size: 100svh;
+}
