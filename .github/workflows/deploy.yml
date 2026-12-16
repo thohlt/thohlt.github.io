@@ -15,6 +15,10 @@ concurrency:
   group: deploy
   cancel-in-progress: true
 
+env:
+  # Keep in step with ZOLA_VERSION in ci.yml.
+  ZOLA_VERSION: 0.23.6
+
 jobs:
   deploy:
     name: Publish site
@@ -36,7 +40,27 @@ jobs:
       - name: Pull LFS objects
         run: git lfs pull
 
-      - name: Build and deploy
-        uses: shalzz/zola-deploy-action@v0.23.6
+      # Zola comes from its GitHub release, not a Docker image: Docker Hub
+      # rate-limits the shared runner IPs, which made the deploy fail.
+      - name: Install Zola
+        run: |
+          curl -fsSL "https://github.com/getzola/zola/releases/download/v${ZOLA_VERSION}/zola-v${ZOLA_VERSION}-x86_64-unknown-linux-gnu.tar.gz" \
+            | tar -xz -C /usr/local/bin zola
+          zola --version
+
+      - name: Build
+        run: zola build
+
+      # GitHub Pages serves the gh-pages branch: replace it with the build.
+      - name: Publish to gh-pages
+        working-directory: public
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          touch .nojekyll
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Deploy ${GITHUB_SHA}"
+          git push -q --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
