@@ -4,6 +4,10 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    # Wait a week before updating to a new release, so a compromised or broken
+    # release is likely found and pulled before it gets here.
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns: ["*"]

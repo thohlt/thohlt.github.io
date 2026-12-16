@@ -1,4 +1,4 @@
-name: External links
+name: Links
 
 # External links rot over time, so check them weekly rather than on every push.
 on:
@@ -6,21 +6,92 @@ on:
     - cron: "0 6 * * 1"
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
 
 env:
+  # Keep in step with site.yml.
   ZOLA_VERSION: 0.23.6
+  ZOLA_SHA256: 8f5132b3522412d04e395e0b25f6d68613ad272a873e54a2b3ebf664873024a4
+  ISSUE_TITLE: Broken links
 
 jobs:
   links:
-    name: Check external links
+    name: Check links
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: write # open or update an issue when links are broken
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The build needs the WebP photos for the gallery thumbnails. Only read the
+      # caches that site.yml keeps, so this job never writes one.
+      - name: List LFS objects
+        run: git lfs ls-files --long --include="static/photography/optimized/*" | cut -d ' ' -f1 | sort > .lfs-webp-id
+      - name: Restore LFS cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .git/lfs
+          key: lfs-webp-${{ hashFiles('.lfs-webp-id') }}
+          restore-keys: |
+            lfs-webp-
+            lfs-
+      - name: Pull LFS objects
+        run: git lfs pull --include="static/photography/optimized/*"
+      - name: Restore processed images
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: static/processed_images
+          key: processed-images-${{ hashFiles('.lfs-webp-id', 'templates/photography.html', 'templates/components/image.html', 'content/**/*.png', 'content/**/*.jpg') }}
+          restore-keys: processed-images-
+
       - name: Install Zola
         run: |
-          curl -fsSL "https://github.com/getzola/zola/releases/download/v${ZOLA_VERSION}/zola-v${ZOLA_VERSION}-x86_64-unknown-linux-gnu.tar.gz" \
-            | tar -xz -C /usr/local/bin zola
-      - name: Check all links
-        run: zola check
+          archive="$RUNNER_TEMP/zola.tar.gz"
+          curl -fsSLo "$archive" "https://github.com/getzola/zola/releases/download/v${ZOLA_VERSION}/zola-v${ZOLA_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          echo "${ZOLA_SHA256}  $archive" | sha256sum --check --strict
+          tar -xzf "$archive" -C /usr/local/bin zola
+          rm "$archive"
+
+      - name: Build
+        run: zola build
+
+      # Check the built HTML, so links in templates are checked too. Links to the
+      # site itself are mapped to the build output; the photos are left out.
+      - name: Check links
+        id: lychee
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: >-
+            --no-progress
+            --include-fragments
+            --index-files index.html
+            --max-retries 4
+            --retry-wait-time 10
+            --accept '200..=299,429'
+            --exclude '\.(JPG|WEBP)$'
+            --remap '^https://thilohohlt\.com/(.*)$ file://${{ github.workspace }}/public/$1'
+            --root-dir '${{ github.workspace }}/public'
+            'public/**/*.html'
+
+      - name: Open or update an issue
+        if: failure() && steps.lychee.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          printf '\n[Workflow run](%s)\n' "$RUN_URL" >> lychee/out.md
+          number="$(gh issue list --state open --author 'app/github-actions' --search "in:title \"$ISSUE_TITLE\"" --json number --jq '.[0].number // empty')"
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body-file lychee/out.md
+          else
+            gh issue create --title "$ISSUE_TITLE" --body-file lychee/out.md
+          fi

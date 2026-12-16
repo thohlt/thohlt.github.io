@@ -8,7 +8,12 @@
         "http://localhost:8080/blog/",
         "http://localhost:8080/blog/nixos-with-ext4-and-luks/",
         "http://localhost:8080/photography/",
-        "http://localhost:8080/search/?q=privacy"
+        "http://localhost:8080/search/?q=privacy",
+        "http://localhost:8080/404.html",
+        "http://localhost:8080/legal-disclosure/",
+        "http://localhost:8080/blog/page/2/",
+        "http://localhost:8080/blog/e2e-testing-spring-boot-applications/",
+        "http://localhost:8080/photography/#00079"
       ],
       "numberOfRuns": 1
     },
