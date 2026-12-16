@@ -75,9 +75,11 @@
 // without anchor positioning (Safari before 26) ignore these insets, and
 // theme-switcher.mjs sets them from the button's position instead.
 // align-content keeps the rows at their own height should the menu ever be
-// taller than its content.
+// taller than its content. The corner under the button is square, so the
+// menu meets the button's edge cleanly.
 .theme-menu {
   @include popover-panel;
+  border-start-end-radius: 0;
   position-anchor: --theme-button;
   inset-block-start: anchor(bottom);
   inset-inline-end: anchor(right);
