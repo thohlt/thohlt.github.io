@@ -1,0 +1,49 @@
+{#- Full-resolution viewer for the "Original" link in the lightbox. The camera
+    JPGs are served from Git LFS (media.githubusercontent.com), whose
+    Content-Security-Policy blocks the styles of the browser's own image view:
+    on phones a JPG opened there is not scaled to fit. This page shows it
+    scaled to fit instead; a click toggles the full size. -#}
+{%- set gallery = get_page(path="photography/index.md") -%}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
+<title>{{ page.title }} - {{ config.title }}</title>
+<meta name="description" content="{{ page.description }}">
+<link rel="icon" href="{{ get_url(path='favicon.ico') }}" sizes="32x32">
+<link rel="icon" href="{{ get_url(path='favicon.svg') }}" type="image/svg+xml">
+<style>
+  html { background: #000; color: #e5e5e5; font: 1rem/1.4 system-ui, sans-serif; }
+  body { display: flex; min-height: 100dvh; margin: 0; }
+  main { margin: auto; }
+  img { display: block; max-width: 100vw; max-height: 100dvh; cursor: zoom-in; }
+  img.full { max-width: none; max-height: none; cursor: zoom-out; }
+  p { position: fixed; inset: auto 0 0; margin: 0; padding: 0.5rem 1rem; background: rgb(0 0 0 / 0.6); text-align: center; }
+  p:empty { display: none; }
+  a { color: #8ec5ff; }
+</style>
+</head>
+<body>
+<main>
+  <h1 hidden>{{ page.title }}</h1>
+  <p role="status"><noscript>This viewer needs JavaScript. The photos are in the <a href="{{ get_url(path="@/photography/index.md") }}">gallery</a>.</noscript></p>
+</main>
+<script type="application/json" id="photos">
+{
+  "originals": {{ config.extra.originals_url | json_encode | safe }},
+  "large": {{ get_url(path="photography/optimized/") | json_encode | safe }},
+  "gallery": {{ get_url(path="@/photography/index.md") | json_encode | safe }},
+  "photos": {
+    {%- for photo in gallery.extra.photos %}
+    {{ photo.file | replace(from=".JPG", to="") | json_encode | safe }}: {{ (photo.caption ~ ", " ~ photo.year) | json_encode | safe }}{% if not loop.last %},{% endif %}
+    {%- endfor %}
+  }
+}
+</script>
+{{<module src="js/photo-original.mjs"/>}}
+</body>
+</html>
