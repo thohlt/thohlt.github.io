@@ -7,9 +7,6 @@ const figure = dialog.querySelector("figure");
 const caption = dialog.querySelector(".lightbox-caption");
 const position = dialog.querySelector(".lightbox-position");
 const originalLink = dialog.querySelector("figcaption a");
-// The originals are served from Git LFS on another host. rel is set here, not in
-// the template, because it is only valid on a link that has an href.
-originalLink.rel = "external";
 const [closeButton, previousButton, nextButton] = dialog.querySelectorAll("button");
 
 let links = [];
@@ -46,6 +43,10 @@ const updateDetails = (index, link) => {
   caption.textContent = link.dataset.caption;
   position.textContent = `${index + 1} of ${links.length}`;
   originalLink.href = link.dataset.original;
+  // The originals are served from Git LFS on another host. rel is set with the
+  // href: on a link without one, html-validate rejects it and Lighthouse counts
+  // the link as not crawlable.
+  originalLink.rel = "external";
   previousButton.disabled = index === 0;
   nextButton.disabled = index === links.length - 1;
   if (document.activeElement?.disabled) closeButton.focus();
