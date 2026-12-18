@@ -2,6 +2,9 @@ base_url = "https://thilohohlt.com"
 title = "Thilo Hohlt"
 description = "Thilo Hohlt - Software developer from Germany."
 compile_sass = true
+# The camera JPGs are in Git LFS and served from there (see extra.originals_url),
+# which keeps the published site far below the 1 GB GitHub Pages limit.
+ignored_static = ["photography/*.JPG"]
 # Minifies the generated HTML.
 minify_html = true
 build_search_index = true
@@ -25,3 +28,7 @@ light_theme = "github-light-high-contrast"
 dark_theme = "github-dark-high-contrast"
 
 [extra]
+# The "Original" link in the lightbox opens the camera JPG from Git LFS. GitHub
+# serves it as image/jpeg, so it opens in the browser. Downloads count against
+# the LFS bandwidth quota.
+originals_url = "https://media.githubusercontent.com/media/thohlt/thohlt.github.io/main/static/photography/"
