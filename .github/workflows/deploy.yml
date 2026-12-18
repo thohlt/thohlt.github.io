@@ -28,17 +28,27 @@ jobs:
         uses: actions/checkout@v7
 
       # Git LFS bandwidth is metered, so keep the photos in the Actions cache
-      # and only download the ones that changed.
+      # and only download the ones that changed. The camera JPGs are not
+      # published (ignored_static in zola.toml), so only the WebPs are pulled,
+      # plus the JPG of any photo that has no WebP yet, which the build
+      # makes it from.
       - name: List LFS objects
-        run: git lfs ls-files --long | cut -d ' ' -f1 | sort > .lfs-assets-id
+        run: |
+          include="static/photography/optimized/*"
+          for jpg in static/photography/*.JPG; do
+            name=$(basename "$jpg" .JPG)
+            [ -f "static/photography/optimized/$name.WEBP" ] || include="$include,$jpg"
+          done
+          echo "LFS_INCLUDE=$include" >> "$GITHUB_ENV"
+          git lfs ls-files --long --include="$include" | cut -d ' ' -f1 | sort > .lfs-assets-id
       - name: Restore LFS cache
         uses: actions/cache@v6
         with:
           path: .git/lfs
-          key: lfs-${{ hashFiles('.lfs-assets-id') }}
-          restore-keys: lfs-
+          key: lfs-webp-${{ hashFiles('.lfs-assets-id') }}
+          restore-keys: lfs-webp-
       - name: Pull LFS objects
-        run: git lfs pull
+        run: git lfs pull --include="$LFS_INCLUDE"
 
       # Zola comes from its GitHub release, not a Docker image: Docker Hub
       # rate-limits the shared runner IPs, which made the deploy fail.

@@ -17,7 +17,7 @@ The first build after a clean checkout takes about 10 s because Zola makes the g
 
 ## Automation
 
-- `.github/workflows/deploy.yml`: every push to `main` (and once a year on January 1st, for the footer year) installs Zola from its GitHub release, builds, and force-pushes `public/` to the `gh-pages` branch that GitHub Pages serves (no Docker image: the former `shalzz/zola-deploy-action` built one from Docker Hub, which rate-limits the shared runner IPs and made deploys fail). Git LFS objects are cached between runs to save LFS bandwidth.
+- `.github/workflows/deploy.yml`: every push to `main` (and once a year on January 1st, for the footer year) installs Zola from its GitHub release, builds, and force-pushes `public/` to the `gh-pages` branch that GitHub Pages serves (no Docker image: the former `shalzz/zola-deploy-action` built one from Docker Hub, which rate-limits the shared runner IPs and made deploys fail). It pulls only the WebP photos from Git LFS (plus the JPG of any photo without a WebP yet), and caches them between runs to save LFS bandwidth.
 - `.github/workflows/ci.yml`: on pull requests and pushes, checks internal links, builds, checks every listed photo has its JPG, validates the HTML with html-validate (`.htmlvalidate.json`, standard + a11y presets) and runs Lighthouse CI (`lighthouserc.json`: accessibility, best practices and SEO must be 100, CLS under 0.05).
 - `.github/workflows/links.yml`: weekly external link check.
 - Dependabot keeps the GitHub Actions up to date.
@@ -107,7 +107,8 @@ If a post needs characters outside this range, add them to `U` and run the comma
 
 ### Photography gallery
 
-- Originals: `static/photography/DSC*.JPG`. WebP versions: `static/photography/optimized/DSC*.WEBP`. Both are stored in **Git LFS** (see `.gitattributes`), and CI checks out with `lfs: true`.
+- Originals: `static/photography/DSC*.JPG`, as they come from the camera. WebP versions: `static/photography/optimized/DSC*.WEBP`. Both are stored in **Git LFS** (see `.gitattributes`); CI and the deploy pull only the WebPs.
+- The originals are not published to GitHub Pages (`ignored_static` in `zola.toml`): 100 of them were about 0.8 GB of the 1 GB Pages limit. The lightbox's "Original" link opens them from Git LFS instead (`extra.originals_url`, `media.githubusercontent.com/media/<owner>/<repo>/main/...`), which serves them as `image/jpeg`, so they open in the browser. Raw links to normal git files and release assets would download instead. Each opened original counts against the LFS bandwidth quota (10 GiB a month free; beyond that metered, and blocked for the month if the LFS budget is $0). An original only works once its commit is on `main`.
 - The photo list is data in `content/photography/index.md` front matter: `[[extra.photos]]` entries with `file`, `caption` and `year`. `photography.html` renders them in reverse order (newest at the bottom of the file shows first) and maps `X.JPG` to `optimized/X.WEBP` by string replacement. Filenames therefore have to keep the uppercase `.JPG` extension.
 - The grid shows 480/960 px WebP thumbnails that Zola makes at build time with `resize_image` (`srcset`/`sizes`, width/height, lazy loading after the first row). Each thumbnail links to the large WebP, so the page works without JavaScript. If the large WebP is missing, the template makes it from the JPG.
 - To add a photo: copy the JPG into `static/photography/`, run `./optimize-images.sh` (it skips files that already exist), then append an `[[extra.photos]]` entry.

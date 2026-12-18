@@ -62,7 +62,7 @@
   <li data-country="{{ photo.caption | split(pat=', ') | last }}" data-year="{{ photo.year }}">
     <a id="{{ stem | replace(from='DSC', to='') }}" href="{{ large.url | safe }}"
       data-width="{{ large.width }}" data-height="{{ large.height }}"
-      data-caption="{{ label }}" data-original="{{ get_url(path='photography/' ~ photo.file) }}">
+      data-caption="{{ label }}" data-original="{{ config.extra.originals_url ~ photo.file }}">
       <img src="{{ small.url | safe }}" srcset="{{ small.url | safe }} {{ small.width }}w, {{ medium.url | safe }} {{ medium.width }}w"
         sizes="(min-width: 66rem) min(33vw, 30rem), (min-width: 43rem) 50vw, 100vw"
         width="{{ small.width }}" height="{{ small.height }}" alt="{{ label }}"
@@ -74,7 +74,7 @@
 
 <dialog id="lightbox" class="lightbox" aria-label="Photo viewer">
   <figure>
-    <figcaption><span class="lightbox-caption"></span> | <a>Original</a></figcaption>
+    <figcaption><span class="lightbox-caption"></span> | <a rel="external">Original</a></figcaption>
   </figure>
   <button type="button" class="lightbox-close" command="close" commandfor="lightbox" aria-label="Close" title="Close (Esc)" autofocus>{{<icon name="close"/>}}</button>
   <div class="lightbox-nav">
