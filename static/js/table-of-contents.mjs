@@ -1,4 +1,4 @@
-const SIDEBAR_QUERY = "(width >= 1124px)";
+const SIDEBAR_QUERY = "(min-width: 1124px)";
 const READING_LINE = 0.25;
 
 const toc = document.querySelector(".toc");
@@ -48,7 +48,7 @@ const handleKeys = (event) => {
   const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
   if (index === -1 || !step) return;
   event.preventDefault();
-  links.at((index + step) % links.length).focus();
+  links[(index + step + links.length) % links.length].focus();
 };
 
 const keepInSidebarView = (link) => {
@@ -59,13 +59,14 @@ const keepInSidebarView = (link) => {
 
 const markSectionBeingRead = () => {
   // A heading scrolled to by a link stops at its scroll margin, which on short screens is below the reading line.
-  const scrollMargin = parseFloat(getComputedStyle(headings[0]).scrollMarginBlockStart);
+  const scrollMargin = parseFloat(getComputedStyle(headings[0]).scrollMarginTop) || 0;
   // Near the end the last headings can't reach the line, so it moves down to the bottom of the viewport.
   const scrollLeft = document.documentElement.scrollHeight - innerHeight - scrollY;
   const readingLine = Math.max(innerHeight * READING_LINE, scrollMargin + 1, innerHeight - scrollLeft);
   if (picked && scrollY !== picked.scrollY) picked = undefined;
-  const index = picked?.index ?? headings.findLastIndex((heading) => heading?.getBoundingClientRect().top <= readingLine);
-  const link = links[index];
+  const link = picked
+    ? links[picked.index]
+    : links.filter((_, index) => headings[index]?.getBoundingClientRect().top <= readingLine).pop();
   if (link === currentLink) return;
 
   currentLink?.removeAttribute("aria-current");

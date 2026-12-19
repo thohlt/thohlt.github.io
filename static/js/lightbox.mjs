@@ -75,6 +75,7 @@ const show = async (index) => {
   history.replaceState(null, "", `${location.pathname}${location.search}#${link.id}`);
   if (!dialog.open) {
     dialog.showModal();
+    root.dataset.lightboxOpen = "";
     placeControls();
   }
   root.removeAttribute("data-opening-photo");
@@ -86,6 +87,14 @@ const show = async (index) => {
   }
 };
 
+// Registered with @property, the lengths come back in px. Without it (before
+// Firefox 128) they come back as written: rem, or env(), which counts as 0.
+const lengthOf = (style, name) => {
+  const value = style.getPropertyValue(name).trim();
+  const rem = value.endsWith("rem") ? parseFloat(getComputedStyle(root).fontSize) : 1;
+  return parseFloat(value) * rem || 0;
+};
+
 // Arrows beside the photo if they fit there without covering it (and clear of
 // a notch), otherwise in a bar below it. Decided for the widest photo of the
 // set, so the buttons do not jump between photos.
@@ -93,11 +102,11 @@ const placeControls = () => {
   if (!dialog.open) return;
   const widest = Math.max(...links.map((link) => link.dataset.width / link.dataset.height));
   const style = getComputedStyle(dialog);
-  const inset = Math.max(parseFloat(style.getPropertyValue("--safe-left")), parseFloat(style.getPropertyValue("--safe-right"))) || 0;
+  const inset = Math.max(lengthOf(style, "--safe-left"), lengthOf(style, "--safe-right"));
   const { clientWidth: width, clientHeight: height } = dialog;
   const room = (width - Math.min(width, height * widest)) / 2 - inset;
   dialog.style.setProperty("--widest", widest);
-  dialog.dataset.controls = room >= parseFloat(style.getPropertyValue("--control")) ? "side" : "below";
+  dialog.dataset.controls = room >= lengthOf(style, "--control") ? "side" : "below";
 };
 
 const open = (link) => {
@@ -134,8 +143,8 @@ dialog.addEventListener("keydown", (event) => {
 });
 
 // Swipes only when not zoomed in: then a drag pans the zoomed view instead.
-const isZoomed = () => (visualViewport?.scale ?? 1) > 1.01;
-visualViewport?.addEventListener("resize", () => dialog.toggleAttribute("data-zoomed", isZoomed()));
+const isZoomed = () => (window.visualViewport?.scale ?? 1) > 1.01;
+window.visualViewport?.addEventListener("resize", () => dialog.toggleAttribute("data-zoomed", isZoomed()));
 
 // A one-finger drag in the lightbox is only ever a swipe: cancel its touchmove
 // so the browser never starts a pan for it. Otherwise, after a drag that the
@@ -171,6 +180,7 @@ dialog.addEventListener("click", (event) => {
 });
 
 dialog.addEventListener("close", () => {
+  delete root.dataset.lightboxOpen;
   history.replaceState(null, "", location.pathname + location.search);
   links[currentIndex]?.focus();
 });

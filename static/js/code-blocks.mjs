@@ -8,8 +8,8 @@ const createCopyButton = (pre) => {
     type: "button",
     className: "copy-button",
     title: "Copy code",
-    ariaLabel: "Copy code",
   });
+  button.setAttribute("aria-label", "Copy code");
   button.append(copyIcon.cloneNode(true));
 
   let resetTimer;
