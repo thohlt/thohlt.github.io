@@ -14,8 +14,7 @@ main {
   gap: 1rem;
   margin-block-end: 2rem;
   padding-block-end: 2rem;
-  // Four bars that get thinner and lighter downwards, each fading out to the
-  // right. Whole pixels, so they stay crisp.
+  // Whole px, so the bars stay crisp.
   background: bar(4px, 13px, 90%), bar(3px, 8px, 70%), bar(2px, 4px, 50%), bar(1px, 1px, 35%);
 }
 

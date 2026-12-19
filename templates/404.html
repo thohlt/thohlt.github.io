@@ -17,7 +17,6 @@
 {% block body_scripts %}
 <script>
   document.getElementById("requested-path").textContent = location.pathname;
-  // Suggest a search for the words in the broken URL, e.g. /blog/nixos-luks/ → "nixos luks".
   const words = decodeURIComponent(location.pathname).split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 1 && !["blog", "html", "404"].includes(word));
   if (words.length) {
     const link = document.getElementById("search-link");

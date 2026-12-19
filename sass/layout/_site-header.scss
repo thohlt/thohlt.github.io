@@ -39,8 +39,6 @@
   }
 }
 
-// Blog and Photography: icons on narrow screens, text from $nav-labels.
-// The label stays in the link either way, so it is the accessible name.
 .menu-item .icon {
   display: none;
 }
@@ -69,14 +67,8 @@
   display: block;
 }
 
-// Below the theme button, right edges aligned. anchor() insets rather than
-// position-area: Safari 26.0 stretched a position-area popover over the whole
-// viewport height (and the grid rows, so the buttons, with it). Browsers
-// without anchor positioning (Safari before 26) ignore these insets, and
-// theme-switcher.mjs sets them from the button's position instead.
-// align-content keeps the rows at their own height should the menu ever be
-// taller than its content. The corner under the button is square, so the
-// menu meets the button's edge cleanly.
+// anchor() insets, not position-area, which Safari 26.0 stretched to full height.
+// Without anchor positioning, theme-switcher.mjs sets the insets.
 .theme-menu {
   @include popover-panel;
   border-start-end-radius: 0;

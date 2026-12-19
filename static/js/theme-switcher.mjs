@@ -50,8 +50,7 @@ const moveFocusWithArrows = (event) => {
   choices.at((choices.indexOf(document.activeElement) + step) % choices.length).focus();
 };
 
-// Without CSS anchor positioning (Safari before 26), place the menu below the
-// button by hand: right edges aligned, like the anchor() insets in the CSS.
+// For browsers without CSS anchor positioning (Safari before 26).
 const placeBelowButton = (event) => {
   if (event.newState !== "open") return;
   const { bottom, right } = button.getBoundingClientRect();
