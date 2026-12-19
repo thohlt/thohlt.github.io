@@ -15,9 +15,7 @@ html[data-opening-photo] {
   }
 }
 
-// The safe area insets (notches, rounded corners, the Android gesture bar and
-// the iPhone home indicator; needs viewport-fit=cover) and the button size as
-// registered lengths, so lightbox.mjs can read them in px.
+// Registered as lengths so lightbox.mjs can read them in px.
 @each $name in safe-top, safe-right, safe-bottom, safe-left, control {
   @property --#{$name} {
     syntax: "<length>";
@@ -26,21 +24,8 @@ html[data-opening-photo] {
   }
 }
 
-// The dialog covers the whole viewport and the photo is as large as fits in it.
-// The controls sit at the viewport edges, so they only overlap the photo where
-// the photo reaches that edge (e.g. not above a landscape photo on a phone).
-// Edge tabs reach the screen edge but pad their content out of the safe area
-// insets, so photos still go edge to edge while the controls stay reachable.
-//
-// lightbox.mjs sets data-controls from the widest photo in the set (and that
-// photo's ratio as --widest), so the buttons stay put while paging through it:
-// - "side": there is room for the arrows beside the photo. They sit at the left
-//   and right edges, and the count joins the close button at the top.
-// - "below": the arrows would cover the photo. They sit in a bar at the bottom
-//   with the count between them (in thumb reach on phones), and the photo
-//   shrinks just enough to stay clear of it. The bar floats above the gesture
-//   bar or home indicator, with a gap below it when the widest photo leaves
-//   room for one.
+// lightbox.mjs sets data-controls: "side" puts the arrows beside the photo,
+// "below" in a bar under it.
 .lightbox {
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
@@ -52,9 +37,6 @@ html[data-opening-photo] {
   --photo-height: var(--dialog-height);
 
   container-type: size;
-  // Only pinch zoom; lightbox.mjs also cancels one-finger touchmoves, so a drag
-  // is a swipe and never a browser pan. Once zoomed in (data-zoomed), dragging
-  // pans the zoomed view again and swipes are off.
   touch-action: pinch-zoom;
   inset: 0;
   inline-size: 100%;
@@ -68,8 +50,7 @@ html[data-opening-photo] {
   background: none;
   border: none;
 
-  // Without container query units (before Chrome 105, Firefox 110, Safari 16)
-  // the viewport: the dialog covers it.
+  // Without container query units; the dialog covers the viewport.
   @supports not (width: 1cqw) {
     --dialog-width: 100vw;
     --dialog-height: var(--viewport-height);
@@ -88,8 +69,7 @@ html[data-opening-photo] {
     background-color: var(--color-bg-backdrop);
   }
 
-  // Not a box: the photo is the grid item, the caption is placed on the dialog,
-  // and a click beside the photo lands on the dialog itself (closes it).
+  // A click beside the photo lands on the dialog, which closes it.
   figure {
     display: contents;
   }
@@ -146,7 +126,6 @@ html[data-opening-photo] {
     border-end-end-radius: var(--radius);
   }
 
-  // Wraps the arrows and the count; only a box in the bottom bar.
   .lightbox-nav {
     display: contents;
   }
@@ -205,15 +184,13 @@ html[data-opening-photo] {
   }
 
   &[data-controls="below"] {
-    // Room left under the widest photo once the bar and the bottom inset are
-    // taken, capped at --gap-max: the gap under the bar.
+    // The room left under the widest photo, up to --gap-max.
     --gap-max: 1rem;
     --bar-size: calc(var(--control) + 2px); // + its border
     --gap: clamp(0px, var(--dialog-height) - var(--dialog-width) / var(--widest, 1.5) - var(--bar-size) - var(--safe-bottom), var(--gap-max));
     --bar-offset: calc(var(--safe-bottom) + var(--gap));
     --photo-height: calc(var(--dialog-height) - var(--bar-size) - var(--bar-offset));
 
-    // Centre the photo in the space above the bar.
     img {
       transform: translateY(calc((var(--bar-size) + var(--bar-offset)) / -2));
     }
@@ -234,7 +211,7 @@ html[data-opening-photo] {
       position: static;
     }
 
-    // A disabled arrow stays visible (dimmed), so the bar keeps its shape.
+    // Dimmed, not hidden, so the bar keeps its shape.
     .lightbox-nav button {
       background: none;
       border: none;

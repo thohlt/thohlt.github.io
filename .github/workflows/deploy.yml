@@ -27,11 +27,8 @@ jobs:
       - name: Checkout main
         uses: actions/checkout@v7
 
-      # Git LFS bandwidth is metered, so keep the photos in the Actions cache
-      # and only download the ones that changed. The camera JPGs are not
-      # published (ignored_static in zola.toml), so only the WebPs are pulled,
-      # plus the JPG of any photo that has no WebP yet, which the build
-      # makes it from.
+      # LFS bandwidth is metered: cache the photos and pull only the WebPs,
+      # plus the JPG of any photo without a WebP yet.
       - name: List LFS objects
         run: |
           include="static/photography/optimized/*"
@@ -50,8 +47,7 @@ jobs:
       - name: Pull LFS objects
         run: git lfs pull --include="$LFS_INCLUDE"
 
-      # Zola comes from its GitHub release, not a Docker image: Docker Hub
-      # rate-limits the shared runner IPs, which made the deploy fail.
+      # Not a Docker image: Docker Hub rate-limits the shared runner IPs.
       - name: Install Zola
         run: |
           curl -fsSL "https://github.com/getzola/zola/releases/download/v${ZOLA_VERSION}/zola-v${ZOLA_VERSION}-x86_64-unknown-linux-gnu.tar.gz" \
@@ -61,7 +57,6 @@ jobs:
       - name: Build
         run: zola build
 
-      # GitHub Pages serves the gh-pages branch: replace it with the build.
       - name: Publish to gh-pages
         working-directory: public
         env:

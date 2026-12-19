@@ -1,6 +1,5 @@
-// Light and dark value of each colour. light-dark() picks one from color-scheme;
-// browsers without it (before Chrome 123, Firefox 120, Safari 17.5) get the same
-// choice from prefers-color-scheme and data-theme.
+// Without light-dark() (before Chrome 123, Firefox 120, Safari 17.5) the
+// fallback below picks the same values.
 $colors: (
   text: (#3a3a3a, #e5e5e5),
   text-muted: (#5f5f5f, #b5b5b5),
@@ -30,8 +29,7 @@ $colors: (
   --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Menlo, Consolas, monospace;
 
   --border: 1px solid var(--color-border);
-  // Whole pixels: browsers round border widths down to device pixels, so a
-  // fractional value would make --nav-size taller than the header.
+  // Whole px: browsers round border widths down.
   --underline: 3px;
   --radius: 0.25rem;
   --icon-size: 1.5rem;
@@ -57,8 +55,7 @@ $colors: (
   }
 }
 
-// ::backdrop only inherits from its dialog since Chrome 122, Firefox 120 and
-// Safari 17.4, so it gets its own copy. Dark only on screen, so print wins.
+// ::backdrop gets its own copy (no inheritance before Chrome 122). Screen only, so print wins.
 @supports not (color: light-dark(#000, #fff)) {
   @each $scope in "", " ::backdrop" {
     :root#{$scope} {

@@ -31,5 +31,5 @@
 <link rel="manifest" href="{{ get_url(path='site.webmanifest') }}">
 <link rel="alternate" type="application/rss+xml" title="{{ site_title }}" href="{{ get_url(path='rss.xml') }}">
 <link rel="preload" href="{{ get_url(path='fonts/atkinson-hyperlegible-next.woff2') }}" as="font" type="font/woff2" crossorigin>
-{#- grass starts the CSS with a byte order mark (U+FEFF, between the quotes below), which would break the first rule inside <style>. #}
+{#- Strips the byte order mark grass adds, which breaks the first rule. #}
 <style>{{ load_data(path="style.css") | replace(from="﻿", to="") | safe }}</style>

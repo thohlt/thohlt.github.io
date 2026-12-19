@@ -11,8 +11,7 @@ $page-edge: 1rem;
   margin-block: -1rem 2rem;
   border-image-source: linear-gradient(to top, var(--color-line) 1px, var(--color-bg) 1px);
   border-image-slice: 0 fill;
-  // The top outset reaches under the site header (which paints above it),
-  // so no sub-pixel seam shows between the two while scrolling.
+  // Reaches under the site header, so no seam shows while scrolling.
   border-image-outset: 0.25rem 100vmax 0;
 
   summary {
@@ -95,8 +94,7 @@ $page-edge: 1rem;
   }
 }
 
-// Without JavaScript nothing closes the list after a pick, so on narrow screens
-// it is a plain list at the top of the post instead of a sticky bar with an overlay.
+// Without JavaScript nothing closes the overlay, so it is a static list.
 @media not all and (min-width: $toc-sidebar) {
   :root:not([data-js]) .toc {
     position: static;

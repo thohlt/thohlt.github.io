@@ -43,9 +43,7 @@ const updateDetails = (index, link) => {
   caption.textContent = link.dataset.caption;
   position.textContent = `${index + 1} of ${links.length}`;
   originalLink.href = link.dataset.original;
-  // The originals are served from Git LFS on another host. rel is set with the
-  // href: on a link without one, html-validate rejects it and Lighthouse counts
-  // the link as not crawlable.
+  // Set with the href: html-validate rejects rel on a link without one.
   originalLink.rel = "external";
   previousButton.disabled = index === 0;
   nextButton.disabled = index === links.length - 1;
@@ -87,17 +85,14 @@ const show = async (index) => {
   }
 };
 
-// Registered with @property, the lengths come back in px. Without it (before
-// Firefox 128) they come back as written: rem, or env(), which counts as 0.
+// Without @property (before Firefox 128) lengths come back as written, not in px.
 const lengthOf = (style, name) => {
   const value = style.getPropertyValue(name).trim();
   const rem = value.endsWith("rem") ? parseFloat(getComputedStyle(root).fontSize) : 1;
   return parseFloat(value) * rem || 0;
 };
 
-// Arrows beside the photo if they fit there without covering it (and clear of
-// a notch), otherwise in a bar below it. Decided for the widest photo of the
-// set, so the buttons do not jump between photos.
+// Decided for the widest photo, so the buttons stay put while paging.
 const placeControls = () => {
   if (!dialog.open) return;
   const widest = Math.max(...links.map((link) => link.dataset.width / link.dataset.height));
@@ -111,7 +106,7 @@ const placeControls = () => {
 
 const open = (link) => {
   links = visibleLinks();
-  // Reserve room for the longest count, so the arrows next to it stay put.
+  // Room for the longest count, so the arrows next to it stay put.
   position.style.minInlineSize = `${`${links.length} of ${links.length}`.length}ch`;
   show(links.indexOf(link));
 };
@@ -142,16 +137,10 @@ dialog.addEventListener("keydown", (event) => {
   show(target);
 });
 
-// Swipes only when not zoomed in: then a drag pans the zoomed view instead.
 const isZoomed = () => (window.visualViewport?.scale ?? 1) > 1.01;
 window.visualViewport?.addEventListener("resize", () => dialog.toggleAttribute("data-zoomed", isZoomed()));
 
-// A one-finger drag in the lightbox is only ever a swipe: cancel its touchmove
-// so the browser never starts a pan for it. Otherwise, after a drag that the
-// browser did not scroll (touch-action, nothing to scroll), Chrome on Android
-// drops the click of the next tap, and a tap beside the photo after a swipe
-// did not close the lightbox. Two fingers (pinch zoom) and drags while zoomed
-// in (panning the zoomed photo) are left to the browser.
+// After a drag it did not scroll, Chrome on Android drops the next tap's click.
 dialog.addEventListener(
   "touchmove",
   (event) => {

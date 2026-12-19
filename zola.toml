@@ -2,12 +2,10 @@ base_url = "https://thilohohlt.com"
 title = "Thilo Hohlt"
 description = "Thilo Hohlt - Software developer from Germany."
 compile_sass = true
-# The camera JPGs are in Git LFS and served from there (see extra.originals_url),
-# which keeps the published site far below the 1 GB GitHub Pages limit.
+# Served from Git LFS instead (extra.originals_url): Pages has a 1 GB limit.
 ignored_static = ["photography/*.JPG"]
-# Off: its CSS minifier (lightningcss, no browser targets) rewrites the inlined
-# CSS into newer syntax, e.g. media queries into range syntax that browsers
-# before Safari 16.4 and Chrome 104 ignore. grass already compresses the CSS.
+# Off: its CSS minifier rewrites media queries into range syntax that browsers
+# before Safari 16.4 and Chrome 104 ignore.
 minify_html = false
 build_search_index = true
 generate_feeds = true
@@ -19,18 +17,13 @@ index_format = "fuse_json"
 
 [markdown]
 insert_anchor_links = "heading"
-# Adds loading="lazy" decoding="async" to Markdown images.
 lazy_async_image = true
 
 [markdown.highlighting]
-# High-contrast variants keep every token (comments too) above WCAG AA on the code background.
-# Inline colours use light-dark(), so code follows the site theme (and the theme switcher,
-# which sets color-scheme on <html>).
+# High contrast keeps every token above WCAG AA.
 light_theme = "github-light-high-contrast"
 dark_theme = "github-dark-high-contrast"
 
 [extra]
-# The "Original" link in the lightbox opens the camera JPG from Git LFS. GitHub
-# serves it as image/jpeg, so it opens in the browser. Downloads count against
-# the LFS bandwidth quota.
+# Each opened original counts against the LFS bandwidth quota.
 originals_url = "https://media.githubusercontent.com/media/thohlt/thohlt.github.io/main/static/photography/"

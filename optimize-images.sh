@@ -1,7 +1,6 @@
 #!/bin/sh
-# Make the large WebP version of every new photo in static/photography/.
-# Optional: if a WebP is missing, the build makes one from the JPG instead (slower builds).
-# Needs ImageMagick 7 (`magick`). Files that already exist are skipped.
+# Make the large WebP of every new photo (optional: the build can, slower).
+# Needs ImageMagick 7 (`magick`).
 set -eu
 
 command -v magick >/dev/null || { echo "ImageMagick (magick) is not installed." >&2; exit 1; }

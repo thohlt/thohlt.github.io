@@ -51,16 +51,14 @@ const moveFocusWithArrows = (event) => {
   choices[(choices.indexOf(document.activeElement) + step + choices.length) % choices.length].focus();
 };
 
-// Without CSS anchor positioning (Safari before 26), place the menu below the
-// button by hand: right edges aligned, like the anchor() insets in the CSS.
+// For browsers without CSS anchor positioning (Safari before 26).
 const placeBelowButton = () => {
   const { bottom, right } = button.getBoundingClientRect();
   menu.style.insetBlockStart = `${bottom}px`;
   menu.style.insetInlineEnd = `${root.clientWidth - right}px`;
 };
 
-// Without the popover API (before Chrome 114, Firefox 125, Safari 17), the
-// button toggles data-open, and an outside click or Escape closes the menu.
+// Without the popover API (before Chrome 114, Firefox 125, Safari 17).
 const toggleMenu = (open = !menu.hasAttribute("data-open")) => {
   if (open) placeBelowButton();
   menu.toggleAttribute("data-open", open);

@@ -1,6 +1,5 @@
 name: External links
 
-# External links rot over time, so check them weekly rather than on every push.
 on:
   schedule:
     - cron: "0 6 * * 1"
