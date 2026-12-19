@@ -1,4 +1,4 @@
-html:has(dialog[open]) {
+html[data-lightbox-open] {
   overflow: hidden;
   scrollbar-gutter: stable;
 }
@@ -32,7 +32,9 @@ html[data-opening-photo] {
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
   --control: 2.75rem;
-  --photo-height: 100cqh;
+  --dialog-width: 100cqw;
+  --dialog-height: 100cqh;
+  --photo-height: var(--dialog-height);
 
   container-type: size;
   touch-action: pinch-zoom;
@@ -47,6 +49,12 @@ html[data-opening-photo] {
   color: inherit;
   background: none;
   border: none;
+
+  // Without container query units; the dialog covers the viewport.
+  @supports not (width: 1cqw) {
+    --dialog-width: 100vw;
+    --dialog-height: var(--viewport-height);
+  }
 
   &[data-zoomed] {
     touch-action: auto;
@@ -153,7 +161,7 @@ html[data-opening-photo] {
     .lightbox-prev,
     .lightbox-next {
       inset-block-start: 50%;
-      translate: 0 -50%;
+      transform: translateY(-50%);
     }
 
     .lightbox-prev {
@@ -179,12 +187,12 @@ html[data-opening-photo] {
     // The room left under the widest photo, up to --gap-max.
     --gap-max: 1rem;
     --bar-size: calc(var(--control) + 2px); // + its border
-    --gap: clamp(0px, 100cqh - 100cqw / var(--widest, 1.5) - var(--bar-size) - var(--safe-bottom), var(--gap-max));
+    --gap: clamp(0px, var(--dialog-height) - var(--dialog-width) / var(--widest, 1.5) - var(--bar-size) - var(--safe-bottom), var(--gap-max));
     --bar-offset: calc(var(--safe-bottom) + var(--gap));
-    --photo-height: calc(100cqh - var(--bar-size) - var(--bar-offset));
+    --photo-height: calc(var(--dialog-height) - var(--bar-size) - var(--bar-offset));
 
     img {
-      translate: 0 calc((var(--bar-size) + var(--bar-offset)) / -2);
+      transform: translateY(calc((var(--bar-size) + var(--bar-offset)) / -2));
     }
 
     .lightbox-nav {

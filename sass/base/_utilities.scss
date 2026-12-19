@@ -33,6 +33,6 @@
   border: var(--border);
 
   &:not(:focus) {
-    translate: 0 calc(-100% - 1rem);
+    transform: translateY(calc(-100% - 1rem));
   }
 }

@@ -4,7 +4,9 @@ description = "Thilo Hohlt - Software developer from Germany."
 compile_sass = true
 # Served from Git LFS instead (extra.originals_url): Pages has a 1 GB limit.
 ignored_static = ["photography/*.JPG"]
-minify_html = true
+# Off: its CSS minifier rewrites media queries into range syntax that browsers
+# before Safari 16.4 and Chrome 104 ignore.
+minify_html = false
 build_search_index = true
 generate_feeds = true
 feed_filenames = ["rss.xml"]

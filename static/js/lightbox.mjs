@@ -73,6 +73,7 @@ const show = async (index) => {
   history.replaceState(null, "", `${location.pathname}${location.search}#${link.id}`);
   if (!dialog.open) {
     dialog.showModal();
+    root.dataset.lightboxOpen = "";
     placeControls();
   }
   root.removeAttribute("data-opening-photo");
@@ -84,16 +85,23 @@ const show = async (index) => {
   }
 };
 
+// Without @property (before Firefox 128) lengths come back as written, not in px.
+const lengthOf = (style, name) => {
+  const value = style.getPropertyValue(name).trim();
+  const rem = value.endsWith("rem") ? parseFloat(getComputedStyle(root).fontSize) : 1;
+  return parseFloat(value) * rem || 0;
+};
+
 // Decided for the widest photo, so the buttons stay put while paging.
 const placeControls = () => {
   if (!dialog.open) return;
   const widest = Math.max(...links.map((link) => link.dataset.width / link.dataset.height));
   const style = getComputedStyle(dialog);
-  const inset = Math.max(parseFloat(style.getPropertyValue("--safe-left")), parseFloat(style.getPropertyValue("--safe-right"))) || 0;
+  const inset = Math.max(lengthOf(style, "--safe-left"), lengthOf(style, "--safe-right"));
   const { clientWidth: width, clientHeight: height } = dialog;
   const room = (width - Math.min(width, height * widest)) / 2 - inset;
   dialog.style.setProperty("--widest", widest);
-  dialog.dataset.controls = room >= parseFloat(style.getPropertyValue("--control")) ? "side" : "below";
+  dialog.dataset.controls = room >= lengthOf(style, "--control") ? "side" : "below";
 };
 
 const open = (link) => {
@@ -129,8 +137,8 @@ dialog.addEventListener("keydown", (event) => {
   show(target);
 });
 
-const isZoomed = () => (visualViewport?.scale ?? 1) > 1.01;
-visualViewport?.addEventListener("resize", () => dialog.toggleAttribute("data-zoomed", isZoomed()));
+const isZoomed = () => (window.visualViewport?.scale ?? 1) > 1.01;
+window.visualViewport?.addEventListener("resize", () => dialog.toggleAttribute("data-zoomed", isZoomed()));
 
 // After a drag it did not scroll, Chrome on Android drops the next tap's click.
 dialog.addEventListener(
@@ -161,6 +169,7 @@ dialog.addEventListener("click", (event) => {
 });
 
 dialog.addEventListener("close", () => {
+  delete root.dataset.lightboxOpen;
   history.replaceState(null, "", location.pathname + location.search);
   links[currentIndex]?.focus();
 });

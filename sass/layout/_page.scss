@@ -1,6 +1,9 @@
-@function bar($thickness, $bottom, $strength) {
-  @return linear-gradient(to right, color-mix(in srgb, var(--color-border) #{$strength}, transparent), transparent)
-    left 0 bottom #{$bottom} / 100% #{$thickness} no-repeat;
+@function bar($thickness, $bottom, $color) {
+  @return linear-gradient(to right, $color, transparent) left 0 bottom #{$bottom} / 100% #{$thickness} no-repeat;
+}
+
+@function fade($strength) {
+  @return color-mix(in srgb, var(--color-border) #{$strength}, transparent);
 }
 
 main {
@@ -15,7 +18,14 @@ main {
   margin-block-end: 2rem;
   padding-block-end: 2rem;
   // Whole px, so the bars stay crisp.
-  background: bar(4px, 13px, 90%), bar(3px, 8px, 70%), bar(2px, 4px, 50%), bar(1px, 1px, 35%);
+  background: bar(4px, 13px, fade(90%)), bar(3px, 8px, fade(70%)), bar(2px, 4px, fade(50%)), bar(1px, 1px, fade(35%));
+}
+
+@supports not (color: color-mix(in srgb, red, red)) {
+  .page-header {
+    background: bar(4px, 13px, var(--color-border)), bar(3px, 8px, var(--color-border)), bar(2px, 4px, var(--color-line)),
+      bar(1px, 1px, var(--color-line));
+  }
 }
 
 .content {

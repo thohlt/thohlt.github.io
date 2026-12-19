@@ -1,4 +1,4 @@
-const SIDEBAR_QUERY = "(width >= 1124px)";
+const SIDEBAR_QUERY = "(min-width: 1124px)";
 const READING_LINE = 0.25;
 
 const toc = document.querySelector(".toc");
@@ -11,6 +11,8 @@ const headings = links.map((link) => document.getElementById(decodeURIComponent(
 const sidebarMedia = matchMedia(SIDEBAR_QUERY);
 let isSidebar = sidebarMedia.matches;
 let currentLink;
+// A picked entry stays current until the page scrolls.
+let picked;
 
 const isOpenBar = () => details.open && !isSidebar;
 
@@ -21,6 +23,15 @@ const switchLayout = () => {
 
 const focusCurrentEntry = () => {
   if (isOpenBar()) (toc.querySelector("[aria-current]") ?? links[0]).focus({ preventScroll: true });
+};
+
+const rememberPick = ({ target }) => {
+  const index = links.indexOf(target.closest("a"));
+  if (index === -1) return;
+  requestAnimationFrame(() => {
+    picked = { index, scrollY };
+    markSectionBeingRead();
+  });
 };
 
 const closeOnOutsideClick = ({ target }) => {
@@ -37,7 +48,7 @@ const handleKeys = (event) => {
   const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
   if (index === -1 || !step) return;
   event.preventDefault();
-  links.at((index + step) % links.length).focus();
+  links[(index + step + links.length) % links.length].focus();
 };
 
 const keepInSidebarView = (link) => {
@@ -47,9 +58,15 @@ const keepInSidebarView = (link) => {
 };
 
 const markSectionBeingRead = () => {
-  const readingLine = innerHeight * READING_LINE;
-  const index = headings.findLastIndex((heading) => heading?.getBoundingClientRect().top <= readingLine);
-  const link = links[index];
+  // On short screens a linked heading stops below the reading line.
+  const scrollMargin = parseFloat(getComputedStyle(headings[0]).scrollMarginTop) || 0;
+  // Near the end the last headings can't reach the line, so it moves down.
+  const scrollLeft = document.documentElement.scrollHeight - innerHeight - scrollY;
+  const readingLine = Math.max(innerHeight * READING_LINE, scrollMargin + 1, innerHeight - scrollLeft);
+  if (picked && scrollY !== picked.scrollY) picked = undefined;
+  const link = picked
+    ? links[picked.index]
+    : links.filter((_, index) => headings[index]?.getBoundingClientRect().top <= readingLine).pop();
   if (link === currentLink) return;
 
   currentLink?.removeAttribute("aria-current");
@@ -71,5 +88,7 @@ sidebarMedia.addEventListener("change", switchLayout);
 details.addEventListener("toggle", focusCurrentEntry);
 document.addEventListener("click", closeOnOutsideClick);
 toc.addEventListener("keydown", handleKeys);
+toc.addEventListener("click", rememberPick);
 addEventListener("scroll", onScroll, { passive: true });
+addEventListener("resize", onScroll);
 markSectionBeingRead();

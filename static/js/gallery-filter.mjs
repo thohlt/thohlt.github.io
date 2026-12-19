@@ -28,7 +28,8 @@ const applyFilter = () => {
 
   const visible = items.filter((item) => !item.hidden).length;
   count.textContent = countText(visible, items.length);
-  history.replaceState(null, "", location.pathname + (params.size ? `?${params}` : "") + location.hash);
+  const query = params.toString();
+  history.replaceState(null, "", location.pathname + (query ? `?${query}` : "") + location.hash);
 };
 
 restoreFromUrl();

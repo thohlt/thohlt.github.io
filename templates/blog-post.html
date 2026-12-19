@@ -16,6 +16,8 @@
 </script>
 {% endblock head %}
 
+{% block body_attributes %}{% if page.toc %} class="has-toc"{% endif %}{% endblock body_attributes %}
+
 {% block container_class %} post{% endblock container_class %}
 
 {% block content %}
@@ -39,7 +41,7 @@
     </ul>
   </details>
 </nav>
-<script>document.querySelector(".toc details").open = matchMedia("(width >= 1124px)").matches;</script>
+<script>document.querySelector(".toc details").open = matchMedia("(min-width: 1124px)").matches;</script>
 {%- endif %}
 <article class="prose">
   {{ page.content | safe }}
