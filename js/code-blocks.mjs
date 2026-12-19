@@ -1,0 +1,47 @@
+const RESET_AFTER_MS = 2000;
+
+const [copyIcon, copiedIcon] = document.getElementById("copy-icons").content.children;
+const status = document.querySelector(".copy-status");
+
+const createCopyButton = (pre) => {
+  const button = Object.assign(document.createElement("button"), {
+    type: "button",
+    className: "copy-button",
+    title: "Copy code",
+  });
+  button.setAttribute("aria-label", "Copy code");
+  button.append(copyIcon.cloneNode(true));
+
+  let resetTimer;
+  const reset = () => {
+    button.replaceChildren(copyIcon.cloneNode(true));
+    button.title = "Copy code";
+    status.textContent = "";
+  };
+
+  button.addEventListener("click", async () => {
+    let message = "Copied";
+    try {
+      await navigator.clipboard.writeText(pre.innerText.trimEnd());
+      button.replaceChildren(copiedIcon.cloneNode(true));
+    } catch {
+      message = "Copy failed";
+    }
+    button.title = status.textContent = message;
+    clearTimeout(resetTimer);
+    resetTimer = setTimeout(reset, RESET_AFTER_MS);
+  });
+
+  return button;
+};
+
+const makeScrollableByKeyboard = (pre) => {
+  if (pre.scrollWidth > pre.clientWidth) pre.tabIndex = 0;
+};
+
+for (const pre of document.querySelectorAll(".prose pre")) {
+  const wrapper = Object.assign(document.createElement("div"), { className: "code-block" });
+  pre.replaceWith(wrapper);
+  wrapper.append(pre, createCopyButton(pre));
+  makeScrollableByKeyboard(pre);
+}
