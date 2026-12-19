@@ -22,5 +22,6 @@ a[rel~="external"]::after {
   content: "\2060" / " (external)";
   padding-inline-end: 1.2em;
   background-color: currentColor;
+  -webkit-mask: $external-icon 0 0 / 100% 100% no-repeat; // Chrome before 120
   mask: $external-icon 0 0 / 100% 100% no-repeat;
 }

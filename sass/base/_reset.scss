@@ -16,6 +16,10 @@
   -webkit-font-smoothing: antialiased;
 }
 
+:where(search) {
+  display: block;
+}
+
 :where(img, picture, video, canvas, svg) {
   display: block;
   max-inline-size: 100%;

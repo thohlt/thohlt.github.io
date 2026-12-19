@@ -45,7 +45,7 @@
   display: none;
 }
 
-@media (width < $nav-labels) {
+@media not all and (min-width: $nav-labels) {
   .menu-item .icon {
     display: block;
   }
@@ -106,6 +106,23 @@
     &[aria-pressed="true"] {
       font-weight: bold;
       color: var(--color-link);
+    }
+  }
+}
+
+// Without the popover API (before Chrome 114, Firefox 125, Safari 17),
+// theme-switcher.mjs opens the menu with data-open.
+@supports not selector(:popover-open) {
+  .theme-menu {
+    position: fixed;
+    z-index: 20;
+
+    &:not([data-open]) {
+      display: none;
+    }
+
+    &[data-open] {
+      display: grid;
     }
   }
 }

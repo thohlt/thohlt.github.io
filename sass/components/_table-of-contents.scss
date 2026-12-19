@@ -44,17 +44,18 @@ $page-edge: 1rem;
     color: var(--color-text-muted);
 
     &:not(:empty)::before {
-      content: "· " / "";
+      content: "\b7  ";
+      content: "\b7  " / "";
     }
   }
 
   .toc-chevron {
     margin-inline-start: auto;
-    rotate: 90deg;
+    transform: rotate(90deg);
   }
 
   details[open] .toc-chevron {
-    rotate: -90deg;
+    transform: rotate(-90deg);
   }
 
   details > ul {
@@ -63,12 +64,12 @@ $page-edge: 1rem;
     inset-inline: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
-    max-block-size: calc(100dvh - var(--nav-size) - 5rem);
+    max-block-size: calc(var(--viewport-height) - var(--nav-size) - 5rem);
     padding-block: 0.5rem;
     background-color: var(--color-bg);
     border: 1px solid var(--color-line);
     border-radius: 0 0 var(--radius) var(--radius);
-    box-shadow: 0 0.5rem 1rem light-dark(rgb(0 0 0 / 15%), rgb(0 0 0 / 50%));
+    box-shadow: 0 0.5rem 1rem var(--color-shadow);
   }
 
   ul ul a {
@@ -96,7 +97,7 @@ $page-edge: 1rem;
 
 // Without JavaScript nothing closes the list after a pick, so on narrow screens
 // it is a plain list at the top of the post instead of a sticky bar with an overlay.
-@media (width < $toc-sidebar) {
+@media not all and (min-width: $toc-sidebar) {
   :root:not([data-js]) .toc {
     position: static;
 
@@ -114,12 +115,12 @@ $page-edge: 1rem;
   scroll-margin-block-start: calc(var(--nav-size) + 3.5rem);
 }
 
-@media (width >= $toc-sidebar) {
-  body:has(.toc) :is(.site-header nav, main > *, .site-footer > .container) {
+@media (min-width: $toc-sidebar) {
+  .has-toc :is(.site-header nav, main > *, .site-footer > .container) {
     margin-inline-start: clamp(#{$page-edge}, (100% - var(--content-width)) / 2, 100% - var(--content-width) - #{$sidebar-width + $sidebar-gap + $page-edge});
   }
 
-  .post:has(.toc) {
+  .has-toc .post {
     display: grid;
     grid-template-columns: var(--content-width) minmax(0, $sidebar-width);
     column-gap: $sidebar-gap;
@@ -142,7 +143,7 @@ $page-edge: 1rem;
     inset-block-start: calc(var(--nav-size) + 1rem);
     overflow-y: auto;
     overscroll-behavior: contain;
-    max-block-size: calc(100dvh - var(--nav-size) - 2rem);
+    max-block-size: calc(var(--viewport-height) - var(--nav-size) - 2rem);
     margin: 0;
     font-size: 0.875rem;
     border-image-source: none;

@@ -5,8 +5,10 @@ compile_sass = true
 # The camera JPGs are in Git LFS and served from there (see extra.originals_url),
 # which keeps the published site far below the 1 GB GitHub Pages limit.
 ignored_static = ["photography/*.JPG"]
-# Minifies the generated HTML.
-minify_html = true
+# Off: its CSS minifier (lightningcss, no browser targets) rewrites the inlined
+# CSS into newer syntax, e.g. media queries into range syntax that browsers
+# before Safari 16.4 and Chrome 104 ignore. grass already compresses the CSS.
+minify_html = false
 build_search_index = true
 generate_feeds = true
 feed_filenames = ["rss.xml"]
