@@ -31,7 +31,7 @@ const searchAllWords = (words) => {
       score: resultsPerWord.reduce((sum, results) => sum + results.get(refIndex).score, 0),
       matches: resultsPerWord.flatMap((results) => results.get(refIndex).matches),
     }))
-    .toSorted((a, b) => a.score - b.score);
+    .sort((a, b) => a.score - b.score);
 };
 
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -46,10 +46,10 @@ const wholeWordRanges = (text, fuzzyIndices) => fuzzyIndices.filter(([start, end
   return [start, end + 1];
 });
 
-const mergeOverlapping = (ranges) => ranges
-  .toSorted((a, b) => a[0] - b[0])
+const mergeOverlapping = (ranges) => [...ranges]
+  .sort((a, b) => a[0] - b[0])
   .reduce((merged, [start, end]) => {
-    const previous = merged.at(-1);
+    const previous = merged[merged.length - 1];
     if (previous && start <= previous[1]) previous[1] = Math.max(previous[1], end);
     else merged.push([start, end]);
     return merged;

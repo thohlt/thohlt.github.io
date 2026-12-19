@@ -26,7 +26,7 @@
 
       &:hover {
         color: var(--color-link);
-        scale: 1.1;
+        transform: scale(1.1);
       }
     }
   }
@@ -34,6 +34,6 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .site-footer .social a {
-    transition: color 0.3s, scale 0.3s;
+    transition: color 0.3s, transform 0.3s;
   }
 }

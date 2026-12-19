@@ -1,4 +1,4 @@
-html:has(dialog[open]) {
+html[data-lightbox-open] {
   overflow: hidden;
   scrollbar-gutter: stable;
 }
@@ -47,7 +47,9 @@ html[data-opening-photo] {
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
   --control: 2.75rem;
-  --photo-height: 100cqh;
+  --dialog-width: 100cqw;
+  --dialog-height: 100cqh;
+  --photo-height: var(--dialog-height);
 
   container-type: size;
   // Only pinch zoom; lightbox.mjs also cancels one-finger touchmoves, so a drag
@@ -65,6 +67,13 @@ html[data-opening-photo] {
   color: inherit;
   background: none;
   border: none;
+
+  // Without container query units (before Chrome 105, Firefox 110, Safari 16)
+  // the viewport: the dialog covers it.
+  @supports not (width: 1cqw) {
+    --dialog-width: 100vw;
+    --dialog-height: var(--viewport-height);
+  }
 
   &[data-zoomed] {
     touch-action: auto;
@@ -173,7 +182,7 @@ html[data-opening-photo] {
     .lightbox-prev,
     .lightbox-next {
       inset-block-start: 50%;
-      translate: 0 -50%;
+      transform: translateY(-50%);
     }
 
     .lightbox-prev {
@@ -200,13 +209,13 @@ html[data-opening-photo] {
     // taken, capped at --gap-max: the gap under the bar.
     --gap-max: 1rem;
     --bar-size: calc(var(--control) + 2px); // + its border
-    --gap: clamp(0px, 100cqh - 100cqw / var(--widest, 1.5) - var(--bar-size) - var(--safe-bottom), var(--gap-max));
+    --gap: clamp(0px, var(--dialog-height) - var(--dialog-width) / var(--widest, 1.5) - var(--bar-size) - var(--safe-bottom), var(--gap-max));
     --bar-offset: calc(var(--safe-bottom) + var(--gap));
-    --photo-height: calc(100cqh - var(--bar-size) - var(--bar-offset));
+    --photo-height: calc(var(--dialog-height) - var(--bar-size) - var(--bar-offset));
 
     // Centre the photo in the space above the bar.
     img {
-      translate: 0 calc((var(--bar-size) + var(--bar-offset)) / -2);
+      transform: translateY(calc((var(--bar-size) + var(--bar-offset)) / -2));
     }
 
     .lightbox-nav {

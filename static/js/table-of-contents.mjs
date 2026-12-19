@@ -1,4 +1,4 @@
-const SIDEBAR_QUERY = "(width >= 1124px)";
+const SIDEBAR_QUERY = "(min-width: 1124px)";
 const READING_LINE = 0.25;
 
 const toc = document.querySelector(".toc");
@@ -37,7 +37,7 @@ const handleKeys = (event) => {
   const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
   if (index === -1 || !step) return;
   event.preventDefault();
-  links.at((index + step) % links.length).focus();
+  links[(index + step + links.length) % links.length].focus();
 };
 
 const keepInSidebarView = (link) => {
@@ -48,8 +48,7 @@ const keepInSidebarView = (link) => {
 
 const markSectionBeingRead = () => {
   const readingLine = innerHeight * READING_LINE;
-  const index = headings.findLastIndex((heading) => heading?.getBoundingClientRect().top <= readingLine);
-  const link = links[index];
+  const link = links.filter((_, index) => headings[index]?.getBoundingClientRect().top <= readingLine).pop();
   if (link === currentLink) return;
 
   currentLink?.removeAttribute("aria-current");
