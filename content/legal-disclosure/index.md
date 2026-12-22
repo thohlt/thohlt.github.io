@@ -4,15 +4,20 @@ description = "Legal notice and contact details in accordance with German law."
 template = "legal-disclosure.html"
 +++
 
-Information according to &sect; 5 DDG:
+Information according to § 5 of the German Digital Services Act (<span lang="de">Digitale-Dienste-Gesetz</span>, DDG):
 
 Thilo Hohlt \
 c/o IP-Management #3723 \
 Ludwig-Erhard-Str. 18 \
-20459 Hamburg
+20459 Hamburg \
+Germany
 
-E-Mail: [contact@thilohohlt.com](mailto:contact@thilohohlt.com)
+E-mail: [contact@thilohohlt.com](mailto:contact@thilohohlt.com)
 
-Responsible for content according to &sect; 18 MStV:
+Responsible for the content according to § 18(2) of the German Interstate Media Treaty (<span lang="de">Medienstaatsvertrag</span>, MStV):
 
-Thilo Hohlt (contact details as above)
+Thilo Hohlt \
+c/o IP-Management #3723 \
+Ludwig-Erhard-Str. 18 \
+20459 Hamburg \
+Germany
