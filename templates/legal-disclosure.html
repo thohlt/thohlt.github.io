@@ -5,3 +5,9 @@
 {{ page.content | safe }}
 </div>
 {% endblock content %}
+
+{% block body_scripts %}
+{%- if page.toc %}
+{{<module src="js/heading-highlight.mjs"/>}}
+{%- endif %}
+{% endblock body_scripts %}

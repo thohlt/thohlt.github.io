@@ -1,15 +1,15 @@
 const targetOf = (link) => document.getElementById(decodeURIComponent(link.hash.slice(1)));
 
-const replayAnimations = (element) => {
-  for (const animation of element.getAnimations()) {
-    animation.cancel();
-    animation.play();
-  }
+// getAnimations() leaves out finished animations, so restart it through the style.
+const replayAnimation = (element) => {
+  element.style.animation = "none";
+  element.getBoundingClientRect(); // Applies "none" before it is removed again.
+  element.style.animation = "";
 };
 
 document.addEventListener("click", (event) => {
   const link = event.target.closest('a[href^="#"]');
   if (!link || link.hash !== location.hash) return;
   const target = targetOf(link);
-  if (target) replayAnimations(target);
+  if (target) replayAnimation(target);
 });
