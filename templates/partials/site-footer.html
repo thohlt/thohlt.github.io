@@ -3,6 +3,7 @@
     <p>&copy; {{ now() | date(format="%Y") }} {{ site_title }}</p>
     <ul class="links" aria-label="Site">
       <li><a href="{{ get_url(path='@/legal-disclosure/index.md') }}">Legal notice</a></li>
+      <li><a href="{{ get_url(path='@/privacy-policy/index.md') }}">Privacy policy</a></li>
       <li><a href="https://github.com/thohlt/thohlt.github.io" rel="external">Source code</a></li>
       <li><a rel="external" href="https://pagespeed.web.dev/analysis?url={{ (current_url or config.base_url) | urlencode_strict }}">PageSpeed</a></li>
     </ul>
