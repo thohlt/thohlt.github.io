@@ -89,13 +89,7 @@ You have the following rights regarding your personal data:
 
 ## Right to lodge a complaint
 
-You can complain to a data protection supervisory authority, in particular where you live, where you work or where you think the infringement took place (Art. 77 GDPR). The authority for the address given above is:
-
-<span lang="de">Der Hamburgische Beauftragte für Datenschutz und Informationsfreiheit</span> \
-Ludwig-Erhard-Str. 22 \
-20459 Hamburg \
-Germany \
-[datenschutz-hamburg.de](https://datenschutz-hamburg.de)
+You can complain to a data protection supervisory authority, in particular where you live, where you work or where you think the infringement took place (Art. 77 GDPR). The Federal Commissioner for Data Protection and Freedom of Information publishes a [list of the German authorities](https://www.bfdi.bund.de/DE/Service/Anschriften/Laender/Laender-node.html).
 
 ## Obligation to provide data and automated decisions
 
