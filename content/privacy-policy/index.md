@@ -12,7 +12,8 @@ This is a personal website without accounts, comments, newsletter, advertising, 
 
 - your browser loads a page and the host, GitHub, receives your IP address,
 - you choose a light or dark theme, which is saved in your browser,
-- you write me an e-mail.
+- you write me an e-mail,
+- you are recognisable in one of my photos.
 
 The details below follow the General Data Protection Regulation (GDPR), the German Federal Data Protection Act (<span lang="de">Bundesdatenschutzgesetz</span>, BDSG) and the German Telecommunications Digital Services Data Protection Act (<span lang="de">Telekommunikation-Digitale-Dienste-Datenschutz-Gesetz</span>, TDDDG).
 
@@ -32,7 +33,7 @@ E-mail: [contact@thilohohlt.com](mailto:contact@thilohohlt.com)
 
 This website is hosted on GitHub Pages, a service of GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, USA. For users in the European Economic Area, GitHub also names GitHub B.V., Prins Bernhardplein 200, 1097 JB Amsterdam, Netherlands.
 
-**Data:** When you open a page, your browser sends technical data to GitHub's servers: your IP address, the date and time, the address of the requested page or file and, depending on your browser, the page you came from and details about your browser and operating system. Your browser may load a page of this website shortly before you open it, for example when you point at a link. GitHub states that it [logs and stores the IP addresses of visitors to GitHub Pages for security purposes](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection).
+**Data:** When you open a page, your browser sends technical data to GitHub's servers: your IP address, the date and time, the address of the requested page or file and, depending on your browser, the page you came from and details about your browser and operating system. Your browser may load a page of this website shortly before you open it, for example when you point at a link. GitHub states that it [logs and stores the IP addresses of visitors to GitHub Pages for security purposes](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection). GitHub is responsible for this logging itself.
 
 **Purpose and legal basis:** The data is needed to deliver the website and keep it secure and stable. The legal basis is Art. 6(1)(f) GDPR. My legitimate interest is a reliable and secure website.
 
@@ -42,7 +43,7 @@ This website is hosted on GitHub Pages, a service of GitHub, Inc., 88 Colin P. K
 
 ## Transfer to the USA
 
-GitHub also processes data in the USA. GitHub, Inc. is certified under the EU-U.S. Data Privacy Framework, for which the European Commission has decided that the level of data protection is adequate (Art. 45 GDPR, [Implementing Decision (EU) 2023/1795](https://eur-lex.europa.eu/eli/dec_impl/2023/1795/oj)). You can look up the certification in the [list of participants](https://www.dataprivacyframework.gov/list).
+GitHub also processes data in the USA. GitHub, Inc. is certified under the EU-U.S. Data Privacy Framework, for which the European Commission has decided that the level of data protection is adequate (Art. 45 GDPR, [Implementing Decision (EU) 2023/1795](https://eur-lex.europa.eu/eli/dec_impl/2023/1795/oj)). You can look up the certification in the [list of participants](https://www.dataprivacyframework.gov/list). For transfers to countries without such a decision, GitHub states that it generally relies on the [standard contractual clauses of the European Commission](https://eur-lex.europa.eu/eli/dec_impl/2021/914/oj) (Art. 46(2)(c) GDPR).
 
 ## Theme setting
 
@@ -64,7 +65,11 @@ My e-mail provider receives the data as a technical service provider. I delete y
 
 ## Photographs
 
-Some photos show public places, and people may be recognisable in them. I publish them to show my photography, based on my legitimate interest in artistic expression (Art. 6(1)(f) GDPR) and the German Art Copyright Act (§ 23 <span lang="de">Kunsturhebergesetz</span>). If you recognise yourself and do not want to be shown, write to me.
+I took the photos on this website myself. Some show public places, and people may be recognisable in them. In that case, the photo and the place and year it was taken are personal data.
+
+**Purpose and legal basis:** I publish the photos to show my photography. The legal basis is Art. 6(1)(f) GDPR. My legitimate interest is artistic expression, and I take the exceptions in § 23 of the German Art Copyright Act (<span lang="de">Kunsturhebergesetz</span>, KUG) into account.
+
+**Recipients and storage period:** The photos are stored at GitHub and can be seen by anyone worldwide. They stay online until I remove them. If you recognise yourself and do not want to be shown, write to me.
 
 ## Links to other websites
 
