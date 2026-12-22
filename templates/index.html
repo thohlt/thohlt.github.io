@@ -1,5 +1,11 @@
 {% extends "base.html" %}
 
 {% block content %}
+<div class="prose">
 {{ section.content | safe }}
+</div>
 {% endblock content %}
+
+{% block body_scripts %}
+{{<module src="js/heading-highlight.mjs"/>}}
+{% endblock body_scripts %}
