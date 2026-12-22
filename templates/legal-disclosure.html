@@ -5,3 +5,7 @@
 {{ page.content | safe }}
 </div>
 {% endblock content %}
+
+{% block body_scripts %}
+{{<module src="js/heading-highlight.mjs"/>}}
+{% endblock body_scripts %}
