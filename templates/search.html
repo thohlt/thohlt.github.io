@@ -4,6 +4,9 @@
 <link rel="modulepreload" href="{{ get_url(path='js/search.mjs', cachebust=true) }}">
 <link rel="modulepreload" href="{{ get_url(path='js/fuse-7.5.0.min.mjs') }}">
 <link rel="preload" href="{{ get_url(path='search_index.en.json') }}" as="fetch" crossorigin>
+<script>
+  if (new URLSearchParams(location.search).get("q")) document.documentElement.dataset.query = "";
+</script>
 {% endblock head %}
 
 {% block content %}

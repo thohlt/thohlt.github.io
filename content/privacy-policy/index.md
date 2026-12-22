@@ -1,0 +1,105 @@
++++
+title = "Privacy policy"
+description = "What personal data this website processes, why, and which rights you have under the GDPR."
+template = "legal-disclosure.html"
++++
+
+Last updated: 22 December 2026
+
+## In short
+
+This is a personal website without accounts, comments, newsletter, advertising, analytics or tracking. It sets no cookies. Fonts and scripts come from the website itself, not from third parties. Data is mainly processed when:
+
+- your browser loads a page and the host, GitHub, receives your IP address,
+- you choose a light or dark theme, which is saved in your browser,
+- you write me an e-mail,
+- you are recognisable in one of my photos.
+
+The details below follow the General Data Protection Regulation (GDPR), the German Federal Data Protection Act (<span lang="de">Bundesdatenschutzgesetz</span>, BDSG) and the German Telecommunications Digital Services Data Protection Act (<span lang="de">Telekommunikation-Digitale-Dienste-Datenschutz-Gesetz</span>, TDDDG).
+
+## Controller
+
+The controller within the meaning of Art. 4(7) GDPR is:
+
+Thilo Hohlt \
+c/o IP-Management #3723 \
+Ludwig-Erhard-Str. 18 \
+20459 Hamburg \
+Germany
+
+E-mail: [contact@thilohohlt.com](mailto:contact@thilohohlt.com)
+
+## Hosting
+
+This website is hosted on GitHub Pages, a service of GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, USA. For users in the European Economic Area, GitHub also names GitHub B.V., Prins Bernhardplein 200, 1097 JB Amsterdam, Netherlands.
+
+**Data:** When you open a page, your browser sends technical data to GitHub's servers: your IP address, the date and time, the address of the requested page or file and, depending on your browser, the page you came from and details about your browser and operating system. Your browser may load a page of this website shortly before you open it, for example when you point at a link. GitHub states that it [logs and stores the IP addresses of visitors to GitHub Pages for security purposes](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection). GitHub is responsible for this logging itself.
+
+**Purpose and legal basis:** The data is needed to deliver the website and keep it secure and stable. The legal basis is Art. 6(1)(f) GDPR. My legitimate interest is a reliable and secure website.
+
+**Storage period:** I have no access to these logs and store no copy. GitHub alone decides how long it keeps them, according to the criteria in the [GitHub privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+
+**Original photos:** The "Original" link in the photo viewer opens the file from another GitHub server (media.githubusercontent.com). The same applies there, but only once you open the link.
+
+## Transfer to the USA
+
+GitHub also processes data in the USA. GitHub, Inc. is certified under the EU-U.S. Data Privacy Framework, for which the European Commission has decided that the level of data protection is adequate (Art. 45 GDPR, [Implementing Decision (EU) 2023/1795](https://eur-lex.europa.eu/eli/dec_impl/2023/1795/oj)). You can look up the certification in the [list of participants](https://www.dataprivacyframework.gov/list). For transfers to countries without such a decision, GitHub states that it generally relies on the [standard contractual clauses of the European Commission](https://eur-lex.europa.eu/eli/dec_impl/2021/914/oj) (Art. 46(2)(c) GDPR).
+
+## Theme setting
+
+If you choose the light or dark theme, your browser saves that choice (`theme` with the value `light` or `dark`) in its local storage. It contains no identifier and is not sent to me or anyone else. If you never use the theme menu, nothing is saved.
+
+Saving and reading this setting is strictly necessary for a function you explicitly asked for, so it does not require consent (§ 25(2) no. 2 TDDDG). It stays until you choose "System" in the theme menu or delete the website data in your browser.
+
+## Search
+
+The search runs in your browser. What you type is not sent to a search service. It is added to the address of the page, so GitHub receives it if you reload or share that address.
+
+Without JavaScript, the search form leads to DuckDuckGo instead. If you submit it, your search term and IP address go to DuckDuckGo, whose [privacy policy](https://duckduckgo.com/privacy) then applies.
+
+## Contact by e-mail
+
+If you write to me, I process your e-mail address, the content of your message and any other details you include in order to answer you. The legal basis is Art. 6(1)(f) GDPR, as I have a legitimate interest in answering messages, or Art. 6(1)(b) GDPR if your message is about a contract.
+
+My e-mail provider receives the data as a technical service provider. I delete your message once the matter is settled, unless I am legally required to keep it or need it for legal claims.
+
+## Photographs
+
+I took the photos on this website myself. Some show public places, and people may be recognisable in them. In that case, the photo and the place and year it was taken are personal data.
+
+**Purpose and legal basis:** I publish the photos to show my photography. The legal basis is Art. 6(1)(f) GDPR. My legitimate interest is artistic expression, and I take the exceptions in § 23 of the German Art Copyright Act (<span lang="de">Kunsturhebergesetz</span>, KUG) into account.
+
+**Recipients and storage period:** The photos are stored at GitHub and can be seen by anyone worldwide. They stay online until I remove them. If you recognise yourself and do not want to be shown, write to me.
+
+## Links to other websites
+
+Links to other websites are plain links. No data goes to those websites until you open one. The "PageSpeed" link in the footer passes the address of the current page to Google. The privacy policy of the website you open then applies.
+
+## Your rights
+
+You have the following rights regarding your personal data:
+
+- access (Art. 15 GDPR)
+- rectification (Art. 16 GDPR)
+- erasure (Art. 17 GDPR)
+- restriction of processing (Art. 18 GDPR)
+- data portability (Art. 20 GDPR)
+- withdrawal of any consent you have given, with effect for the future (Art. 7(3) GDPR)
+
+§§ 34 and 35 BDSG limit the rights of access and erasure in some cases. To exercise your rights, an informal e-mail to [contact@thilohohlt.com](mailto:contact@thilohohlt.com) is enough. As I cannot see GitHub's logs, requests about them are best sent to GitHub directly.
+
+## Right to object
+
+**You have the right to object at any time, on grounds relating to your particular situation, to the processing of your personal data based on Art. 6(1)(f) GDPR (Art. 21(1) GDPR). I will then stop processing the data unless there are compelling legitimate grounds that override your interests, rights and freedoms, or the processing serves to establish, exercise or defend legal claims.**
+
+## Right to lodge a complaint
+
+You can complain to a data protection supervisory authority, in particular where you live, where you work or where you think the infringement took place (Art. 77 GDPR). The Federal Commissioner for Data Protection and Freedom of Information publishes a [list of the German authorities](https://www.bfdi.bund.de/DE/Service/Anschriften/Laender/Laender-node.html).
+
+## Obligation to provide data and automated decisions
+
+You are not required by law or contract to provide personal data. Without your IP address, however, the website cannot be delivered, and without your e-mail address I cannot answer you. There is no automated decision-making or profiling (Art. 22 GDPR).
+
+## Changes
+
+I update this policy when the website or the law changes. The version published here applies.
