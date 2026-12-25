@@ -48,7 +48,7 @@ for (const [name, width, isStacked] of [["on phones the first photo is above the
   });
 }
 
-for (const [path, text] of [["/", ".prose p"], ["/", ".post-summary a"], ["/uses/", ".uses strong"], ["/favorites/", ".ticket strong"]]) {
+for (const [path, text] of [["/", ".prose p"], ["/", ".post-summary a"], ["/uses/", ".prose li"], ["/favorites/", ".prose li"]]) {
   test(`${text} on ${path} is as large as the text of a post`, async ({ page }) => {
     await page.goto(POST);
     const size = await styleOf(page.locator("article p").first(), "font-size");
