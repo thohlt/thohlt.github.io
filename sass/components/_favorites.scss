@@ -1,4 +1,7 @@
+@use "sass:list";
+@use "sass:map";
 @use "../abstracts/breakpoints" as *;
+@use "../base/tokens";
 
 .favorites {
   + .favorites {
@@ -46,6 +49,8 @@
   @each $name in ("red", "orange", "yellow", "green", "teal", "blue", "purple") {
     &.#{$name} {
       --ticket-color: var(--color-ticket-#{$name});
+      // The pictures look best on the deep colors, also in dark mode.
+      --picture-color: #{list.nth(map.get(tokens.$colors, "ticket-#{$name}"), 1)};
     }
   }
 
@@ -58,19 +63,18 @@
 
 .ticket-stub {
   align-self: stretch;
-  display: grid;
-  place-content: center;
-  color: var(--color-bg);
-  background-color: var(--ticket-color);
+  position: relative;
+  color: var(--picture-color);
+  background-color: currentColor;
   border-inline-end: 2px dashed var(--color-bg);
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 
   svg {
-    inline-size: 2.5rem;
-    // Closes the hairlines between touching shapes.
-    stroke: currentColor;
-    stroke-width: 0.5;
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
   }
 }
 

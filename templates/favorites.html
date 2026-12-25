@@ -2,19 +2,24 @@
 
 {% block content %}
 {%- set colors = ["blue", "orange", "green", "purple", "yellow", "teal", "red"] %}
+{%- set position = 0 %}
 {%- for group in page.extra.groups %}
-{%- set first_color = loop.index0 * 4 %}
 <section class="favorites">
-  <h2>{{ group.name }}</h2>
+  {{<linked_heading text={group.name}/>}}
   <ul role="list">
     {%- for title in group.titles %}
-    <li class="ticket {{ colors[(first_color + loop.index0) % 7] }}">
-      <span class="ticket-stub">{{<generated_logo text={title.name}/>}}</span>
+    <li class="ticket {{ colors[position % 7] }}">
+      <span class="ticket-stub">{{<generated_picture motif={position} seed={title.name}/>}}</span>
       <strong>{{ title.name }}</strong>
       <span class="ticket-years">{{ title.years }}</span>
     </li>
+    {%- set_global position = position + 1 %}
     {%- endfor %}
   </ul>
 </section>
 {%- endfor %}
 {% endblock content %}
+
+{% block body_scripts %}
+{{<module src="js/heading-highlight.mjs"/>}}
+{% endblock body_scripts %}

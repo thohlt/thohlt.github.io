@@ -1,0 +1,69 @@
+{% component generated_picture(motif: integer, seed: string) %}
+{#- The same seed always gives the same picture: every digit of its hash (0 to 15) moves or resizes something. -#}
+{%- set n = [digit | int(base=16) for digit in get_hash(literal=seed, sha_type=256, base64=false)] -%}
+{%- set motifs = ["mountains", "flower", "planet", "rainbow", "city", "orbits", "sea", "sunset", "forest"] -%}
+{%- set name = motifs[motif % 9] -%}
+<svg viewBox="0 0 80 80" preserveAspectRatio="xMidYMid slice" fill="#fff" aria-hidden="true" focusable="false">
+{%- if name == "planet" or name == "city" -%}
+{%- for i in [0, 1, 2, 3, 4, 5] -%}
+<circle cx="{{ 5 + n[20 + i] * 4.6 }}" cy="{{ 7 + n[30 + i] * 2 }}" r="{{ 0.8 + n[40 + i] % 3 * 0.4 }}" opacity=".8"/>
+{%- endfor -%}
+{%- endif -%}
+{%- if name == "mountains" -%}
+<circle cx="{{ 20 + n[0] * 2.6 }}" cy="{{ 22 + n[1] / 2 }}" r="{{ 8 + n[2] / 3 }}" opacity=".9"/>
+<path d="M0 80V{{ 52 + n[3] / 2 }}L{{ 12 + n[4] }} {{ 30 + n[5] }} {{ 30 + n[4] }} {{ 50 + n[3] / 3 }} {{ 48 + n[5] }} {{ 26 + n[3] }} 80 {{ 58 - n[4] / 2 }}V80z" fill="#000" opacity=".22"/>
+<path d="M0 80V{{ 66 - n[4] / 2 }}L{{ 14 + n[5] }} {{ 50 + n[3] / 2 }} {{ 36 + n[3] }} 70 {{ 56 + n[4] }} {{ 46 + n[5] / 2 }} 80 66V80z" fill="#000" opacity=".35"/>
+{%- elif name == "flower" -%}
+{%- set petals = 5 + n[0] % 5 -%}
+{%- for i in range(end=petals) -%}
+<ellipse cx="40" cy="24" rx="{{ 6 + n[1] / 4 }}" ry="17" opacity=".38" transform="rotate({{ 360 / petals * i + n[2] * 3 }} 40 40)"/>
+{%- endfor -%}
+<circle cx="40" cy="40" r="{{ 4 + n[3] / 4 }}"/>
+{%- elif name == "planet" -%}
+{%- set radius = 15 + n[0] / 3 -%}
+<g transform="rotate({{ n[1] * 4.5 - 35 }} 40 40)"><circle cx="40" cy="40" r="{{ radius }}"/><path d="M{{ 40 - radius }} 40a{{ radius }} {{ radius }} 0 0 0 {{ radius * 2 }} 0z" fill="currentColor" opacity=".35"/><ellipse cx="40" cy="40" rx="{{ radius + 12 }}" ry="{{ 4 + n[2] / 3 }}" fill="none" stroke="#fff" stroke-width="2.5" opacity=".75"/></g>
+{%- elif name == "rainbow" -%}
+{%- for opacity in [0.95, 0.7, 0.5, 0.3, 0.18] -%}
+<circle cx="{{ n[0] % 3 * 40 }}" cy="80" r="{{ 20 + loop.index0 * 12 }}" fill="none" stroke="#fff" stroke-width="{{ 5 + n[1] % 4 }}" opacity="{{ opacity }}"/>
+{%- endfor -%}
+{%- elif name == "city" -%}
+<circle cx="{{ 16 + n[0] * 3 }}" cy="20" r="{{ 7 + n[1] / 4 }}" opacity=".9"/>
+{%- for i in [0, 1, 2, 3, 4, 5, 6] -%}
+<path d="M{{ i * 12 - 2 }} 80V{{ 34 + n[2 + i] * 1.6 }}h12V80z" fill="#000" opacity=".22"/>
+{%- endfor -%}
+{%- for i in [0, 1, 2, 3, 4] -%}
+<path d="M{{ i * 17 - 4 }} 80V{{ 50 + n[10 + i] }}h13V80z" fill="#000" opacity=".4"/>
+{%- for floor in [66, 72] -%}
+{%- if n[50 + i] + floor is odd %}<path d="M{{ i * 17 }} {{ floor }}h2.5v3h-2.5z" opacity=".8"/>{% endif -%}
+{%- if n[55 + i] + floor is odd %}<path d="M{{ i * 17 + 5 }} {{ floor }}h2.5v3h-2.5z" opacity=".8"/>{% endif -%}
+{%- endfor -%}
+{%- endfor -%}
+{%- elif name == "orbits" -%}
+{%- set orbits = 2 + n[0] % 3 -%}
+{%- for i in range(end=orbits) -%}
+<g transform="rotate({{ 180 / orbits * i + n[2] * 4 }} 40 40)"><ellipse cx="40" cy="40" rx="28" ry="{{ 8 + n[1] / 2 }}" fill="none" stroke="#fff" stroke-width="2" opacity=".8"/><circle cx="68" cy="40" r="3"/></g>
+{%- endfor -%}
+<circle cx="40" cy="40" r="6"/>
+{%- elif name == "sea" -%}
+<circle cx="{{ 18 + n[0] * 3 }}" cy="{{ 20 + n[1] / 2 }}" r="{{ 9 + n[2] / 3 }}" opacity=".9"/>
+{%- for opacity in [0.3, 0.35, 0.45] -%}
+<path d="M{{ n[3 + loop.index0] * 2.5 - 40 }} {{ 38 + loop.index0 * 12 }}q10-{{ 6 + n[6 + loop.index0] / 3 }} 20 0t20 0 20 0 20 0 20 0 20 0V90H-60z" opacity="{{ opacity }}"/>
+{%- endfor -%}
+{%- elif name == "sunset" -%}
+{%- set rays = 10 + n[0] % 4 * 2 -%}
+{%- set horizon = 52 + n[1] / 2 -%}
+{%- for i in range(end=rays) -%}
+<path d="M40 {{ horizon }}l-{{ 3 + n[2] / 5 }}-90h{{ 6 + n[2] / 2.5 }}z" opacity=".25" transform="rotate({{ 360 / rays * i }} 40 {{ horizon }})"/>
+{%- endfor -%}
+<circle cx="40" cy="{{ horizon }}" r="{{ 13 + n[3] / 3 }}"/>
+<path d="M0 {{ horizon }}h80V80H0z" fill="currentColor"/><path d="M0 {{ horizon }}h80V80H0z" fill="#000" opacity=".35"/>
+{%- elif name == "forest" -%}
+<circle cx="{{ 20 + n[0] * 2.6 }}" cy="24" r="{{ 9 + n[1] / 3 }}" opacity=".9"/>
+<ellipse cx="{{ 10 + n[2] }}" cy="84" rx="50" ry="{{ 30 + n[3] / 2 }}" fill="#000" opacity=".18"/>
+<ellipse cx="{{ 60 + n[4] }}" cy="90" rx="48" ry="{{ 32 + n[5] / 2 }}" fill="#000" opacity=".3"/>
+{%- for i in [0, 1, 2] -%}
+<path d="M0 0-7-10h4l-6-9h4l5-10 5 10h4l-6 9h4z" fill="#000" opacity=".45" transform="translate({{ 12 + i * 22 + n[6 + i] / 2 }} 75) scale({{ 0.7 + n[9 + i] / 30 }})"/>
+{%- endfor -%}
+{%- endif -%}
+</svg>
+{%- endcomponent generated_picture %}

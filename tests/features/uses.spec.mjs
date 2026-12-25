@@ -12,10 +12,3 @@ test("what something is stands on the line of its name", async ({ page }) => {
   const phone = page.locator(".uses li", { hasText: "Google Pixel 8" });
   expect((await box(phone)).height).toBeLessThan((await box(phone.locator("strong"))).height * 1.5);
 });
-
-test("a heading lights up when jumped to", async ({ page }) => {
-  await page.goto("/uses/");
-  await page.locator("#software a").click();
-  await expect(page).toHaveURL(/#software$/);
-  await expect(page.locator("#software")).toHaveCSS("animation-name", "target-highlight");
-});

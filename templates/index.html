@@ -7,12 +7,12 @@
 {{ section.content | safe }}
 </div>
 <section class="preview">
-  <h2>Latest post</h2>
+  {{<linked_heading text="Latest post"/>}}
   <a class="preview-more" href="{{ blog.permalink | safe }}">All posts</a>
   {{<post_summary post={blog.pages[0]} heading="h3"/>}}
 </section>
 <section class="preview">
-  <h2>Recent photos</h2>
+  {{<linked_heading text="Recent photos"/>}}
   <a class="preview-more" href="{{ gallery.permalink | safe }}">All {{ gallery.extra.photos | length }} photos</a>
   <ul class="recent-photos" role="list">
     {%- for photo in gallery.extra.photos[-3:] | reverse %}
@@ -26,3 +26,7 @@
   </ul>
 </section>
 {% endblock content %}
+
+{% block body_scripts %}
+{{<module src="js/heading-highlight.mjs"/>}}
+{% endblock body_scripts %}
