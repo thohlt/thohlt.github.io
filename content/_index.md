@@ -27,4 +27,3 @@ description = "Thilo Hohlt - Software developer from Germany."
 - [qBittorrent](https://www.qbittorrent.org)
 - [Tuta Mail](https://tuta.com)
 - [Visual Studio Code](https://code.visualstudio.com)
-
