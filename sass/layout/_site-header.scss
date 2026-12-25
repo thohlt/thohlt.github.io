@@ -60,7 +60,6 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 0.375rem;
 }
 
 @media not all and (min-width: $nav-full-padding) {
@@ -72,6 +71,12 @@
 @media not all and (min-width: $nav-labels) {
   .menu-label {
     @include visually-hidden;
+  }
+}
+
+@media (min-width: $nav-labels) {
+  .menu-item .icon {
+    display: none;
   }
 }
 
