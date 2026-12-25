@@ -2,6 +2,15 @@
   margin-block-start: 1rem;
 }
 
+// Fixed widths line up the columns of all tables on a page.
+.uses th:first-child {
+  inline-size: 7.125rem;
+}
+
+.favorites th:last-child {
+  inline-size: 6.5rem;
+}
+
 :is(.prose, .preview) :target {
   animation: target-highlight 2s ease-out;
 }

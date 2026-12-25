@@ -55,11 +55,6 @@ table {
   border-collapse: collapse;
 }
 
-// Lines up the columns of all tables on a page.
-th:first-child {
-  inline-size: 7.125rem;
-}
-
 th,
 td {
   padding-block: 0.5rem;
