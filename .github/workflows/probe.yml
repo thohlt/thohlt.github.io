@@ -1,0 +1,35 @@
+name: Probe Firefox 98
+on:
+  push:
+    branches: [claude/project-thread-8c2lb7]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - run: |
+          uname -r; docker info 2>/dev/null | grep -iE 'security|apparmor|seccomp|server version' ; ulimit -n
+          I=mcr.microsoft.com/playwright:v1.21.0-focal
+          docker pull -q $I
+          docker run --rm $I sh -c 'ulimit -n; ulimit -Hn; nproc'
+          mkdir w && cd w && echo '{"type":"module"}' > package.json && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i --silent playwright@1.21.0
+          cat > p.mjs <<'X'
+          import { firefox } from "playwright";
+          const t = Date.now(); const step = (s) => console.log("STEP", s, Date.now() - t);
+          const b = await firefox.launch({ timeout: 15000 }); step("launched");
+          const c = await b.newContext(); step("context");
+          const p = await c.newPage(); step("page");
+          await p.goto("data:text/html,<h1>hi</h1>", { timeout: 10000 }); step("goto");
+          await b.close(); step("closed");
+          X
+          try() { n=$1; shift; echo "=== $n"; timeout 25 docker run --rm --ipc=host -v "$PWD:/w" -w /w -e DEBUG=pw:browser "$@" $I node p.mjs 2>&1 | grep -v '<launching>' | cut -c1-250 | tail -15; }
+          try plain
+          try nosandbox -e MOZ_DISABLE_CONTENT_SANDBOX=1 -e MOZ_DISABLE_SOCKET_PROCESS_SANDBOX=1 -e MOZ_DISABLE_RDD_SANDBOX=1 -e MOZ_DISABLE_GMP_SANDBOX=1
+          try seccomp --security-opt seccomp=unconfined
+          try apparmor --security-opt apparmor=unconfined
+          try both --security-opt seccomp=unconfined --security-opt apparmor=unconfined
+          try privileged --privileged
+          try ulimit --ulimit nofile=1024:4096
+          try onecpu --cpuset-cpus 0
