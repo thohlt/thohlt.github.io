@@ -1,19 +1,24 @@
 const SWIPE_DISTANCE = 50;
+const MAX_MAGNIFICATION = 2.5;
+const MIN_MAGNIFICATION = 1.15;
 
 const root = document.documentElement;
-const gallery = document.querySelector(".gallery");
 const dialog = document.querySelector(".lightbox");
 const figure = dialog.querySelector("figure");
 const caption = dialog.querySelector(".lightbox-caption");
 const position = dialog.querySelector(".lightbox-position");
 const originalLink = dialog.querySelector("figcaption a");
-const [closeButton, previousButton, nextButton] = dialog.querySelectorAll("button");
+const closeButton = dialog.querySelector(".lightbox-close");
+const zoomButton = dialog.querySelector(".lightbox-zoom");
+const nav = dialog.querySelector(".lightbox-nav");
+const previousButton = dialog.querySelector(".lightbox-prev");
+const nextButton = dialog.querySelector(".lightbox-next");
 
 let links = [];
 let currentIndex = -1;
 let latestRequest = 0;
 
-const visibleLinks = () => [...gallery.children].filter((item) => !item.hidden).map((item) => item.firstElementChild);
+const visibleLinks = () => [...document.querySelectorAll(".gallery > :not([hidden]) > a, .post-image")];
 
 const decodedImages = new Map();
 
@@ -32,19 +37,23 @@ const keepOnlyImages = (urls) => {
 };
 
 const placeImage = (image, link) => {
-  const { width, height, caption: text } = link.dataset;
-  image.alt = text;
+  const { width, height } = link.dataset;
+  image.alt = link.querySelector("img").alt;
   image.style.setProperty("--ratio", width / height);
+  // Screenshots would look soft above their own size.
+  if (zoomButton) image.style.setProperty("--max-width", `${width}px`);
   if (!figure.querySelector("img")) figure.prepend(document.createElement("img"));
   if (figure.firstElementChild !== image) figure.querySelector("img").replaceWith(image);
 };
 
 const updateDetails = (index, link) => {
-  caption.textContent = link.dataset.caption;
   position.textContent = `${index + 1} of ${links.length}`;
-  originalLink.href = link.dataset.original;
-  // Set with the href: html-validate rejects rel on a link without one.
-  originalLink.rel = "external";
+  if (caption) {
+    caption.textContent = link.dataset.caption;
+    originalLink.href = link.dataset.original;
+    // Set with the href: html-validate rejects rel on a link without one.
+    originalLink.rel = "external";
+  }
   previousButton.disabled = index === 0;
   nextButton.disabled = index === links.length - 1;
   if (document.activeElement?.disabled) closeButton.focus();
@@ -54,6 +63,41 @@ const preloadNeighbours = (index, link, thumbnail) => {
   const neighbours = [links[index - 1], links[index + 1]].filter(Boolean);
   keepOnlyImages(new Set([link.href, thumbnail.src, ...neighbours.map((neighbour) => neighbour.href)]));
   for (const neighbour of neighbours) loadImage(neighbour.href);
+};
+
+const isMagnified = () => dialog.hasAttribute("data-magnified");
+
+const setMagnified = (magnified) => {
+  dialog.toggleAttribute("data-magnified", magnified);
+  const label = magnified ? "Zoom out" : "Zoom in";
+  zoomButton.setAttribute("aria-label", label);
+  zoomButton.title = label;
+};
+
+// Back to the fitted size, and offer zooming only if it makes a difference.
+const resetZoom = () => {
+  if (!zoomButton || !dialog.open) return;
+  setMagnified(false);
+  const fitted = figure.querySelector("img").clientWidth;
+  const magnified = Math.min(links[currentIndex].dataset.width, fitted * MAX_MAGNIFICATION);
+  dialog.style.setProperty("--magnified-width", `${magnified}px`);
+  const canMagnify = magnified >= fitted * MIN_MAGNIFICATION;
+  dialog.toggleAttribute("data-can-magnify", canMagnify);
+  if (!canMagnify && document.activeElement === zoomButton) closeButton.focus();
+  zoomButton.hidden = !canMagnify;
+};
+
+// Keeps the given point of the image where it is; without one, the centre.
+const toggleZoom = ({ x, y } = { x: dialog.clientWidth / 2, y: dialog.clientHeight / 2 }) => {
+  const image = figure.querySelector("img");
+  const before = image.getBoundingClientRect();
+  setMagnified(!isMagnified());
+  if (!isMagnified()) return;
+  const after = image.getBoundingClientRect();
+  figure.scrollBy(
+    after.left + ((x - before.left) / before.width) * after.width - x,
+    after.top + ((y - before.top) / before.height) * after.height - y,
+  );
 };
 
 const show = async (index) => {
@@ -70,12 +114,13 @@ const show = async (index) => {
   currentIndex = index;
   placeImage(firstReady, link);
   updateDetails(index, link);
-  history.replaceState(null, "", `${location.pathname}${location.search}#${link.id}`);
+  if (link.id) history.replaceState(null, "", `${location.pathname}${location.search}#${link.id}`);
   if (!dialog.open) {
     dialog.showModal();
     root.dataset.lightboxOpen = "";
     placeControls();
   }
+  resetZoom();
   root.removeAttribute("data-opening-photo");
   preloadNeighbours(index, link, thumbnail);
 
@@ -96,18 +141,20 @@ const lengthOf = (style, name) => {
 const placeControls = () => {
   if (!dialog.open) return;
   const widest = Math.max(...links.map((link) => link.dataset.width / link.dataset.height));
+  const maxWidth = zoomButton ? Math.max(...links.map((link) => link.dataset.width)) : Infinity;
   const style = getComputedStyle(dialog);
   const inset = Math.max(lengthOf(style, "--safe-left"), lengthOf(style, "--safe-right"));
   const { clientWidth: width, clientHeight: height } = dialog;
-  const room = (width - Math.min(width, height * widest)) / 2 - inset;
+  const room = (width - Math.min(width, height * widest, maxWidth)) / 2 - inset;
   dialog.style.setProperty("--widest", widest);
-  dialog.dataset.controls = room >= lengthOf(style, "--control") ? "side" : "below";
+  dialog.dataset.controls = links.length === 1 || room >= lengthOf(style, "--control") ? "side" : "below";
 };
 
 const open = (link) => {
   links = visibleLinks();
   // Room for the longest count, so the arrows next to it stay put.
   position.style.minInlineSize = `${`${links.length} of ${links.length}`.length}ch`;
+  nav.hidden = links.length === 1;
   show(links.indexOf(link));
 };
 
@@ -119,8 +166,8 @@ const openFromHash = () => {
 
 const hasModifier = (event) => event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
 
-gallery.addEventListener("click", (event) => {
-  const link = event.target.closest("a");
+document.addEventListener("click", (event) => {
+  const link = event.target.closest(".gallery a, .post-image");
   if (!link || hasModifier(event)) return;
   event.preventDefault();
   open(link);
@@ -130,28 +177,38 @@ previousButton.addEventListener("click", () => show(currentIndex - 1));
 nextButton.addEventListener("click", () => show(currentIndex + 1));
 if (!("command" in HTMLButtonElement.prototype)) closeButton.addEventListener("click", () => dialog.close());
 
+zoomButton?.addEventListener("click", () => toggleZoom());
+
+const SCROLL_STEPS = { ArrowLeft: [-80, 0], ArrowRight: [80, 0], ArrowUp: [0, -80], ArrowDown: [0, 80] };
+
 dialog.addEventListener("keydown", (event) => {
+  if (isMagnified() && event.key in SCROLL_STEPS) {
+    event.preventDefault();
+    figure.scrollBy(...SCROLL_STEPS[event.key]);
+    return;
+  }
   const target = { ArrowLeft: currentIndex - 1, ArrowRight: currentIndex + 1, Home: 0, End: links.length - 1 }[event.key];
   if (target === undefined) return;
   event.preventDefault();
   show(target);
 });
 
-const isZoomed = () => (window.visualViewport?.scale ?? 1) > 1.01;
-window.visualViewport?.addEventListener("resize", () => dialog.toggleAttribute("data-zoomed", isZoomed()));
+const isPinchZoomed = () => (window.visualViewport?.scale ?? 1) > 1.01;
+const isPannable = () => isPinchZoomed() || isMagnified();
+window.visualViewport?.addEventListener("resize", () => dialog.toggleAttribute("data-zoomed", isPinchZoomed()));
 
 // After a drag it did not scroll, Chrome on Android drops the next tap's click.
 dialog.addEventListener(
   "touchmove",
   (event) => {
-    if (event.touches.length === 1 && !isZoomed()) event.preventDefault();
+    if (event.touches.length === 1 && !isPannable()) event.preventDefault();
   },
   { passive: false },
 );
 
 let swipeStart = null;
 dialog.addEventListener("pointerdown", (event) => {
-  swipeStart = event.pointerType !== "mouse" && event.isPrimary && !isZoomed() ? { x: event.clientX, y: event.clientY } : null;
+  swipeStart = event.pointerType !== "mouse" && event.isPrimary && !isPannable() ? { x: event.clientX, y: event.clientY } : null;
 });
 dialog.addEventListener("pointercancel", () => {
   swipeStart = null;
@@ -165,16 +222,22 @@ dialog.addEventListener("pointerup", (event) => {
 });
 
 dialog.addEventListener("click", (event) => {
-  if (event.target === dialog) dialog.close();
+  if (event.target === dialog || event.target === figure) dialog.close();
+  else if (event.target.matches("img") && dialog.hasAttribute("data-can-magnify")) toggleZoom({ x: event.clientX, y: event.clientY });
 });
 
 dialog.addEventListener("close", () => {
   delete root.dataset.lightboxOpen;
-  history.replaceState(null, "", location.pathname + location.search);
-  links[currentIndex]?.focus();
+  const link = links[currentIndex];
+  if (link?.id) history.replaceState(null, "", location.pathname + location.search);
+  if (zoomButton) setMagnified(false);
+  link?.focus();
 });
 
-addEventListener("resize", placeControls);
+addEventListener("resize", () => {
+  placeControls();
+  resetZoom();
+});
 addEventListener("hashchange", openFromHash);
 dialog.dataset.ready = "";
 openFromHash();

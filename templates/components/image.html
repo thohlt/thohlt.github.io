@@ -1,5 +1,15 @@
 {% component image(path: string, alt: string) %}
 {%- set meta = get_image_metadata(path=path) -%}
-{%- set img = resize_image(path=path, width=(meta.width if meta.width < 1400 else 1400), op="fit_width", format="webp", quality=90) -%}
-<img src="{{ img.url | safe }}" width="{{ img.width }}" height="{{ img.height }}" alt="{{ alt }}" loading="lazy" decoding="async">
+{#- Without a quality the WebP is lossless, which keeps small text in screenshots sharp. -#}
+{%- set full = resize_image(path=path, width=meta.width, op="fit_width", format="webp") -%}
+{%- set medium = resize_image(path=path, width=1400, op="fit_width", format="webp") if meta.width > 1400 else full -%}
+<a class="post-image" href="{{ full.url | safe }}" data-width="{{ full.width }}" data-height="{{ full.height }}"><picture>
+{#- From 1800px the text column has a fixed width, so one image pixel per screen pixel is possible: no blur from rescaling. Same values in _post-image.scss. -#}
+{%- for screen in [{"density": 1, "width": 907}, {"density": 1.25, "width": 1133}, {"density": 1.5, "width": 1360}] -%}
+{%- if screen.width < meta.width -%}
+{%- set exact = resize_image(path=path, width=screen.width, op="fit_width", format="webp") -%}
+<source media="(min-width: 1800px) and (resolution: {{ screen.density }}dppx)" srcset="{{ exact.url | safe }}" width="{{ exact.width }}" height="{{ exact.height }}">
+{%- endif -%}
+{%- endfor -%}
+<img src="{{ medium.url | safe }}" srcset="{{ medium.url | safe }} {{ medium.width }}w{% if full.width > medium.width %}, {{ full.url | safe }} {{ full.width }}w{% endif %}" sizes="min(100vw - 2rem, 907px)" width="{{ full.width }}" height="{{ full.height }}" alt="{{ alt }}" loading="lazy" decoding="async"></picture></a>
 {%- endcomponent image %}

@@ -11,7 +11,7 @@
 <meta name="description" content="{% block description %}{{ description }}{% endblock description %}">
 {% include "partials/head.html" %}
 {%- block head %}{% endblock head %}
-<script type="speculationrules">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":["/*.xml","/*.json","/*.JPG","/*.WEBP"]}}]},"eagerness":"moderate"}]}</script>
+<script type="speculationrules">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":["/*.xml","/*.json","/*.JPG","/*.WEBP","/*.webp"]}}]},"eagerness":"moderate"}]}</script>
 </head>
 <body{% block body_attributes %}{% endblock body_attributes %}>
 <a class="skip-link" href="#main">Skip to content</a>
