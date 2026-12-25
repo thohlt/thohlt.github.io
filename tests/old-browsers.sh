@@ -14,6 +14,7 @@ cp "$root"/tests/{playwright.config,site,pages.spec,features.spec}.mjs "$work/te
 echo '{"private":true,"type":"module"}' > "$work/tests/package.json"
 PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --silent --no-audit --no-fund --prefix "$work/tests" "@playwright/test@$version"
 
-docker run --rm --ipc=host -e CI -e ENGINES \
+# Firefox 98 hangs at startup with the very high open file limit of GitHub's runners.
+docker run --rm --ipc=host --ulimit nofile=20000:20000 -e CI -e ENGINES \
   -v "$work/tests:/site/tests" -v "$root/public:/site/public:ro" -w /site/tests \
   "mcr.microsoft.com/playwright:$tag" npx playwright test "${@:2}"

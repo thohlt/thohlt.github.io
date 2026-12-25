@@ -20,6 +20,7 @@ export default {
   forbidOnly: Boolean(CI),
   workers: CI ? cpus().length : undefined,
   retries: CI ? 1 : 0,
+  maxFailures: CI ? 10 : 0,
   reporter: CI ? [["github"], ["list"], ["html", { open: "never", outputFolder: "report" }]] : "list",
   use: {
     baseURL: SITE_URL ?? "http://localhost:8080",
