@@ -31,3 +31,8 @@ export const styleOf = (locator, property, pseudoElement) => locator.evaluate(
   (element, [name, pseudo]) => getComputedStyle(element, pseudo).getPropertyValue(name),
   [property, pseudoElement],
 );
+
+// Resizing a loaded page on an emulated phone hangs WebKit 15.4. safari-desktop runs these tests there.
+export const skipWhereResizingHangs = ({ browser, browserName, isMobile }) => {
+  test.skip(browserName === "webkit" && isMobile && browser.version().startsWith("15."), "resizing hangs this browser");
+};

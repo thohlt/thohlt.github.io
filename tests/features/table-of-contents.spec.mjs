@@ -1,4 +1,4 @@
-import { POST, box, expect, scrollToEnd, test } from "../helpers.mjs";
+import { POST, box, expect, scrollToEnd, skipWhereResizingHangs, test } from "../helpers.mjs";
 
 const SCREENS = {
   portrait: { width: 390, height: 700 },
@@ -123,8 +123,8 @@ test("sidebar keeps the current entry in view on short screens", async ({ page }
   expect(last.bottom).toBeLessThanOrEqual(toc.bottom + 1);
 });
 
-test("layout switches when the window is resized", async ({ page, browserName, isMobile }) => {
-  test.skip(browserName === "webkit" && isMobile, "resizing an emulated phone hangs WebKit 15.4; safari-desktop runs this");
+test("layout switches when the window is resized", async ({ page, browser, browserName, isMobile }) => {
+  skipWhereResizingHangs({ browser, browserName, isMobile });
   const isOpen = () => page.locator(".toc details").evaluate(({ open }) => open);
   await page.setViewportSize(SCREENS.desktop);
   await page.goto(POST, { waitUntil: "networkidle" });

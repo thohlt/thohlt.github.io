@@ -21,5 +21,6 @@ Test everything a visitor could notice breaking, from the outside: what is shown
 - Use `expect(locator)` or `expect.poll`, which wait, never a fixed pause.
 - The oldest browsers run in Playwright 1.21, which has no `getByRole`, `filter()` or `toPass()`. Use `page.locator()` with ids, classes and ARIA attributes.
 - A test that fails in one browser only is a finding: find the cause before you change the test. Three real bugs showed up that way.
+- Emulated phones in Safari 15.4 hang when a loaded page is resized: set the size before `goto`, or call `skipWhereResizingHangs`.
 - `test.skip` only for something a test browser cannot do, with the reason, and only if another project covers it.
 - Tests cannot judge looks: compare screenshots for that.

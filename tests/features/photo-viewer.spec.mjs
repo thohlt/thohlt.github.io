@@ -1,4 +1,4 @@
-import { POST_WITH_IMAGES, box, expect, styleOf, test } from "../helpers.mjs";
+import { POST_WITH_IMAGES, box, expect, skipWhereResizingHangs, styleOf, test } from "../helpers.mjs";
 
 const GALLERY = "/photography/";
 
@@ -139,7 +139,8 @@ for (const [name, viewport, controls] of [["portrait phone", { width: 390, heigh
   });
 }
 
-test("controls move when the window is resized", async ({ page }) => {
+test("controls move when the window is resized", async ({ page, browser, browserName, isMobile }) => {
+  skipWhereResizingHangs({ browser, browserName, isMobile });
   await page.setViewportSize({ width: 1440, height: 800 });
   await openPhoto(page);
   await page.setViewportSize({ width: 390, height: 800 });
@@ -226,7 +227,8 @@ test.describe("in posts", () => {
     expect((await box(shownImage(page))).width).toBeCloseTo(fitted, 0);
   });
 
-  test("zoom goes away when there is nothing to zoom", async ({ page }) => {
+  test("zoom goes away when there is nothing to zoom", async ({ page, browser, browserName, isMobile }) => {
+    skipWhereResizingHangs({ browser, browserName, isMobile });
     await page.setViewportSize({ width: 390, height: 800 });
     await openPostImage(page);
     const zoom = page.locator(".lightbox-zoom");

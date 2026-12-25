@@ -1,4 +1,4 @@
-import { POST, POST_WITH_IMAGES, box, expect, styleOf, test } from "../helpers.mjs";
+import { POST, POST_WITH_IMAGES, box, expect, skipWhereResizingHangs, styleOf, test } from "../helpers.mjs";
 
 const copyButton = (page) => page.locator(".copy-button").first();
 const copyStatus = (page) => page.locator(".copy-status");
@@ -60,7 +60,8 @@ test.describe("copy button", () => {
   });
 });
 
-test("only code that is too wide can be focused to scroll it, also after turning the phone", async ({ page }) => {
+test("only code that is too wide can be focused to scroll it, also after turning the phone", async ({ page, browser, browserName, isMobile }) => {
+  skipWhereResizingHangs({ browser, browserName, isMobile });
   const misjudged = () => page.locator(".prose pre").evaluateAll((all) => all.filter((pre) => (pre.scrollWidth > pre.clientWidth) !== pre.hasAttribute("tabindex")).length);
   const focusable = page.locator(".prose pre[tabindex]");
   await page.setViewportSize({ width: 1440, height: 700 });

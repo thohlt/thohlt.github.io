@@ -19,16 +19,16 @@ for (const [path, label, current] of [["/", "Home", "page"], ["/blog/", "Blog", 
   });
 }
 
-test("shows icons on phones and labels on larger screens, always with a name", async ({ page }) => {
-  for (const [viewport, hasIcon] of [[PHONE, true], [DESKTOP, false]]) {
+for (const [name, viewport, hasIcon] of [["icons on phones", PHONE, true], ["labels on larger screens", DESKTOP, false]]) {
+  test(`shows ${name}, always with a name`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.goto("/");
     const link = page.locator(".menu-item").first();
     await expect(link).toHaveText("Blog");
     await expect(link.locator(".icon")).toHaveCSS("display", hasIcon ? "block" : "none");
     expect((await box(link.locator(".menu-label"))).width > 1).toBe(!hasIcon);
-  }
-});
+  });
+}
 
 test("stays at the top while scrolling", async ({ page }) => {
   await page.goto(POST);
