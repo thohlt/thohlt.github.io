@@ -110,6 +110,10 @@ html[data-opening-photo] {
       background-color: var(--color-bg-hover);
     }
 
+    &:focus-visible {
+      outline-offset: -2px;
+    }
+
     &:disabled {
       visibility: hidden;
     }

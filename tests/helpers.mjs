@@ -25,6 +25,25 @@ export const box = (locator) => locator.evaluate((element) => {
   return { top, right, bottom, left, width, height };
 });
 
+// How far the focus frame reaches past the window or a scrolling parent, which cut it off.
+// Browsers show the frame on focus from a script only if the page was last used with the keyboard.
+export const hiddenFocusFrame = (locator) => locator.evaluate((element) => {
+  element.blur();
+  element.focus();
+  if (!element.matches(":focus-visible")) throw new Error("the focus frame does not show");
+  const { outlineOffset, outlineWidth } = getComputedStyle(element);
+  const reach = parseFloat(outlineOffset) + parseFloat(outlineWidth);
+  const { top, right, bottom, left } = element.getBoundingClientRect();
+  let hidden = Math.max(reach - top, reach - left, right + reach - innerWidth, bottom + reach - innerHeight);
+  for (let parent = element.parentElement; parent !== document.body; parent = parent.parentElement) {
+    const { overflowX, display } = getComputedStyle(parent);
+    if (overflowX === "visible" || display === "contents") continue;
+    const edge = parent.getBoundingClientRect();
+    hidden = Math.max(hidden, edge.top - top + reach, edge.left - left + reach, right + reach - edge.right, bottom + reach - edge.bottom);
+  }
+  return Math.max(0, Math.round(hidden));
+});
+
 export const scrollToEnd = (page) => page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
 
 export const styleOf = (locator, property, pseudoElement) => locator.evaluate(

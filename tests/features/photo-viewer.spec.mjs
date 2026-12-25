@@ -1,4 +1,4 @@
-import { POST_WITH_IMAGES, box, expect, skipWhereResizingHangs, styleOf, test } from "../helpers.mjs";
+import { POST_WITH_IMAGES, box, expect, hiddenFocusFrame, skipWhereResizingHangs, styleOf, test } from "../helpers.mjs";
 
 const GALLERY = "/photography/";
 
@@ -61,6 +61,18 @@ test("keeps the photo in the address and returns the focus when closed", async (
   await expect(photos(page).nth(1)).toBeFocused();
   await expect(page).toHaveURL(/\/photography\/$/);
 });
+
+for (const [name, viewport] of [["phone", { width: 390, height: 800 }], ["desktop", { width: 1440, height: 800 }]]) {
+  test(`shows the whole focus frame of every button (${name})`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto(GALLERY);
+    await photos(page).nth(1).press("Enter");
+    await expect(viewer(page)).toBeVisible();
+    for (const button of [".lightbox-close", ".lightbox-prev", ".lightbox-next"]) {
+      expect(await hiddenFocusFrame(page.locator(button))).toBe(0);
+    }
+  });
+}
 
 test("closes with its button and with a click beside the photo", async ({ page }) => {
   await openPhoto(page);

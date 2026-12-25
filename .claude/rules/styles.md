@@ -11,6 +11,7 @@ paths:
 - grass prints Sass variables inside `clamp()` literally: write `#{$name}`.
 - Sizes are in rem and ch, because the root font size grows with the screen. Lines are in whole px: browsers round borders down, and a fraction leaves gaps.
 - Icons are masks or centered backgrounds, not `content: url()`, which sits on the text baseline.
+- At the edge of the window or in a scrolling box, focus frames go inside (`outline-offset: -2px`), or they are cut off.
 - Use logical properties (`margin-inline`, `inset-block-start`).
 
 ## Fallbacks for older browsers
