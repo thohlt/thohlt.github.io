@@ -13,48 +13,21 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  # Keep in step with ZOLA_VERSION in deploy.yml.
-  ZOLA_VERSION: 0.23.6
-  BASE_URL: http://localhost:8080
-
 jobs:
-  check:
-    name: Build, validate and audit
+  build:
+    name: Build and validate
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-
-      # The same photos as in deploy.yml.
-      - name: List LFS objects
-        run: |
-          include="static/photography/optimized/*"
-          for jpg in static/photography/*.JPG; do
-            name=$(basename "$jpg" .JPG)
-            [ -f "static/photography/optimized/$name.WEBP" ] || include="$include,$jpg"
-          done
-          echo "LFS_INCLUDE=$include" >> "$GITHUB_ENV"
-          git lfs ls-files --long --include="$include" | cut -d ' ' -f1 | sort > .lfs-assets-id
-      - name: Restore LFS cache
-        uses: actions/cache@v6
-        with:
-          path: .git/lfs
-          key: lfs-webp-${{ hashFiles('.lfs-assets-id') }}
-          restore-keys: lfs-webp-
-      - name: Pull LFS objects
-        run: git lfs pull --include="$LFS_INCLUDE"
-
-      - name: Install Zola
-        run: |
-          curl -fsSL "https://github.com/getzola/zola/releases/download/v${ZOLA_VERSION}/zola-v${ZOLA_VERSION}-x86_64-unknown-linux-gnu.tar.gz" \
-            | tar -xz -C /usr/local/bin zola
-          zola --version
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/pull-photos
+      - uses: ./.github/actions/setup-zola
 
       - name: Check internal links
         run: zola check --skip-external-links
 
       - name: Build
-        run: zola build --base-url "$BASE_URL"
+        run: zola build --base-url http://localhost:8080
 
       - name: Check that every photo has its original
         run: |
@@ -64,12 +37,37 @@ jobs:
           done
           exit $status
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: lts/*
 
       - name: Validate HTML and accessibility markup
-        run: npx --yes html-validate@11 "public/**/*.html"
+        run: |
+          npm ci --prefix tests
+          npm run html --prefix tests
+
+      - name: Share the built site with the other jobs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site
+          path: public
+          retention-days: 1
+          compression-level: 0
+
+  current-browsers:
+    name: Current browsers
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: site
+          path: public
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
 
       - name: Install the browsers
         working-directory: tests
@@ -82,13 +80,93 @@ jobs:
 
       - name: Upload the test report
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: browser-test-report
           path: tests/report
 
-      - name: Lighthouse
-        uses: treosh/lighthouse-ci-action@v13
+  older-browsers:
+    name: Older browsers (${{ matrix.browsers }})
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - browsers: Chrome 101, Firefox 98, Safari 15.4
+            image: v1.21.0-focal
+          - browsers: Chrome 141, Firefox 142, Safari 26.0
+            image: v1.56.0-noble
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: site
+          path: public
+      - name: Test
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: tests/old-browsers.sh "$IMAGE"
+
+  lighthouse:
+    name: Lighthouse
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: site
+          path: public
+      - uses: treosh/lighthouse-ci-action@f7fbad214a576787230bb9581f4137bc3cbef008 # v13
         with:
           configPath: ./lighthouserc.json
           uploadArtifacts: true
+
+  screenshots:
+    name: Compare screenshots
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - uses: ./.github/actions/pull-photos
+      - uses: ./.github/actions/setup-zola
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+      - name: Install Chromium
+        working-directory: tests
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Compare with the target branch
+        shell: bash
+        run: |
+          zola build --base-url http://localhost:8080
+          tests/compare.sh HEAD^1 | tee changes.txt
+          sed -n '/^Changed/,$p' changes.txt >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the comparison
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshot-comparison
+          path: tests/comparison
+
+  # The one check to require in the branch rules.
+  all:
+    name: All checks
+    if: always()
+    needs: [build, current-browsers, older-browsers, lighthouse, screenshots]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail unless every check passed
+        env:
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: '[ "$FAILED" = false ]'

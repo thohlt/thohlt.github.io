@@ -5,3 +5,4 @@ static/processed_images
 tests/node_modules
 tests/results
 tests/report
+tests/comparison/

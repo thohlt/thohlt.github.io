@@ -9,15 +9,11 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: deploy
   cancel-in-progress: true
-
-env:
-  # Keep in step with ZOLA_VERSION in ci.yml.
-  ZOLA_VERSION: 0.23.6
 
 jobs:
   check:
@@ -27,39 +23,23 @@ jobs:
     name: Publish site
     needs: check
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.build.outputs.version }}
     steps:
-      - name: Checkout main
-        uses: actions/checkout@v7
-
-      # LFS bandwidth is metered: cache the photos and pull only the WebPs,
-      # plus the JPG of any photo without a WebP yet.
-      - name: List LFS objects
-        run: |
-          include="static/photography/optimized/*"
-          for jpg in static/photography/*.JPG; do
-            name=$(basename "$jpg" .JPG)
-            [ -f "static/photography/optimized/$name.WEBP" ] || include="$include,$jpg"
-          done
-          echo "LFS_INCLUDE=$include" >> "$GITHUB_ENV"
-          git lfs ls-files --long --include="$include" | cut -d ' ' -f1 | sort > .lfs-assets-id
-      - name: Restore LFS cache
-        uses: actions/cache@v6
-        with:
-          path: .git/lfs
-          key: lfs-webp-${{ hashFiles('.lfs-assets-id') }}
-          restore-keys: lfs-webp-
-      - name: Pull LFS objects
-        run: git lfs pull --include="$LFS_INCLUDE"
-
-      # Not a Docker image: Docker Hub rate-limits the shared runner IPs.
-      - name: Install Zola
-        run: |
-          curl -fsSL "https://github.com/getzola/zola/releases/download/v${ZOLA_VERSION}/zola-v${ZOLA_VERSION}-x86_64-unknown-linux-gnu.tar.gz" \
-            | tar -xz -C /usr/local/bin zola
-          zola --version
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/pull-photos
+      - uses: ./.github/actions/setup-zola
 
       - name: Build
-        run: zola build
+        id: build
+        run: |
+          zola build
+          version="$GITHUB_SHA $GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT"
+          echo "$version" > public/version.txt
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Publish to gh-pages
         working-directory: public
@@ -73,3 +53,39 @@ jobs:
           git add -A
           git commit -q -m "Deploy ${GITHUB_SHA}"
           git push -q --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
+
+  live:
+    name: Check the live site
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SITE_URL: https://thilohohlt.com
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: site
+          path: public
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+      - name: Install Chromium
+        working-directory: tests
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Wait until this version is live
+        env:
+          VERSION: ${{ needs.deploy.outputs.version }}
+        run: |
+          for _ in $(seq 60); do
+            [ "$(curl -fsS "$SITE_URL/version.txt?$RANDOM" || true)" = "$VERSION" ] && exit 0
+            sleep 10
+          done
+          echo "::error::$SITE_URL still serves an older version after 10 minutes"
+          exit 1
+
+      - name: Open every page
+        run: npm test --prefix tests -- pages --project=chrome-desktop

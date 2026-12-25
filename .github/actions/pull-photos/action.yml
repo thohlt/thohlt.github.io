@@ -1,0 +1,22 @@
+name: Pull the photos
+description: Pulls the WebP photos from Git LFS, plus the JPG of any photo without a WebP yet
+
+runs:
+  using: composite
+  steps:
+    - name: List LFS objects
+      shell: bash
+      run: |
+        include=$("$GITHUB_ACTION_PATH/list.sh")
+        echo "LFS_INCLUDE=$include" >> "$GITHUB_ENV"
+        git lfs ls-files --long --include="$include" | cut -d ' ' -f1 | sort > .lfs-assets-id
+    # LFS bandwidth is metered.
+    - name: Restore LFS cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .git/lfs
+        key: lfs-webp-${{ hashFiles('.lfs-assets-id') }}
+        restore-keys: lfs-webp-
+    - name: Pull LFS objects
+      shell: bash
+      run: git lfs pull --include="$LFS_INCLUDE"

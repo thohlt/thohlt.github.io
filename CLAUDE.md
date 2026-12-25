@@ -28,18 +28,21 @@ These apply to every change.
 - `zola build`: build into `public/` (gitignored)
 - `zola check`: build and validate, including external links (`--skip-external-links` for offline)
 - `npm test --prefix tests`: browser tests on `public/`, built with `--base-url http://localhost:8080` (run `npm ci --prefix tests` once; the `verify` skill has the full steps)
+- `npm run compare --prefix tests`: screenshots of `public/` next to those of `origin/main`, report in `tests/comparison/report`
+- `tests/old-browsers.sh v1.21.0-focal`: the page and feature tests in the oldest supported browsers (`v1.56.0-noble` for Safari 26.0, needs Docker)
 - `./optimize-images.sh`: generate the large WebP versions of new photos (needs ImageMagick `magick`). Optional: without it the build makes them from the JPG, which is slower.
 
 The first build after a clean checkout takes about 10 s because Zola makes the gallery thumbnails; they are cached in `static/processed_images/` (gitignored).
 
 ## Automation
 
-- `.github/workflows/deploy.yml`: every push to `main` (and once a year on January 1st, for the footer year) runs all checks from `ci.yml`, and only if they pass installs Zola from its GitHub release, builds, and force-pushes `public/` to the `gh-pages` branch that GitHub Pages serves (no Docker image: the former `shalzz/zola-deploy-action` built one from Docker Hub, which rate-limits the shared runner IPs and made deploys fail). It pulls only the WebP photos from Git LFS (plus the JPG of any photo without a WebP yet), and caches them between runs to save LFS bandwidth.
-- `.github/workflows/ci.yml`: on pull requests, and from `deploy.yml` before publishing, checks internal links, builds, checks every listed photo has its JPG, validates the HTML with html-validate (`.htmlvalidate.json`, standard + a11y presets), runs the browser tests in Chromium, Firefox and WebKit, and runs Lighthouse CI (`lighthouserc.json`: accessibility, best practices and SEO must be 100, CLS under 0.05).
+- `.github/workflows/deploy.yml`: every push to `main` (and once a year on January 1st, for the footer year) runs all checks from `ci.yml`, and only if they pass builds and force-pushes `public/` to the `gh-pages` branch that GitHub Pages serves (no Docker image: the former `shalzz/zola-deploy-action` built one from Docker Hub, which rate-limits the shared runner IPs and made deploys fail). Then it waits until `version.txt` on the live site names this deploy and opens every live page.
+- `.github/workflows/ci.yml`: on pull requests, and from `deploy.yml` before publishing. One job builds (internal links, every listed photo has its JPG, html-validate with `.htmlvalidate.json`), and the others test that build: current Chromium, Firefox and WebKit; older ones from Playwright's Docker images (`tests/old-browsers.sh`); Lighthouse CI (`lighthouserc.json`: accessibility, best practices and SEO must be 100, CLS under 0.05). On pull requests a screenshot comparison with the target branch lists what changed in the job summary; differences do not fail it. "All checks" sums them up, for a branch rule.
 - `.github/workflows/links.yml`: weekly external link check.
-- Dependabot keeps the GitHub Actions up to date.
+- `.github/actions/`: `setup-zola` (version and checksum) and `pull-photos` (only the WebP photos from Git LFS, plus the JPG of any photo without a WebP yet, cached between runs to save LFS bandwidth).
+- Actions are pinned to full commit SHAs with the version in a comment. Dependabot updates them and the test packages monthly, a week after a release.
 
-Keep `ZOLA_VERSION` in both workflows in step with the local Zola version (currently 0.23.6).
+Keep `ZOLA_VERSION` in `.github/actions/setup-zola/action.yml` in step with the local Zola version (currently 0.23.6), and `ZOLA_SHA256` with it (`sha256sum` of the release archive).
 
 ## Zola 0.23 / Tera v2 constraints
 

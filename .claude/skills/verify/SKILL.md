@@ -5,7 +5,7 @@ description: Build the site, run the browser tests and look at the changed pages
 
 # Verify a change
 
-Zola is at the version in `ZOLA_VERSION` in `.github/workflows/ci.yml`. If it is missing, get it from its GitHub release, as `ci.yml` does.
+Zola is at the version in `ZOLA_VERSION` in `.github/actions/setup-zola/action.yml`. If it is missing, get it from its GitHub release, as that action does.
 
 ## 1. Build and test
 
@@ -13,13 +13,14 @@ Zola is at the version in `ZOLA_VERSION` in `.github/workflows/ci.yml`. If it is
 git lfs pull --include="static/photography/optimized/*"   # once per clone, about 45 MB of metered bandwidth
 zola check --skip-external-links
 zola build --base-url http://localhost:8080
-npx --yes html-validate@11 "public/**/*.html"
 npm ci --prefix tests
+npm run html --prefix tests
 npm test --prefix tests
 ```
 
 - `ENGINES=chromium npm test --prefix tests` runs one engine (`chromium`, `firefox`, `webkit`; comma-separated). Add `-- features -g "theme menu"` to run one test.
 - If a browser is missing, run `npx playwright install firefox webkit` in `tests/`. If the download is blocked, run the engines you have; the pull request's checks run all of them. Wait for those before calling the work done.
+- For layout, CSS or JavaScript changes, also run `tests/old-browsers.sh v1.21.0-focal` (Safari 15.4, Chrome 101, Firefox 98) and `v1.56.0-noble` (Safari 26.0). They need Docker; start it with `dockerd` if it is not running. Playwright's current WebKit does not show bugs that only older Safari versions have.
 - Fix the site, not the test. Never skip or loosen a test to get it to pass.
 
 ## 2. Reproduce bugs first
@@ -33,6 +34,8 @@ Tests do not see ugly. Take screenshots of every changed page or state with Play
 - phone (390px), tablet (820px) and desktop (1440px), in light and dark mode
 - the state that changed: menu open, photo viewer open, hover, keyboard focus
 - before and after, when something that already existed changes
+
+`git fetch origin main && npm run compare --prefix tests` screenshots every page, the theme menu and the photo viewer before and after, at three widths in both themes. Every screenshot it lists must be one you meant to change: open its before, after and difference images. For the others, "nothing else changed" is a result you can report.
 
 ## 4. Get a second look
 

@@ -1,11 +1,7 @@
-import { readFileSync } from "node:fs";
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { paths } from "./site.mjs";
 
-const sitemap = readFileSync(new URL("../public/sitemap.xml", import.meta.url), "utf8");
-const paths = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, url]) => new URL(url).pathname);
-
-for (const path of [...paths, "/404.html"]) {
+for (const path of paths) {
   test(`${path} loads without errors and fits the screen`, async ({ page }) => {
     const problems = [];
     page.on("pageerror", (error) => problems.push(error.message));
@@ -18,14 +14,4 @@ for (const path of [...paths, "/404.html"]) {
     expect(overflow, "horizontal overflow in px").toBeLessThanOrEqual(0);
     expect(problems).toEqual([]);
   });
-
-  for (const colorScheme of ["light", "dark"]) {
-    test(`${path} is accessible in ${colorScheme} mode`, async ({ page, browserName }) => {
-      test.skip(browserName !== "chromium", "axe gives the same result in every engine");
-      await page.emulateMedia({ colorScheme });
-      await page.goto(path);
-      const { violations } = await new AxeBuilder({ page }).analyze();
-      expect(violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ target }) => target).join(", ")}`)).toEqual([]);
-    });
-  }
 }

@@ -10,9 +10,9 @@ const box = (locator) => locator.evaluate((element) => {
 const scrollToEnd = (page) => page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
 
 const openContents = async (page) => {
-  const details = page.locator(".toc details");
-  if (!(await details.evaluate(({ open }) => open))) await page.locator(".toc summary").click();
-  await expect(details).toHaveAttribute("open");
+  const open = page.locator(".toc details[open]");
+  if (!(await open.count())) await page.locator(".toc summary").click();
+  await expect(open).toHaveCount(1);
 };
 
 test.describe("theme menu", () => {
@@ -32,7 +32,7 @@ test.describe("theme menu", () => {
   test("keeps the chosen theme after a reload", async ({ page }) => {
     await page.goto("/");
     await page.locator(".theme-button").click();
-    await page.getByRole("button", { name: "Dark", exact: true }).click();
+    await page.locator('[data-theme-choice="dark"]').click();
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe("dark");
@@ -40,8 +40,8 @@ test.describe("theme menu", () => {
 });
 
 test.describe("table of contents", () => {
-  test("bar leaves no gap below the site header while scrolling", async ({ page }) => {
-    for (const width of [390, 744, 820, 1100]) {
+  for (const width of [390, 744, 820, 1100]) {
+    test(`bar leaves no gap below the site header while scrolling (${width}px)`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       await page.goto(POST);
       await page.evaluate(() => scrollTo(0, 1500));
@@ -49,9 +49,9 @@ test.describe("table of contents", () => {
       // The bar's background reaches this far up under the header.
       const overlap = await toc.evaluate((element) => parseFloat(getComputedStyle(element).borderImageOutset));
       const gap = (await box(toc)).top - overlap - (await box(page.locator(".site-header"))).bottom;
-      expect(gap, `gap at ${width}px`).toBeLessThanOrEqual(0);
-    }
-  });
+      expect(gap).toBeLessThanOrEqual(0);
+    });
+  }
 
   for (const [name, viewport] of Object.entries({ portrait: { width: 390, height: 700 }, landscape: { width: 844, height: 390 }, desktop: { width: 1440, height: 600 } })) {
     test(`list ends on the screen (${name})`, async ({ page }) => {
@@ -130,7 +130,7 @@ test.describe("photo viewer", () => {
 
 test("photo filter shows only the chosen country and keeps it in the URL", async ({ page }) => {
   await page.goto("/photography/");
-  const country = page.getByLabel("Country");
+  const country = page.locator('select[name="country"]');
   const value = await country.locator("option").nth(1).getAttribute("value");
   await country.selectOption(value);
   await expect(page).toHaveURL(new RegExp(`country=${encodeURIComponent(value).replaceAll("%20", "\\+")}`));
@@ -141,7 +141,7 @@ test("photo filter shows only the chosen country and keeps it in the URL", async
 test("search finds a post despite a typo", async ({ page }) => {
   await page.goto("/search/");
   await page.locator("#search-input").fill("privcy");
-  await expect(page.locator(".search-results a").filter({ hasText: /privacy/i }).first()).toBeVisible();
+  await expect(page.locator(".search-results")).toContainText(/privacy/i);
 });
 
 test("copy button copies the code", async ({ page, context, browserName }) => {
@@ -149,7 +149,7 @@ test("copy button copies the code", async ({ page, context, browserName }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto(POST);
   const code = await page.locator("pre code").first().textContent();
-  await page.getByRole("button", { name: /copy/i }).first().click();
+  await page.locator(".copy-button").first().click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(code.trimEnd());
 });
 

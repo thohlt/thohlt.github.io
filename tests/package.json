@@ -3,10 +3,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "playwright test"
+    "test": "playwright test",
+    "html": "html-validate \"../public/**/*.html\"",
+    "compare": "./compare.sh"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.10.0",
-    "@playwright/test": "1.63.0"
+    "@playwright/test": "1.63.0",
+    "html-validate": "^11.0.0"
   }
 }
