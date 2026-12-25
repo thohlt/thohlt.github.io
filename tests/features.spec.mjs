@@ -40,13 +40,16 @@ test.describe("theme menu", () => {
 });
 
 test.describe("table of contents", () => {
-  test("bar touches the site header while scrolling", async ({ page }) => {
+  test("bar leaves no gap below the site header while scrolling", async ({ page }) => {
     for (const width of [390, 744, 820, 1100]) {
       await page.setViewportSize({ width, height: 800 });
       await page.goto(POST);
       await page.evaluate(() => scrollTo(0, 1500));
-      const gap = (await box(page.locator(".toc"))).top - (await box(page.locator(".site-header"))).bottom;
-      expect(gap, `gap at ${width}px`).toBeLessThanOrEqual(0.05);
+      const toc = page.locator(".toc");
+      // The bar's background reaches this far up under the header.
+      const overlap = await toc.evaluate((element) => parseFloat(getComputedStyle(element).borderImageOutset));
+      const gap = (await box(toc)).top - overlap - (await box(page.locator(".site-header"))).bottom;
+      expect(gap, `gap at ${width}px`).toBeLessThanOrEqual(0);
     }
   });
 

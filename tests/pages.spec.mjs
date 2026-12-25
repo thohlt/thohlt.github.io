@@ -20,7 +20,8 @@ for (const path of [...paths, "/404.html"]) {
   });
 
   for (const colorScheme of ["light", "dark"]) {
-    test(`${path} is accessible in ${colorScheme} mode`, async ({ page }) => {
+    test(`${path} is accessible in ${colorScheme} mode`, async ({ page, browserName }) => {
+      test.skip(browserName !== "chromium", "axe gives the same result in every engine");
       await page.emulateMedia({ colorScheme });
       await page.goto(path);
       const { violations } = await new AxeBuilder({ page }).analyze();

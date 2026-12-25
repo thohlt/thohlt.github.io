@@ -16,6 +16,7 @@ export default defineConfig({
   outputDir: "results",
   fullyParallel: true,
   forbidOnly: Boolean(CI),
+  workers: CI ? "100%" : undefined,
   retries: CI ? 1 : 0,
   reporter: CI ? [["github"], ["list"], ["html", { open: "never", outputFolder: "report" }]] : "list",
   use: {
