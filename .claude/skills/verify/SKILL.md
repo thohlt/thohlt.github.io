@@ -1,6 +1,6 @@
 ---
 name: verify
-description: Build the site, run the browser tests and look at the changed pages. Use before every commit that touches templates, sass, static, content or zola.toml, and whenever asked whether something works.
+description: Build the site, run the browser tests and look at the changed pages. Use before every commit that touches the site, its tests or workflows, and whenever asked whether something works.
 ---
 
 # Verify a change
@@ -14,18 +14,21 @@ git lfs pull --include="static/photography/optimized/*"   # once per clone, abou
 zola check --skip-external-links
 zola build --base-url http://localhost:8080
 npm ci --prefix tests
+npm run lint --prefix tests
 npm run html --prefix tests
-npm test --prefix tests
+COVERAGE=1 npm test --prefix tests
+npm run coverage --prefix tests
 ```
 
-- `ENGINES=chromium npm test --prefix tests` runs one engine (`chromium`, `firefox`, `webkit`; comma-separated). Add `-- features -g "theme menu"` to run one test.
+- `ENGINES=chromium npm test --prefix tests` runs one engine (`chromium`, `firefox`, `webkit`; comma-separated). Add `-- theme` to run one file, or `-- -g "part of a name"` to run one test.
+- For shell scripts and workflows, also run `shellcheck` and `actionlint` (`ci.yml` has the version).
 - If a browser is missing, run `npx playwright install firefox webkit` in `tests/`. If the download is blocked, run the engines you have; the pull request's checks run all of them. Wait for those before calling the work done.
 - For layout, CSS or JavaScript changes, also run `tests/old-browsers.sh v1.21.0-focal` (Safari 15.4, Chrome 101, Firefox 98) and `v1.56.0-noble` (Safari 26.0). They need Docker; start it with `dockerd` if it is not running. Playwright's current WebKit does not show bugs that only older Safari versions have.
 - Fix the site, not the test. Never skip or loosen a test to get it to pass.
 
 ## 2. Reproduce bugs first
 
-For a bug, write the test in `tests/features.spec.mjs` before the fix and see it fail. Keep it, so the bug cannot come back.
+For a bug, write the test in `tests/features/` before the fix and see it fail. Keep it, so the bug cannot come back.
 
 ## 3. Look at it
 

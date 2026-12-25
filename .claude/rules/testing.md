@@ -1,0 +1,25 @@
+---
+paths:
+  - "tests/**"
+  - "static/js/**"
+  - "templates/**"
+---
+
+# Testing
+
+Test everything a visitor could notice breaking, from the outside: what is shown, focused, announced or in the address, not how the code does it.
+
+- `tests/features/`: one file per feature, in every browser. `pages.spec.mjs`: every page, automatically. `accessibility`, `metadata` and `files.spec.mjs`: once, in Chromium.
+- For a new feature, cover the normal way, keyboard, touch, small and large screens, a reload or link into its state, empty and wrong input, failed requests, and no JavaScript, as far as they apply.
+- See each test fail once, by breaking the code. A test that cannot fail is worse than none.
+- `npm run coverage` fails if a function in `static/js/` is never called. That is the minimum, not the goal.
+- Fallbacks count too: remove the feature with `addInitScript`, as in `theme.spec.mjs`.
+
+## Writing them
+
+- One behavior per test, and a name that reads as a sentence about the site. Tests do not depend on each other or on the number of posts and photos.
+- Use `expect(locator)` or `expect.poll`, which wait, never a fixed pause.
+- The oldest browsers run in Playwright 1.21, which has no `getByRole`, `filter()` or `toPass()`. Use `page.locator()` with ids, classes and ARIA attributes.
+- A test that fails in one browser only is a finding: find the cause before you change the test. Three real bugs showed up that way.
+- `test.skip` only for something a test browser cannot do, with the reason, and only if another project covers it.
+- Tests cannot judge looks: compare screenshots for that.
