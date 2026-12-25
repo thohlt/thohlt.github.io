@@ -14,6 +14,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+
+      - name: JavaScript and Sass
+        run: |
+          npm ci --prefix tests
+          npm run lint --prefix tests
+
+      - name: Shell scripts
+        run: shellcheck ./*.sh tests/*.sh .github/actions/*/*.sh
+
+      - name: Workflows
+        env:
+          VERSION: 1.7.7
+          SHA256: 023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757
+        run: |
+          curl -fsSL --retry 3 -o actionlint.tar.gz "https://github.com/rhysd/actionlint/releases/download/v${VERSION}/actionlint_${VERSION}_linux_amd64.tar.gz"
+          echo "$SHA256  actionlint.tar.gz" | sha256sum --check
+          tar -xzf actionlint.tar.gz actionlint
+          ./actionlint
+
   build:
     name: Build and validate
     runs-on: ubuntu-latest
@@ -32,9 +60,9 @@ jobs:
       - name: Check that every photo has its original
         run: |
           status=0
-          for file in $(grep -oP '^file = "\K[^"]+' content/photography/index.md); do
+          while read -r file; do
             [ -f "static/photography/$file" ] || { echo "::error::Missing static/photography/$file"; status=1; }
-          done
+          done < <(grep -oP '^file = "\K[^"]+' content/photography/index.md)
           exit $status
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -76,7 +104,10 @@ jobs:
           npx playwright install --with-deps
 
       - name: Test in Chromium, Firefox and WebKit
-        run: npm test --prefix tests
+        run: COVERAGE=1 npm test --prefix tests
+
+      - name: Check that tests call every function of the site's JavaScript
+        run: npm run coverage --prefix tests
 
       - name: Upload the test report
         if: failure()
@@ -162,7 +193,7 @@ jobs:
   all:
     name: All checks
     if: always()
-    needs: [build, current-browsers, older-browsers, lighthouse, screenshots]
+    needs: [lint, build, current-browsers, older-browsers, lighthouse, screenshots]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

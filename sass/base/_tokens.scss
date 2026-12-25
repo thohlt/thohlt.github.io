@@ -1,3 +1,5 @@
+@use "sass:list";
+
 // Without light-dark() (before Chrome 123, Firefox 120, Safari 17.5) the
 // fallback below picks the same values.
 $colors: (
@@ -26,7 +28,7 @@ $colors: (
 
 @mixin colors($index) {
   @each $name, $values in $colors {
-    --color-#{$name}: #{nth($values, $index)};
+    --color-#{$name}: #{list.nth($values, $index)};
   }
 }
 
@@ -58,7 +60,7 @@ $colors: (
 @supports (color: light-dark(#000, #fff)) {
   :root {
     @each $name, $values in $colors {
-      --color-#{$name}: light-dark(#{nth($values, 1)}, #{nth($values, 2)});
+      --color-#{$name}: light-dark(#{list.nth($values, 1)}, #{list.nth($values, 2)});
     }
   }
 }
