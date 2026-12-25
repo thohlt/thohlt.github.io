@@ -1,0 +1,24 @@
+{% component generated_logo(text: string) %}
+{#- Four shapes picked by the hash of the text, repeated around the center. The same text always gives the same logo. -#}
+{%- set shapes = [
+  "h10v10h-10z",
+  "h10a10 10 0 0 1-10 10z",
+  "h10v10a10 10 0 0 1-10-10z",
+  "m10 0v10h-10a10 10 0 0 1 10-10z",
+  "v10h10a10 10 0 0 0-10-10z",
+  "m0 5a5 5 0 0 0 10 0 5 5 0 0 0-10 0z",
+  "m0 10 10-10v10z",
+  "h10l-10 10z",
+] -%}
+{%- set hash = get_hash(literal=text, sha_type=256, base64=false) -%}
+{%- set quarter -%}
+{%- for start in ["M24 24", "M34 24", "M24 34", "M34 34"] -%}
+{{ start }}{{ shapes[hash[loop.index0] | int(base=16) % 8] }}
+{%- endfor -%}
+{%- endset -%}
+<svg viewBox="0 0 48 48" fill="currentColor" aria-hidden="true" focusable="false">
+{%- for angle in [0, 90, 180, 270] -%}
+<path d="{{ quarter }}" transform="rotate({{ angle }} 24 24)"/>
+{%- endfor -%}
+</svg>
+{%- endcomponent generated_logo %}

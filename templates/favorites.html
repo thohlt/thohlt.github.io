@@ -1,13 +1,15 @@
 {% extends "base.html" %}
 
 {% block content %}
+{%- set colors = ["blue", "orange", "green", "purple", "yellow", "teal", "red"] %}
 {%- for group in page.extra.groups %}
+{%- set first_color = loop.index0 * 4 %}
 <section class="favorites">
   <h2>{{ group.name }}</h2>
   <ul role="list">
     {%- for title in group.titles %}
-    <li class="ticket {{ title.color }}">
-      <span class="ticket-stub">{{<ticket_logo name={title.logo}/>}}</span>
+    <li class="ticket {{ colors[(first_color + loop.index0) % 7] }}">
+      <span class="ticket-stub">{{<generated_logo text={title.name}/>}}</span>
       <strong>{{ title.name }}</strong>
       <span class="ticket-years">{{ title.years }}</span>
     </li>

@@ -1,10 +1,5 @@
 @use "../abstracts/breakpoints" as *;
 
-.intro {
-  font-size: 1.25rem;
-  line-height: 1.6;
-}
-
 .preview {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -15,11 +10,6 @@
   h2 {
     margin: 0;
     font-size: 1.25rem;
-  }
-
-  h3 {
-    font-size: 1.125rem;
-    font-weight: bold;
   }
 
   > :not(h2, .preview-more) {

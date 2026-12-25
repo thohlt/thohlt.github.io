@@ -24,6 +24,15 @@ test("every ticket has a color, in light and dark mode", async ({ page }) => {
   expect(await styleOf(tickets(page).first(), "background-color")).not.toBe("rgba(0, 0, 0, 0)");
 });
 
+test("tickets next to each other differ in color, and logos depend on the name", async ({ page }) => {
+  await page.goto("/favorites/");
+  const colors = await page.locator(".favorites ul").evaluateAll((lists) => lists.map((list) => [...list.children].map(({ className }) => className)));
+  for (const list of colors) expect(list.filter((color, index) => color === list[index - 1])).toEqual([]);
+  const logos = await page.locator(".ticket path:first-child").evaluateAll((paths) => paths.map((path) => path.getAttribute("d")));
+  expect(logos).toHaveLength(await tickets(page).count());
+  expect(new Set(logos).size).toBeGreaterThan(logos.length / 2);
+});
+
 test("the name stays between the logo and the years on a small phone", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/favorites/");

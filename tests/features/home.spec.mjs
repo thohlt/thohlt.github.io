@@ -1,4 +1,4 @@
-import { box, expect, test } from "../helpers.mjs";
+import { POST, box, expect, styleOf, test } from "../helpers.mjs";
 
 const photos = (page) => page.locator(".recent-photos a");
 
@@ -20,9 +20,11 @@ test("links to all posts and all photos, with their number", async ({ page }) =>
   await expect(more.last()).toHaveText(`All ${count} photos`);
 });
 
-test("shows three photos with their place", async ({ page }) => {
+test("shows the three newest photos with their place", async ({ page }) => {
+  await page.goto("/photography/");
+  const newest = await page.locator(".gallery a").evaluateAll((all) => all.slice(0, 3).map(({ id }) => `#${id}`));
   await page.goto("/");
-  await expect(photos(page)).toHaveCount(3);
+  expect(await photos(page).evaluateAll((all) => all.map(({ hash }) => hash))).toEqual(newest);
   for (const text of await photos(page).allTextContents()) expect(text.trim()).toMatch(/^\S.*, \S/);
   await expect.poll(() => photos(page).locator("img").evaluateAll((images) => images.every(({ naturalWidth }) => naturalWidth > 0))).toBe(true);
 });
@@ -43,5 +45,14 @@ for (const [name, width, isStacked] of [["on phones the first photo is above the
     const [first, second, third] = [await box(photos(page).nth(0)), await box(photos(page).nth(1)), await box(photos(page).nth(2))];
     expect(second.top >= first.bottom).toBe(isStacked);
     expect(third.top).toBe(second.top);
+  });
+}
+
+for (const [path, text] of [["/", ".prose p"], ["/", ".post-summary a"], ["/uses/", ".uses strong"], ["/favorites/", ".ticket strong"]]) {
+  test(`${text} on ${path} is as large as the text of a post`, async ({ page }) => {
+    await page.goto(POST);
+    const size = await styleOf(page.locator("article p").first(), "font-size");
+    await page.goto(path);
+    await expect(page.locator(text).first()).toHaveCSS("font-size", size);
   });
 }

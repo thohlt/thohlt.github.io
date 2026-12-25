@@ -3,7 +3,7 @@
 {% block content %}
 {%- set blog = get_section(path="blog/_index.md") %}
 {%- set gallery = get_page(path="photography/index.md") %}
-<div class="intro">
+<div class="prose">
 {{ section.content | safe }}
 </div>
 <section class="preview">
@@ -15,11 +15,10 @@
   <h2>Recent photos</h2>
   <a class="preview-more" href="{{ gallery.permalink | safe }}">All {{ gallery.extra.photos | length }} photos</a>
   <ul class="recent-photos" role="list">
-    {%- for file in section.extra.photos %}
-    {%- set photo = [photo for photo in gallery.extra.photos if photo.file == file] | first %}
+    {%- for photo in gallery.extra.photos[-3:] | reverse %}
     <li>
-      <a href="{{ gallery.permalink | safe }}#{{ file | replace(from='DSC', to='') | replace(from='.JPG', to='') }}">
-        {{<photo_image file={file} alt="" sizes={"(min-width: 40em) min(33vw, 19rem), 100vw" if loop.first else "(min-width: 40em) min(33vw, 19rem), 50vw"}/>}}
+      <a href="{{ gallery.permalink | safe }}#{{ photo.file | replace(from='DSC', to='') | replace(from='.JPG', to='') }}">
+        {{<photo_image file={photo.file} alt="" sizes={"(min-width: 40em) min(33vw, 19rem), 100vw" if loop.first else "(min-width: 40em) min(33vw, 19rem), 50vw"}/>}}
         {{ photo.caption }}
       </a>
     </li>

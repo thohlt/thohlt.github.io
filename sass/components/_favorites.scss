@@ -51,7 +51,6 @@
 
   strong {
     padding: 0.5rem var(--padding);
-    font-size: 1.125rem;
     line-height: 1.25;
     overflow-wrap: break-word;
   }
@@ -69,11 +68,9 @@
 
   svg {
     inline-size: 2.5rem;
-    fill: none;
+    // Closes the hairlines between touching shapes.
     stroke: currentColor;
-    stroke-width: 3;
-    stroke-linecap: round;
-    stroke-linejoin: round;
+    stroke-width: 0.5;
   }
 }
 

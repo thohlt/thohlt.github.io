@@ -22,8 +22,7 @@ draft = true
 - Never change the address of a published post without a redirect (`aliases`).
 - Images: `{{<image path="blog/YYYY-MM-DD_slug/file.png" alt="..."/>}}`. The alt text says what the image shows in this context. Take screenshots as large as possible, 1814px wide or more.
 - `<mark>` highlights in yellow, `<mark class="orange">` (red, pink, purple, blue, teal, green) in another color.
-- The home page shows the newest post by itself. Its photos are picked by hand in `content/_index.md`.
-- A favorite needs a `color` from `_favorites.scss` and a `logo` from `ticket_logo.html`. Draw a new logo in lines on a 48 unit grid.
+- The home page shows the newest post and the last three photos of the gallery by itself. A favorite needs only a name and years: its color comes from its position, its logo from its name.
 - Headings start at `##`, skip no level, and make sense in the table of contents. Link text says where it leads.
 - Keep Thilo's voice. Do not rewrite text beyond what was asked.
 - The privacy policy describes what the site really does. Update it, and its date, together with the site.
