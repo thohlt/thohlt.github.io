@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-Personal website (thilohohlt.com) built with the [Zola](https://www.getzola.org) static site generator. No JS build step, no package manager, no tests.
+Personal website (thilohohlt.com) built with the [Zola](https://www.getzola.org) static site generator. No JS build step, no package manager for the site itself. Browser tests are in `tests/`.
 
 ## Standards
 
@@ -27,14 +27,15 @@ These apply to every change.
 - `zola serve`: local dev server with live reload
 - `zola build`: build into `public/` (gitignored)
 - `zola check`: build and validate, including external links (`--skip-external-links` for offline)
+- `npm test --prefix tests`: browser tests on `public/`, built with `--base-url http://localhost:8080` (run `npm ci --prefix tests` once; the `verify` skill has the full steps)
 - `./optimize-images.sh`: generate the large WebP versions of new photos (needs ImageMagick `magick`). Optional: without it the build makes them from the JPG, which is slower.
 
 The first build after a clean checkout takes about 10 s because Zola makes the gallery thumbnails; they are cached in `static/processed_images/` (gitignored).
 
 ## Automation
 
-- `.github/workflows/deploy.yml`: every push to `main` (and once a year on January 1st, for the footer year) installs Zola from its GitHub release, builds, and force-pushes `public/` to the `gh-pages` branch that GitHub Pages serves (no Docker image: the former `shalzz/zola-deploy-action` built one from Docker Hub, which rate-limits the shared runner IPs and made deploys fail). It pulls only the WebP photos from Git LFS (plus the JPG of any photo without a WebP yet), and caches them between runs to save LFS bandwidth.
-- `.github/workflows/ci.yml`: on pull requests and pushes, checks internal links, builds, checks every listed photo has its JPG, validates the HTML with html-validate (`.htmlvalidate.json`, standard + a11y presets) and runs Lighthouse CI (`lighthouserc.json`: accessibility, best practices and SEO must be 100, CLS under 0.05).
+- `.github/workflows/deploy.yml`: every push to `main` (and once a year on January 1st, for the footer year) runs all checks from `ci.yml`, and only if they pass installs Zola from its GitHub release, builds, and force-pushes `public/` to the `gh-pages` branch that GitHub Pages serves (no Docker image: the former `shalzz/zola-deploy-action` built one from Docker Hub, which rate-limits the shared runner IPs and made deploys fail). It pulls only the WebP photos from Git LFS (plus the JPG of any photo without a WebP yet), and caches them between runs to save LFS bandwidth.
+- `.github/workflows/ci.yml`: on pull requests, and from `deploy.yml` before publishing, checks internal links, builds, checks every listed photo has its JPG, validates the HTML with html-validate (`.htmlvalidate.json`, standard + a11y presets) runs the browser tests in Chromium, Firefox and WebKit, and runs Lighthouse CI (`lighthouserc.json`: accessibility, best practices and SEO must be 100, CLS under 0.05).
 - `.github/workflows/links.yml`: weekly external link check.
 - Dependabot keeps the GitHub Actions up to date.
 
