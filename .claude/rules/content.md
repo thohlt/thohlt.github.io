@@ -18,7 +18,7 @@ draft = true
 ```
 
 - The description is unique, 50 to 160 characters, and says what the reader gets. Search engines show it.
-- Drafts live on `main` with `draft = true` and are left out of the whole build. The repository is public, so they can be read on GitHub. To publish, remove `draft` and set `date`: a future date is published at once.
+- Drafts live on `main` with `draft = true` and are left out of the whole build. They may be unfinished: only published posts are checked for a complete front matter and American English. The repository is public, so they can be read on GitHub. To publish, remove `draft` and set `date`: a future date is published at once.
 - Never change the address of a published post without a redirect (`aliases`).
 - Images: `{{<image path="blog/YYYY-MM-DD_slug/file.png" alt="..."/>}}`. The alt text says what the image shows in this context. Take screenshots as large as possible, 1814px wide or more.
 - `<mark>` highlights in yellow, `<mark class="orange">` (red, pink, purple, blue, teal, green) in another color.

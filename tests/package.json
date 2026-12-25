@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "playwright test",
-    "coverage": "node coverage.mjs",
+    "coverage": "rm -rf coverage && COVERAGE=1 playwright test && node coverage.mjs",
     "compare": "./compare.sh",
     "html": "html-validate \"../public/**/*.html\"",
     "lint": "cd .. && eslint -c tests/eslint.config.mjs static/js tests && stylelint -c tests/stylelint.config.mjs 'sass/**/*.scss'"

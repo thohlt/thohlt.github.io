@@ -104,9 +104,6 @@ jobs:
           npx playwright install --with-deps
 
       - name: Test in Chromium, Firefox and WebKit
-        run: COVERAGE=1 npm test --prefix tests
-
-      - name: Check that tests call every function of the site's JavaScript
         run: npm run coverage --prefix tests
 
       - name: Upload the test report

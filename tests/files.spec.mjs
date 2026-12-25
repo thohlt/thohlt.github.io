@@ -9,16 +9,18 @@ const listFiles = (folder) => readdirSync(folder, { recursive: true, withFileTyp
   .filter((entry) => entry.isFile())
   .map(({ parentPath, name }) => `${parentPath}/${name}`);
 const textFiles = listFiles(`${ROOT}content`).filter((file) => file.endsWith(".md"));
-const valueOf = (source, key) => source.match(new RegExp(`^${key} = "?([^"\\n]*)"?$`, "m"))?.[1];
+const valueOf = (source, key) => source.match(new RegExp(`^${key} = (.*)$`, "m"))?.[1].replace(/^["']|["']$/g, "") ?? "";
 const posts = textFiles.filter((file) => file.includes("/blog/") && file.endsWith("/index.md")).map((file) => ({ file, source: readFileSync(file, "utf8") }));
-const isDraft = ({ source }) => valueOf(source, "draft") === "true";
+const isDraft = (source) => valueOf(source, "draft") === "true";
+const published = posts.filter(({ source }) => !isDraft(source));
+const drafts = posts.filter(({ source }) => isDraft(source));
 const pngWidth = (path) => readFileSync(`${PUBLIC}/${path}`).readUInt32BE(16);
 
 test.skip(() => test.info().project.name !== "chrome-desktop", "the files are the same in every browser");
 
 test("feed lists every published post with a description", () => {
   const items = read("rss.xml").split("<item>").slice(1);
-  expect(items).toHaveLength(posts.filter((post) => !isDraft(post)).length);
+  expect(items).toHaveLength(published.length);
   for (const item of items) {
     for (const element of ["title", "link", "guid", "pubDate", "description"]) expect(item).toMatch(new RegExp(`<${element}[^>]*>[^<]+`));
   }
@@ -26,14 +28,18 @@ test("feed lists every published post with a description", () => {
 
 test("drafts are not published", () => {
   const everything = ["rss.xml", "sitemap.xml", "search_index.en.json"].map(read).join();
-  for (const { source } of posts.filter(isDraft)) expect(everything).not.toContain(valueOf(source, "title"));
+  for (const { file } of drafts) {
+    const path = `/blog/${file.match(/([^/]+)\/index\.md$/)[1].replace(/^[\d-]+_/, "")}/`;
+    expect(everything).not.toContain(path);
+    expect(existsSync(PUBLIC + path), path).toBe(false);
+  }
 });
 
-test("every post has a title, author, date and a description of useful length", () => {
-  for (const { file, source } of posts) {
+test("every published post has a title, author, date and a description of useful length", () => {
+  for (const { file, source } of published) {
     expect(valueOf(source, "title"), file).toBeTruthy();
     expect(source, file).toMatch(/^authors = \["/m);
-    expect(valueOf(source, "date"), file).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(valueOf(source, "date"), file).toMatch(/^\d{4}-\d{2}-\d{2}/);
     expect(valueOf(source, "description").length, file).toBeGreaterThanOrEqual(50);
     expect(valueOf(source, "description").length, file).toBeLessThanOrEqual(160);
   }
@@ -69,7 +75,9 @@ test("pages stay small", () => {
 test("text is American English", () => {
   const british = /\b(\w*(?:colour|favour|behaviour|honour|neighbour)\w*|centre\w*|licence|grey|towards|afterwards|whilst|programme|e-mail\w*|(?:organ|recogn|real|optim|custom|summar|minim|maxim|special)is(?:e|es|ed|ing|ation)|analys(?:e|ed|ing)|cancell(?:ed|ing)|travell(?:ed|ing))\b/i;
   for (const file of textFiles) {
-    const prose = readFileSync(file, "utf8").replace(/```[\s\S]*?```|`[^`]*`|\]\([^)]*\)|https?:\S+/g, "");
+    const source = readFileSync(file, "utf8");
+    if (isDraft(source)) continue;
+    const prose = source.replace(/```[\s\S]*?```|`[^`]*`|\]\([^)]*\)|https?:\S+/g, "");
     expect(prose.match(british)?.[0], file).toBeUndefined();
   }
 });

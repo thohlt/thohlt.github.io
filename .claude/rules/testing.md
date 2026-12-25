@@ -12,7 +12,7 @@ Test everything a visitor could notice breaking, from the outside: what is shown
 - `tests/features/`: one file per feature, in every browser. `pages.spec.mjs`: every page, automatically. `accessibility`, `metadata` and `files.spec.mjs`: once, in Chromium.
 - For a new feature, cover the normal way, keyboard, touch, small and large screens, a reload or link into its state, empty and wrong input, failed requests, and no JavaScript, as far as they apply.
 - See each test fail once, by breaking the code. A test that cannot fail is worse than none.
-- `npm run coverage` fails if a function in `static/js/` is never called. That is the minimum, not the goal.
+- `npm run coverage` runs everything and fails if a function in `static/js/` is never called. That is the minimum, not the goal.
 - Fallbacks count too: remove the feature with `addInitScript`, as in `theme.spec.mjs`.
 
 ## Writing them
