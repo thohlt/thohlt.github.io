@@ -60,6 +60,22 @@ The last one is a custom web app that Claude wrote from scratch, a small to-do l
 
 {{<image path="blog/2026-12-25_claude-is-shockingly-competent/example-claude-todo-app.png" alt="To-do app with 42 open tasks, links to high, medium, low and completed tasks, a form for adding a new task and a search field"/>}}
 
+### Simulations with Claude Science
+
+[Claude Science](https://claude.com/docs/claude-science-in-claude/overview) is a plugin that is mainly made for research, but it is just as useful for everyday problems that come down to physics. I already have a high-quality height-adjustable desk from a B2B company, but at my personal standing height there is still a slight wobble, which I wanted to reduce to the absolute minimum:
+
+> *My height-adjustable desk is solid, but wobbles slightly at my standing height. Simulate where that comes from, compare simple ways to reduce it to the absolute minimum and show me what the best one would look like.*
+
+Claude simulated the desk and tested different ideas. The result was two brackets on the wall that support the tabletop at the back edge. It then built the whole setup as a [3D Builds](https://support.claude.com/en/articles/19151300) artifact, including my monitor, microphone arm and PC:
+
+{{<image path="blog/2026-12-25_claude-is-shockingly-competent/example-claude-science-desk.png" alt="3D model of a height-adjustable desk at standing height with a monitor, microphone arm, keyboard, mouse and PC, held at the back edge by two metal brackets on the wall"/>}}
+
+You can rotate the model and zoom in on every detail, such as how the bracket meets the tabletop:
+
+{{<image path="blog/2026-12-25_claude-is-shockingly-competent/example-claude-science-desk-bracket.png" alt="Close-up of the 3D model showing one wall bracket above the tabletop, with a bolt and a rubber foot at the back edge of the desk"/>}}
+
+I have built it in the meantime, and it has noticeably reduced the wobble.
+
 ### Short favors
 
 Not everything has to be a big project. Most of the time I just need a quick answer that would otherwise take me a couple of searches and forum threads, for example:
@@ -105,22 +121,6 @@ You can also upload your lecture slides or your own solutions, even as a photo o
 > *Here are the exercise sheet and my solutions. Tell me which ones are wrong and where exactly I made the mistake, but do not show me the correct solution yet.*
 
 The last part is important, because you learn a lot more by fixing the mistake yourself. Before an exam, you can also let Claude quiz you on the slides and go through the topics you struggled with again.
-
-### Simulations with Claude Science
-
-[Claude Science](https://claude.com/docs/claude-science-in-claude/overview) is a plugin that is mainly made for research, but it is just as useful for everyday problems that come down to physics. I already have a high-quality height-adjustable desk from a B2B company, but at my personal standing height there is still a slight wobble, which I wanted to reduce to the absolute minimum:
-
-> *My height-adjustable desk is solid, but wobbles slightly at my standing height. Simulate where that comes from, compare simple ways to reduce it to the absolute minimum and show me what the best one would look like.*
-
-Claude simulated the desk and tested different ideas. The result was two brackets on the wall that support the tabletop at the back edge. It then built the whole setup as a [3D Builds](https://support.claude.com/en/articles/19151300) artifact, including my monitor, microphone arm and PC:
-
-{{<image path="blog/2026-12-25_claude-is-shockingly-competent/example-claude-science-desk.png" alt="3D model of a height-adjustable desk at standing height with a monitor, microphone arm, keyboard, mouse and PC, held at the back edge by two metal brackets on the wall"/>}}
-
-You can rotate the model and zoom in on every detail, such as how the bracket meets the tabletop:
-
-{{<image path="blog/2026-12-25_claude-is-shockingly-competent/example-claude-science-desk-bracket.png" alt="Close-up of the 3D model showing one wall bracket above the tabletop, with a bolt and a rubber foot at the back edge of the desk"/>}}
-
-I have built it in the meantime, and it has noticeably reduced the wobble.
 
 ### Other features
 
