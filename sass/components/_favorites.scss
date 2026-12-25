@@ -36,25 +36,19 @@ $tooth: 0.6875rem;
   min-block-size: 5.5rem;
   font-family: var(--font-mono);
   font-size: 0.75rem;
-  color: var(--ticket-color);
+  color: var(--color-link);
   background-color: var(--color-bg-hover);
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 
   @supports (color: color-mix(in srgb, red, red)) {
-    background-color: color-mix(in srgb, var(--ticket-color) 15%, var(--color-bg));
+    background-color: color-mix(in srgb, var(--color-link) 15%, var(--color-bg));
   }
 
   @media (min-width: $nav-labels) {
     --code: 7rem;
     --padding: 1.25rem;
     grid-template: "stub . . code" minmax(0.5rem, 1fr) "stub show years code" auto "stub name years code" auto "stub seat years code" auto "stub . . code" minmax(0.5rem, 1fr) / 3rem minmax(0, 1fr) auto var(--code);
-  }
-
-  @each $name in ("red", "orange", "yellow", "green", "teal", "blue", "purple") {
-    &.#{$name} {
-      --ticket-color: var(--color-ticket-#{$name});
-    }
   }
 
   // The two holes at the ends of the perforation.
@@ -108,7 +102,7 @@ $tooth: 0.6875rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--color-bg);
-  background-color: var(--ticket-color);
+  background-color: var(--color-link);
 }
 
 .ticket-show,

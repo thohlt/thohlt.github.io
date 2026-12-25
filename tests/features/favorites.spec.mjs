@@ -1,4 +1,4 @@
-import { box, expect, test } from "../helpers.mjs";
+import { box, expect, styleOf, test } from "../helpers.mjs";
 
 const tickets = (page) => page.locator(".ticket");
 
@@ -12,15 +12,14 @@ test("lists movies, TV series and anime as tickets with a name and years", async
   expect(problems).toEqual([]);
 });
 
-test("every ticket has a color, and the years change theirs in dark mode", async ({ page }) => {
-  const yearColors = () => page.locator(".ticket-years").evaluateAll((all) => all.map((years) => getComputedStyle(years).color));
-  await page.emulateMedia({ colorScheme: "light" });
+test("every ticket is in the color of the links, in light and dark mode", async ({ page }) => {
   await page.goto("/favorites/");
-  const light = await yearColors();
-  await page.emulateMedia({ colorScheme: "dark" });
-  await expect.poll(async () => (await yearColors()).filter((color, index) => color === light[index])).toEqual([]);
-  const backgrounds = await page.locator(".ticket, .ticket-stub").evaluateAll((all) => all.map((element) => getComputedStyle(element).backgroundColor));
-  expect(backgrounds).not.toContain("rgba(0, 0, 0, 0)");
+  for (const colorScheme of ["light", "dark"]) {
+    await page.emulateMedia({ colorScheme });
+    const link = await styleOf(page.locator(".site-footer .links a").first(), "color");
+    const colors = await tickets(page).evaluateAll((all) => all.flatMap((ticket) => [getComputedStyle(ticket).color, getComputedStyle(ticket.querySelector(".ticket-stub")).backgroundColor]));
+    expect([...new Set(colors)]).toEqual([link]);
+  }
 });
 
 test("only the name and years are read out, not the made-up ticket details", async ({ page }) => {
@@ -29,7 +28,7 @@ test("only the name and years are read out, not the made-up ticket details", asy
   for (const parts of readOut) expect(parts).toEqual(["STRONG", "ticket-years"]);
 });
 
-test("tickets next to each other differ in color, edge, seat and barcode", async ({ page }) => {
+test("tickets next to each other differ in edge, seat and barcode", async ({ page }) => {
   await page.goto("/favorites/");
   const looks = await tickets(page).evaluateAll((all) => all.map((ticket) => [
     ...ticket.classList,

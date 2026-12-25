@@ -1,5 +1,4 @@
 {% component ticket(name: string, years: string, position: integer) %}
-{%- set colors = ["blue", "orange", "green", "purple", "yellow", "teal", "red"] -%}
 {%- set edges = ["scalloped", "notched", "serrated"] -%}
 {#- The digits (0 to 15) of the hash fill in the rest, so a ticket always stays the same. -#}
 {%- set digits = [digit | int(base=16) for digit in get_hash(literal=name, sha_type=256, base64=false)] -%}
@@ -8,7 +7,7 @@
 {%- set screen = digits[3] % 9 + 1 -%}
 {%- set hour = digits[4] % 9 + 3 -%}
 {%- set minutes = ["00", "15", "30", "45"][digits[5] % 4] -%}
-<li class="ticket {{ colors[position % 7] }} {{ edges[position % 3] }}">
+<li class="ticket {{ edges[position % 3] }}">
   <span class="ticket-stub" aria-hidden="true">Admit one</span>
   <span class="ticket-show" aria-hidden="true">Screen {{ screen }} · {{ hour }}:{{ minutes }} PM</span>
   <strong>{{ name }}</strong>
