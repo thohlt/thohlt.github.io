@@ -16,7 +16,7 @@ description = "Thilo Hohlt - Software developer from Germany."
 | Case         | Fractal Design Pop Mini Air MicroATX Mid Tower Case                           |
 | Power Supply | SeaSonic FOCUS PX 850 W 80+ Platinum Certified Fully Modular ATX Power Supply |
 
-## Software
+## Software recommendations
 
 - [Arch Linux](https://archlinux.org)
 - [Firefox Developer Edition](https://www.mozilla.org/en-US/firefox/developer)

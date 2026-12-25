@@ -1,0 +1,41 @@
+.explore {
+  margin-block-start: 3rem;
+
+  ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 25ch), 1fr));
+    gap: 1rem;
+  }
+
+  a {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-content: start;
+    gap: 0.5rem 0.75rem;
+    block-size: 100%;
+    padding: 1.25rem;
+    color: inherit;
+    border: var(--border);
+    border-radius: var(--radius);
+    text-decoration: none;
+
+    &:hover {
+      background-color: var(--color-bg-hover);
+    }
+  }
+
+  .icon,
+  .explore-title {
+    color: var(--color-link);
+  }
+
+  .explore-title {
+    font-size: 1.25rem;
+    font-weight: 700;
+    line-height: var(--icon-size);
+
+    + span {
+      grid-column: 1 / -1;
+    }
+  }
+}

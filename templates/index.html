@@ -1,9 +1,30 @@
 {% extends "base.html" %}
 
 {% block content %}
+{%- set blog = get_section(path="blog/_index.md", metadata_only=true) -%}
+{%- set photography = get_page(path="photography/index.md") -%}
 <div class="prose">
 {{ section.content | safe }}
 </div>
+<nav class="explore" aria-labelledby="explore">
+  <h2 id="explore">Explore this site</h2>
+  <ul role="list">
+    <li>
+      <a href="{{ blog.permalink | safe }}">
+        {{<icon name="pencil-square"/>}}
+        <span class="explore-title">{{ blog.title }}</span>
+        <span>{{ blog.description }}</span>
+      </a>
+    </li>
+    <li>
+      <a href="{{ photography.permalink | safe }}">
+        {{<icon name="camera"/>}}
+        <span class="explore-title">{{ photography.title }}</span>
+        <span>{{ photography.description }}</span>
+      </a>
+    </li>
+  </ul>
+</nav>
 {% endblock content %}
 
 {% block body_scripts %}
