@@ -1,6 +1,9 @@
 +++
 title = "Uses"
 description = "The computer, devices and software I use every day."
+
+[extra]
+doodle = "plug"
 +++
 
 ## Computer

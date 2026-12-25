@@ -1,15 +1,5 @@
 {% extends "base.html" %}
 
-{% block head %}
-<script>
-  // Chrome prepares linked pages in the background, where the title would type unseen.
-  if (document.prerendering) {
-    document.documentElement.dataset.prerendering = "";
-    document.addEventListener("prerenderingchange", () => delete document.documentElement.dataset.prerendering, { once: true });
-  }
-</script>
-{% endblock head %}
-
 {% block header %}<span class="typewriter">{{ config.title }}</span>{% endblock header %}
 
 {% block content %}

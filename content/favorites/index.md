@@ -1,6 +1,9 @@
 +++
 title = "Favorites"
 description = "My favorite movies, TV shows and anime."
+
+[extra]
+doodle = "star"
 +++
 
 ## Movies

@@ -1,0 +1,89 @@
+// The color of each page, for its drawing, title bars and menu entry.
+$accents: (
+  "hello": "pink",
+  "pencil": "blue",
+  "plane": "blue",
+  "mountains": "orange",
+  "plug": "green",
+  "star": "yellow",
+  "magnifier": "purple",
+  "padlock": "teal",
+  "tangle": "pink",
+);
+
+@each $name, $color in $accents {
+  [data-doodle="#{$name}"] {
+    --accent: var(--color-#{$color});
+  }
+}
+
+// Drawn on 200 x 90 units. The ground line, 18 units above the bottom,
+// continues the title bars, whose middle is 9px above the end of the header.
+.doodle {
+  --unit: 0.0625rem;
+
+  position: absolute;
+  inset-block-end: calc(9px - 18 * var(--unit));
+  inset-inline-end: 0;
+  inline-size: calc(200 * var(--unit));
+  block-size: calc(90 * var(--unit));
+  fill: none;
+  stroke: var(--color-text-muted);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+
+  .accent {
+    stroke: var(--accent);
+  }
+
+  @media not all and (min-width: 24em) {
+    --unit: 0.05rem;
+  }
+
+  // Next to the title there is no room left.
+  @media not all and (min-width: 22.5em) {
+    display: none;
+  }
+}
+
+// One stroke after the other, like a pen.
+@media (prefers-reduced-motion: no-preference) {
+  .doodle path {
+    animation: draw 0.2s ease-out backwards;
+
+    &:first-child {
+      animation: draw 0.8s ease-in-out 0.1s backwards;
+    }
+
+    @for $stroke from 2 through 6 {
+      &:nth-child(#{$stroke}) {
+        animation-delay: #{0.9 + 0.2 * ($stroke - 2)}s;
+      }
+    }
+  }
+
+  // After the title is typed.
+  [data-doodle="hello"] .doodle path {
+    animation-delay: 0.8s;
+  }
+}
+
+// Each path has pathLength="1".
+@keyframes draw {
+  from {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+
+  1% {
+    opacity: 1;
+  }
+
+  to {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+  }
+}

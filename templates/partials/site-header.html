@@ -6,14 +6,14 @@
 ] -%}
 <header class="site-header">
   <nav class="container" aria-label="Main">
-    <a href="{{ get_url(path='@/_index.md') }}" class="home" aria-label="Home" title="Home"{% if path == "/" %} aria-current="page"{% endif %}>
+    <a href="{{ get_url(path='@/_index.md') }}" class="home" data-doodle="hello" aria-label="Home" title="Home"{% if path == "/" %} aria-current="page"{% endif %}>
       {{<logo/>}}
     </a>
     <div class="menu">
       {%- for item in menu_items %}
-      <a href="{{ item.target.permalink | safe }}" class="menu-item" title="{{ item.target.title }}"{% if path is starting_with(pat=item.target.path) %} aria-current="{% if path == item.target.path %}page{% else %}true{% endif %}"{% endif %}>{{<icon name={item.icon}/>}}<span class="menu-label">{{ item.target.title }}</span></a>
+      <a href="{{ item.target.permalink | safe }}" class="menu-item" data-doodle="{{ item.target.extra.doodle }}" title="{{ item.target.title }}"{% if path is starting_with(pat=item.target.path) %} aria-current="{% if path == item.target.path %}page{% else %}true{% endif %}"{% endif %}>{{<icon name={item.icon}/>}}<span class="menu-label">{{ item.target.title }}</span></a>
       {%- endfor %}
-      <a href="{{ get_url(path='@/search/index.md') }}" aria-label="Search" title="Search (/)" aria-keyshortcuts="/"{% if path is starting_with(pat="/search/") %} aria-current="page"{% endif %}>{{<icon name="search"/>}}</a>
+      <a href="{{ get_url(path='@/search/index.md') }}" data-doodle="magnifier" aria-label="Search" title="Search (/)" aria-keyshortcuts="/"{% if path is starting_with(pat="/search/") %} aria-current="page"{% endif %}>{{<icon name="search"/>}}</a>
       <a href="{{ get_url(path='rss.xml') }}" aria-label="RSS feed" title="RSS feed">{{<icon name="rss"/>}}</a>
       <button type="button" class="theme-button requires-js" popovertarget="theme-menu" aria-label="Theme" title="Theme">
         {{<icon name="sun" class="theme-icon-light"/>}}{{<icon name="moon" class="theme-icon-dark"/>}}{{<icon name="computer-desktop" class="theme-icon-system"/>}}

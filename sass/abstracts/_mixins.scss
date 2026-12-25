@@ -13,7 +13,7 @@ $expand-icon: url("data:image/svg+xml,%3Csvg width='24' height='24' xmlns='http:
 
 @mixin nav-item-active {
   background-color: var(--color-bg-hover);
-  border-color: var(--color-border);
+  border-color: var(--accent, var(--color-border));
 }
 
 @mixin popover-panel {

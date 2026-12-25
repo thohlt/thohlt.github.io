@@ -2,6 +2,7 @@
 {%- set current_title = page?.title or section?.title or site_title -%}
 {%- set description = page?.description or section?.description or config.description -%}
 {%- set path = current_path or "" -%}
+{%- set doodle = page?.extra?.doodle or section?.extra?.doodle or ("plane" if page?.date else "tangle" if path == "" else "loops") -%}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -17,11 +18,12 @@
 <a class="skip-link" href="#main">Skip to content</a>
 {% include "partials/site-header.html" %}
 <main id="main">
-  <header class="page-header container">
+  <header class="page-header container" data-doodle="{{ doodle }}">
     <h1>{% block header %}{{ current_title }}{% endblock header %}</h1>
     {%- if page?.date %}
     {{<post_meta date={page.date} reading_time={page.reading_time}/>}}
     {%- endif %}
+    {{<doodle name={doodle}/>}}
   </header>
   <div class="container content{% block container_class %}{% endblock container_class %}">
     {% block content %}{% endblock content %}

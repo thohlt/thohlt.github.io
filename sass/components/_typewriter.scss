@@ -25,10 +25,6 @@ $letter-share: 3.5%;
   .typewriter::after {
     animation: typewriter 2s step-end 0.15s backwards;
   }
-
-  :root[data-prerendering] .typewriter::after {
-    animation-play-state: paused;
-  }
 }
 
 @keyframes typewriter {

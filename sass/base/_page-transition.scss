@@ -28,3 +28,10 @@
     opacity: 0;
   }
 }
+
+:root[data-prerendering] {
+  .doodle path,
+  .typewriter::after {
+    animation-play-state: paused;
+  }
+}
