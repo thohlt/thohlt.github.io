@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -25,9 +25,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Only the WebP photos are needed to build the gallery thumbnails.
+      # The same photos as in deploy.yml.
       - name: List LFS objects
-        run: git lfs ls-files --long --include="static/photography/optimized/*" | cut -d ' ' -f1 | sort > .lfs-assets-id
+        run: |
+          include="static/photography/optimized/*"
+          for jpg in static/photography/*.JPG; do
+            name=$(basename "$jpg" .JPG)
+            [ -f "static/photography/optimized/$name.WEBP" ] || include="$include,$jpg"
+          done
+          echo "LFS_INCLUDE=$include" >> "$GITHUB_ENV"
+          git lfs ls-files --long --include="$include" | cut -d ' ' -f1 | sort > .lfs-assets-id
       - name: Restore LFS cache
         uses: actions/cache@v6
         with:
@@ -35,7 +42,7 @@ jobs:
           key: lfs-webp-${{ hashFiles('.lfs-assets-id') }}
           restore-keys: lfs-webp-
       - name: Pull LFS objects
-        run: git lfs pull --include="static/photography/optimized/*"
+        run: git lfs pull --include="$LFS_INCLUDE"
 
       - name: Install Zola
         run: |

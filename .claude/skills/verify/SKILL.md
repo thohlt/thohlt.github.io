@@ -34,6 +34,10 @@ Tests do not see ugly. Take screenshots of every changed page or state with Play
 - the state that changed: menu open, photo viewer open, hover, keyboard focus
 - before and after, when something that already existed changes
 
-## 4. Report
+## 4. Get a second look
+
+For changes to JavaScript, templates or workflows, run the `code-review` skill at medium effort on the branch before opening the pull request, and fix what is real.
+
+## 5. Report
 
 Say what you ran and its result line, attach the screenshots, and list what was not tested: which engines, and real devices. "Should work" is not a result.
