@@ -1,0 +1,39 @@
+---
+name: verify
+description: Build the site, run the browser tests and look at the changed pages. Use before every commit that touches templates, sass, static, content or zola.toml, and whenever asked whether something works.
+---
+
+# Verify a change
+
+Zola is at the version in `ZOLA_VERSION` in `.github/workflows/ci.yml`. If it is missing, get it from its GitHub release, as `ci.yml` does.
+
+## 1. Build and test
+
+```sh
+git lfs pull --include="static/photography/optimized/*"   # once per clone, about 45 MB of metered bandwidth
+zola check --skip-external-links
+zola build --base-url http://localhost:8080
+npx --yes html-validate@11 "public/**/*.html"
+npm ci --prefix tests
+npm test --prefix tests
+```
+
+- `ENGINES=chromium npm test --prefix tests` runs one engine (`chromium`, `firefox`, `webkit`; comma-separated). Add `-- features -g "theme menu"` to run one test.
+- If a browser is missing, run `npx playwright install firefox webkit` in `tests/`. If the download is blocked, run the engines you have; the pull request's checks run all of them. Wait for those before calling the work done.
+- Fix the site, not the test. Never skip or loosen a test to get it to pass.
+
+## 2. Reproduce bugs first
+
+For a bug, write the test in `tests/features.spec.mjs` before the fix and see it fail. Keep it, so the bug cannot come back.
+
+## 3. Look at it
+
+Tests do not see ugly. Take screenshots of every changed page or state with Playwright and open them:
+
+- phone (390px), tablet (820px) and desktop (1440px), in light and dark mode
+- the state that changed: menu open, photo viewer open, hover, keyboard focus
+- before and after, when something that already existed changes
+
+## 4. Report
+
+Say what you ran and its result line, attach the screenshots, and list what was not tested: which engines, and real devices. "Should work" is not a result.

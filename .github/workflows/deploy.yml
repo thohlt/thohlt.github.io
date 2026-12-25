@@ -20,8 +20,12 @@ env:
   ZOLA_VERSION: 0.23.6
 
 jobs:
+  check:
+    uses: ./.github/workflows/ci.yml
+
   deploy:
     name: Publish site
+    needs: check
     runs-on: ubuntu-latest
     steps:
       - name: Checkout main

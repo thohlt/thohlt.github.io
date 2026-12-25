@@ -2,8 +2,8 @@ name: Checks
 
 on:
   pull_request:
-  push:
-    branches: [main]
+  # deploy.yml runs these checks on main before it publishes.
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -63,6 +63,22 @@ jobs:
 
       - name: Validate HTML and accessibility markup
         run: npx --yes html-validate@11 "public/**/*.html"
+
+      - name: Install the browsers
+        working-directory: tests
+        run: |
+          npm ci
+          npx playwright install --with-deps
+
+      - name: Test in Chromium, Firefox and WebKit
+        run: npm test --prefix tests
+
+      - name: Upload the test report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-test-report
+          path: tests/report
 
       - name: Lighthouse
         uses: treosh/lighthouse-ci-action@v13
