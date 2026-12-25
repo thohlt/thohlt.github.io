@@ -254,7 +254,8 @@ test("linked photo is there at once", async ({ page }) => {
   await page.addInitScript(() => {
     window.fades = [];
     addEventListener("transitionrun", ({ target, propertyName }) => {
-      if (target.closest(".lightbox")) window.fades.push(propertyName);
+      // Chrome 141 rests the pointer on the close button at the top left.
+      if (target.closest(".lightbox") && !target.matches(":hover")) window.fades.push(propertyName);
     }, true);
   });
   await page.goto(`${GALLERY}?linked#${id}`);

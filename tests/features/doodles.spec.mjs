@@ -31,11 +31,9 @@ for (const width of [360, 390, 820, 1440]) {
       await expect(drawing(page)).toBeVisible();
       const { points, texts, width: screen } = await measure(page);
       expect(points.length, path).toBeGreaterThan(0);
-      for (const { x, y } of points) {
-        expect(x > 0 && x < screen, `${path} on the screen`).toBe(true);
-        const covered = texts.find(({ left, right, top, bottom }) => x > left && x < right && y > top && y < bottom);
-        expect(covered, `text covered on ${path}`).toBeUndefined();
-      }
+      expect(points.filter(({ x }) => x <= 0 || x >= screen), `points off the screen on ${path}`).toEqual([]);
+      const covered = texts.filter(({ left, right, top, bottom }) => points.some(({ x, y }) => x > left && x < right && y > top && y < bottom));
+      expect(covered, `text covered on ${path}`).toEqual([]);
     }
   });
 }

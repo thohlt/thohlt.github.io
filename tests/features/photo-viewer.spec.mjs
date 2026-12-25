@@ -257,7 +257,10 @@ test.describe("in posts", () => {
     const zoom = page.locator(".lightbox-zoom");
     await zoom.focus();
     const width = Number(await page.locator(".post-image").first().getAttribute("data-width"));
+    // Playwright's WebKit sometimes takes seconds before it tells the page.
+    const resized = page.evaluate(() => new Promise((resolve) => { addEventListener("resize", () => resolve(), { once: true }); }));
     await page.setViewportSize({ width: width + 400, height: 4000 });
+    await resized;
     await expect(zoom).toBeHidden();
     await expect(page.locator(".lightbox-close")).toBeFocused();
   });
