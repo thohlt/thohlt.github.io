@@ -1,8 +1,8 @@
 {%- set menu_items = [
-  {"path": "@/blog/_index.md", "prefix": "/blog/", "label": "Blog", "icon": "pencil-square"},
-  {"path": "@/photography/index.md", "prefix": "/photography/", "label": "Photography", "icon": "camera"},
-  {"path": "@/uses/index.md", "prefix": "/uses/", "label": "Uses", "icon": "cog"},
-  {"path": "@/favorites/index.md", "prefix": "/favorites/", "label": "Favorites", "icon": "star"},
+  {"target": get_section(path="blog/_index.md"), "icon": "pencil-square"},
+  {"target": get_page(path="photography/index.md"), "icon": "camera"},
+  {"target": get_page(path="uses/index.md"), "icon": "cog"},
+  {"target": get_page(path="favorites/index.md"), "icon": "star"},
 ] -%}
 <header class="site-header">
   <nav class="container" aria-label="Main">
@@ -11,7 +11,7 @@
     </a>
     <div class="menu">
       {%- for item in menu_items %}
-      <a href="{{ get_url(path=item.path) }}" class="menu-item" title="{{ item.label }}"{% if path is starting_with(pat=item.prefix) %} aria-current="{% if path == item.prefix %}page{% else %}true{% endif %}"{% endif %}>{{<icon name={item.icon}/>}}<span class="menu-label">{{ item.label }}</span></a>
+      <a href="{{ item.target.permalink | safe }}" class="menu-item" title="{{ item.target.title }}"{% if path is starting_with(pat=item.target.path) %} aria-current="{% if path == item.target.path %}page{% else %}true{% endif %}"{% endif %}>{{<icon name={item.icon}/>}}<span class="menu-label">{{ item.target.title }}</span></a>
       {%- endfor %}
       <a href="{{ get_url(path='@/search/index.md') }}" aria-label="Search" title="Search (/)" aria-keyshortcuts="/"{% if path is starting_with(pat="/search/") %} aria-current="page"{% endif %}>{{<icon name="search"/>}}</a>
       <a href="{{ get_url(path='rss.xml') }}" aria-label="RSS feed" title="RSS feed">{{<icon name="rss"/>}}</a>
