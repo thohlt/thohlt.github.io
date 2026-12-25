@@ -1,0 +1,19 @@
+blockquote {
+  padding: 1rem;
+  background-color: var(--color-bg-footer);
+  border-inline-start: var(--underline) solid var(--color-link);
+  border-start-end-radius: var(--radius);
+  border-end-end-radius: var(--radius);
+
+  // Nested quotes: only the bar.
+  blockquote {
+    padding-block: 0;
+    background: none;
+    border-color: var(--color-border);
+    border-radius: 0;
+  }
+}
+
+:where(blockquote > * + *) {
+  margin-block-start: 1rem;
+}

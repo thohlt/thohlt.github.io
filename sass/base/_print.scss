@@ -47,7 +47,8 @@
 
   pre,
   img,
-  tr {
+  tr,
+  blockquote {
     break-inside: avoid;
   }
 }
