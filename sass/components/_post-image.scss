@@ -1,0 +1,44 @@
+@use "../abstracts/mixins" as *;
+
+.post-image {
+  position: relative;
+  display: block;
+  inline-size: fit-content;
+
+  :root[data-js] & {
+    cursor: zoom-in;
+  }
+
+  &::after {
+    @include expand-chip;
+    content: "";
+    position: absolute;
+    inset-block-end: 0.5rem;
+    inset-inline-end: 0.5rem;
+    inline-size: 2.5rem;
+    block-size: 2.5rem;
+    opacity: 0;
+  }
+
+  &:is(:hover, :focus-visible)::after {
+    opacity: 1;
+  }
+
+  // Touch screens have no hover, so the icon stays visible there.
+  @media (hover: none) {
+    &::after {
+      inline-size: 2rem;
+      block-size: 2rem;
+      opacity: 1;
+    }
+  }
+
+  // One image pixel per screen pixel, with the widths from image.html.
+  @each $density, $width in (1: 907, 1.25: 1133, 1.5: 1360) {
+    @media (min-width: 1800px) and (resolution: #{$density}dppx) {
+      img {
+        max-inline-size: calc(#{$width}px / #{$density});
+      }
+    }
+  }
+}
