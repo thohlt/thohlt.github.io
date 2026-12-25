@@ -495,6 +495,41 @@ caption = "The Hague, Netherlands"
 year = "2026"
 
 [[extra.photos]]
+file = "DSC00902.JPG"
+caption = "Greven, Germany"
+year = "2026"
+
+[[extra.photos]]
+file = "DSC00904.JPG"
+caption = "Alicante, Spain"
+year = "2026"
+
+[[extra.photos]]
+file = "DSC00909.JPG"
+caption = "Alicante, Spain"
+year = "2026"
+
+[[extra.photos]]
+file = "DSC00914.JPG"
+caption = "Alicante, Spain"
+year = "2026"
+
+[[extra.photos]]
+file = "DSC00915.JPG"
+caption = "Alicante, Spain"
+year = "2026"
+
+[[extra.photos]]
+file = "DSC00917.JPG"
+caption = "Alicante, Spain"
+year = "2026"
+
+[[extra.photos]]
+file = "DSC00918.JPG"
+caption = "Alicante, Spain"
+year = "2026"
+
+[[extra.photos]]
 file = "DSC00942.JPG"
 caption = "Alicante, Spain"
 year = "2026"
