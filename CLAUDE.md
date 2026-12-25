@@ -6,6 +6,22 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Personal website (thilohohlt.com) built with the [Zola](https://www.getzola.org) static site generator. No JS build step, no package manager, no tests.
 
+## Standards
+
+These apply to every change.
+
+- Priorities: performance, accessibility and SEO. Optimize each as far as possible, and aim for the fastest loading times and the best scores in Lighthouse, PageSpeed Insights and Core Web Vitals.
+  - Accessibility: semantic HTML, keyboard use, visible focus, screen readers, good contrast, reduced motion.
+  - SEO: good titles and descriptions, structured data, correct canonical links and sitemap.
+- Modern features: prefer the most modern HTML, CSS and JavaScript with reasonably good browser support. Always add a fallback where browsers that are a few years old (such as Safari on an older iPad) lack a feature, so content and core functions still work. Internet Explorer is not supported. See "Browser support" for the versions and known pitfalls.
+- Research: before building a feature, look up how to do it well. Use trustworthy sources (MDN, web.dev, the W3C and WHATWG specifications, WCAG, Can I use, Baseline, recognized experts) and learn from very reliable sites such as MDN.
+- Comments: keep them to the absolute minimum. Code should explain itself through clear names and structure. Only where that is not possible, or a comment really helps (such as the reason for a browser workaround), add a very short one.
+- Core content works without JavaScript.
+- Avoid unnecessary dependencies, third-party requests and tracking, and follow security best practices.
+- Everything looks right and works on phone, tablet and desktop, in light and dark mode.
+- Testing: test changes before calling them done, in Chromium, Firefox and WebKit (Safari's engine) where possible, and say what was not tested.
+- Language: all text on the site is American English ("recognize", "toward", "email" without a hyphen, dates like "December 22, 2026").
+
 ## Commands
 
 - `zola serve`: local dev server with live reload
@@ -78,7 +94,6 @@ Templates use Tera v2, which is stricter than v1:
 - Site-wide: `/` opens or focuses the search, no smooth scrolling (by request, it feels slow), print styles, and the 404 page suggests a search built from the broken URL.
 - Logo and icons: a terminal prompt. The nav logo (`components/logo.html`) is ">th" in JetBrains Mono (real glyph outlines at 22px per em, one cell per character; the chevron in `var(--color-text-muted)`, "th" in `currentColor`) with an underscore cursor in `var(--color-link)`; the viewBox starts at x -13 so the original "th_" coordinates stay as they were, and at y -2 so the ink (y 2 to 18) is centred on the 24px nav icons. `favicon.svg` is the prompt without the letters: a chevron (3-unit stroke) and the blue cursor (10×4, edges on even units) in a circle on a 32 grid. It switches with `prefers-color-scheme` inside the SVG: #3a3a3a circle, #f4f4f2 chevron, #8ec5ff cursor in light mode; #e5e5e5, #262626, #2a62a3 in dark mode. `favicon.ico` is the light-mode version; the PNGs are the chevron and cursor on a full #3a3a3a square. The set follows Evil Martians' "How to Favicon" (the current minimal set): `favicon.ico` (32×32 only, for legacy browsers and tools that fetch `/favicon.ico`; linked with `sizes="32x32"` so Chrome still picks the SVG), `favicon.svg` (modern browsers, dark mode), `apple-touch-icon.png` (180, opaque, iOS rounds the corners) and `site.webmanifest` with `icon-192.png`, `icon-512.png` and `icon-mask.png` (512, mark inside the maskable safe zone) for Android home screens. `icon-512.png` is also the `og:image`. To change them, render the SVG again (e.g. Playwright screenshots, ImageMagick for the ICO).
 - Privacy policy (`content/privacy-policy/index.md`, linked in the footer, uses the `legal-disclosure.html` template): it describes what the site really does (GitHub Pages hosting, the `theme` key in localStorage, client-side search with the DuckDuckGo fallback, originals from Git LFS, no cookies or third-party requests). Update it and its "Last updated" date when any of that changes, for example a new embed, form, storage key or host.
-- Language: all text on the site is American English ("recognize", "toward", "email" without a hyphen, dates like "December 22, 2026").
 - RSS goes to `rss.xml`, using `title`/`description` from `zola.toml`.
 - Drafts: unfinished posts go on `main` with `draft = true` in front matter. Zola leaves them out of the build entirely (no HTML, no co-located images, not in the blog list, RSS, sitemap or search index). Preview them with `zola serve --drafts`; never pass `--drafts` in a workflow. A published page that links to a draft fails `zola check`/`zola build`. To publish, remove `draft` and set `date` (the folder's date prefix is not part of the URL). The repo is public, so drafts are readable on GitHub, just not on the site. Zola has no scheduling: a future `date` is published at once.
 
