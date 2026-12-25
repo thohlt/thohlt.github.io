@@ -50,7 +50,7 @@ Everything is American English: "recognize", "toward", "gray", "email", dates li
 
 - No fades or animations on the photography page, and no smooth scrolling anywhere.
 - The header has plain links with icons and no hamburger menu. Phones show only the icons, and where they do not fit, they scroll while the logo stays.
-- Uses and Favorites are plain lists like the text of the other pages, without explanations, cards, pictures or bold text. The computer parts keep their full product names.
+- Uses has plain tables and Favorites plain lists, in the style of the other pages, without explanations, cards or pictures. The computer parts keep their full product names.
 - A photo under the pointer dims and shows a white icon on a dark round chip without a border.
 - No pagination of the photos: it would split the filter and the viewer.
 - Header, title and footer keep the same width on every page, so nothing shifts between pages.
