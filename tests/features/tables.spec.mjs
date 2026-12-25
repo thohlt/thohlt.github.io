@@ -1,13 +1,12 @@
 import { expect, test } from "../helpers.mjs";
 
 for (const [path, headings] of [
-  ["/uses/", ["Computer", "Devices", "Software"]],
-  ["/favorites/", ["Movies", "TV shows", "Anime"]],
+  ["/uses/", ["Computer", "Other devices", "Desktop", "Mobile"]],
+  ["/favorites/", ["Movies", "TV shows", "Shows", "Movies"]],
 ]) {
-  test(`${path} has a table below each heading, with the columns lined up and no empty cell`, async ({ page }) => {
+  test(`${path} has its tables directly below their headings, with the columns lined up and no empty cell`, async ({ page }) => {
     await page.goto(path);
-    await expect(page.locator(".prose h2")).toHaveText(headings);
-    await expect(page.locator(".prose h2 + table")).toHaveCount(headings.length);
+    expect(await page.locator(".prose table").evaluateAll((tables) => tables.map((table) => table.previousElementSibling.textContent.trim()))).toEqual(headings);
     for (const text of await page.locator("td").allTextContents()) expect(text.trim()).not.toBe("");
     const lefts = await page.locator("th:last-child").evaluateAll((cells) => cells.map((cell) => Math.round(cell.getBoundingClientRect().left)));
     expect(new Set(lefts).size).toBe(1);
