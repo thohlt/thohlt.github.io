@@ -2,7 +2,7 @@ import { expect, test } from "../helpers.mjs";
 
 for (const [path, headings] of [
   ["/uses/", ["Computer", "Devices", "Software"]],
-  ["/favorites/", ["Movies", "TV series", "Anime"]],
+  ["/favorites/", ["Movies", "TV shows", "Anime"]],
 ]) {
   test(`${path} has a table below each heading, with the columns lined up and no empty cell`, async ({ page }) => {
     await page.goto(path);
