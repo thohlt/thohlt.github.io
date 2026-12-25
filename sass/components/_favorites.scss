@@ -1,0 +1,89 @@
+@use "../abstracts/breakpoints" as *;
+
+.favorites {
+  + .favorites {
+    margin-block-start: 2.5rem;
+  }
+
+  h2 {
+    font-size: 1.25rem;
+  }
+
+  ul {
+    display: grid;
+    gap: 0.75rem;
+  }
+}
+
+.ticket {
+  --stub: 4rem;
+  --padding: 0.875rem;
+  // Two halves that overlap a little, each with one notch.
+  --notches:
+    radial-gradient(circle 0.5rem at var(--stub) 0, transparent 97%, #000) top / 100% 51% no-repeat,
+    radial-gradient(circle 0.5rem at var(--stub) 100%, transparent 97%, #000) bottom / 100% 51% no-repeat;
+
+  display: grid;
+  grid-template-columns: var(--stub) minmax(0, 1fr) auto;
+  align-items: center;
+  min-block-size: 4rem;
+  overflow: hidden;
+  background-color: var(--color-bg-hover);
+  border-radius: 0.5rem;
+  -webkit-mask: var(--notches); // Chrome before 120
+  mask: var(--notches);
+
+  @supports (color: color-mix(in srgb, red, red)) {
+    background-color: color-mix(in srgb, var(--ticket-color) 15%, transparent);
+  }
+
+  @media (min-width: $nav-labels) {
+    --stub: 5rem;
+    --padding: 1.25rem;
+    min-block-size: 4.5rem;
+  }
+
+  @each $name in ("red", "orange", "yellow", "green", "teal", "blue", "purple") {
+    &.#{$name} {
+      --ticket-color: var(--color-ticket-#{$name});
+    }
+  }
+
+  strong {
+    padding: 0.5rem var(--padding);
+    font-size: 1.125rem;
+    line-height: 1.25;
+    overflow-wrap: break-word;
+  }
+}
+
+.ticket-stub {
+  align-self: stretch;
+  display: grid;
+  place-content: center;
+  color: var(--color-bg);
+  background-color: var(--ticket-color);
+  border-inline-end: 2px dashed var(--color-bg);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+
+  svg {
+    inline-size: 2.5rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
+.ticket-years {
+  padding-inline-end: var(--padding);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--ticket-color);
+
+  @media (min-width: $nav-labels) {
+    font-size: 0.875rem;
+  }
+}

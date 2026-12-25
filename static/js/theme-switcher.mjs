@@ -55,7 +55,7 @@ const moveFocusWithArrows = (event) => {
 const placeBelowButton = () => {
   const { bottom, right } = button.getBoundingClientRect();
   menu.style.insetBlockStart = `${bottom}px`;
-  menu.style.insetInlineEnd = `${root.clientWidth - right}px`;
+  menu.style.insetInlineEnd = `max(var(--gutter), ${root.clientWidth - right}px)`;
 };
 
 // Without the popover API (before Chrome 114, Firefox 125, Safari 17).

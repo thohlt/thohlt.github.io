@@ -1,0 +1,29 @@
+.uses {
+  h2 {
+    font-size: 1.25rem;
+
+    ~ h2 {
+      margin-block-start: 2.5rem;
+    }
+  }
+
+  ul {
+    display: grid;
+    gap: 0.625rem;
+  }
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 0.75rem;
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+  }
+
+  strong {
+    font-size: 1.0625rem;
+    font-weight: 600;
+    color: var(--color-text);
+  }
+}

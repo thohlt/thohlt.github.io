@@ -49,7 +49,8 @@ Everything is American English: "recognize", "toward", "gray", "email", dates li
 ## Decisions by Thilo, not to be undone
 
 - No fades or animations on the photography page, and no smooth scrolling anywhere.
-- Blog and Photography stay plain links in the header, without a menu to open.
+- The header has plain links with icons and no hamburger menu. Phones show only the icons, and where they do not fit, they scroll while the logo stays.
+- Uses lists names and what they are, without explanations. The computer parts keep their full product names.
 - A photo under the pointer dims and shows a white icon on a dark round chip without a border.
 - No pagination of the photos: it would split the filter and the viewer.
 - Header, title and footer keep the same width on every page, so nothing shifts between pages.

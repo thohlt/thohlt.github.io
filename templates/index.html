@@ -1,11 +1,29 @@
 {% extends "base.html" %}
 
 {% block content %}
-<div class="prose">
+{%- set blog = get_section(path="blog/_index.md") %}
+{%- set gallery = get_page(path="photography/index.md") %}
+<div class="intro">
 {{ section.content | safe }}
 </div>
+<section class="preview">
+  <h2>Latest post</h2>
+  <a class="preview-more" href="{{ blog.permalink | safe }}">All posts</a>
+  {{<post_summary post={blog.pages[0]} heading="h3"/>}}
+</section>
+<section class="preview">
+  <h2>Recent photos</h2>
+  <a class="preview-more" href="{{ gallery.permalink | safe }}">All {{ gallery.extra.photos | length }} photos</a>
+  <ul class="recent-photos" role="list">
+    {%- for file in section.extra.photos %}
+    {%- set photo = [photo for photo in gallery.extra.photos if photo.file == file] | first %}
+    <li>
+      <a href="{{ gallery.permalink | safe }}#{{ file | replace(from='DSC', to='') | replace(from='.JPG', to='') }}">
+        {{<photo_image file={file} alt="" sizes={"(min-width: 40em) min(33vw, 19rem), 100vw" if loop.first else "(min-width: 40em) min(33vw, 19rem), 50vw"}/>}}
+        {{ photo.caption }}
+      </a>
+    </li>
+    {%- endfor %}
+  </ul>
+</section>
 {% endblock content %}
-
-{% block body_scripts %}
-{{<module src="js/heading-highlight.mjs"/>}}
-{% endblock body_scripts %}
