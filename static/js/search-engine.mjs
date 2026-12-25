@@ -79,55 +79,55 @@ const buildVocabulary = (pages) => {
   return vocabulary;
 };
 
+// A beginning marks only the typed letters, unless folding changed the length of the word ("ß").
+const matchBeginning = (place, term, word) => {
+  const { start, end, joinedAfter } = place;
+  if (!joinedAfter) return { ...place, end: end - start === term.length ? start + word.length : end, quality: QUALITY.prefix };
+  // "their" is not the beginning of "the irregular", but "springbo" is one of "Spring Boot".
+  const reachesSecondWord = joinedAfter > 3 && word.length > joinedAfter + 1;
+  return reachesSecondWord ? { ...place, quality: QUALITY.prefix } : undefined;
+};
+
+const matchTerm = ({ term, places, word, root }) => {
+  if (term === word) return places.map((place) => ({ ...place, quality: QUALITY.exact }));
+  if (term.startsWith(word)) return places.map((place) => matchBeginning(place, term, word)).filter(Boolean);
+  if (!root || !term.startsWith(root)) return [];
+  return places.filter((place) => !place.joinedAfter).map((place) => ({ ...place, quality: QUALITY.stem }));
+};
+
+// Words of four letters resemble the start of too many others, so the whole word has to match, from the first letter on.
+const compareWithTypos = (word, term) => {
+  const isShort = word.length === 4;
+  if (isShort && term[0] !== word[0]) return { count: Infinity };
+  const { whole, prefix } = countTypos(word, term);
+  const count = isShort ? whole : prefix;
+  return { count, isWhole: whole === count };
+};
+
 export const createSearch = (pages) => {
   const vocabulary = buildVocabulary(pages);
 
-  // Each match is a place with a quality; prefix matches cover only the typed letters.
-  const literalMatches = (word, { prefixes = true } = {}) => {
-    const root = prefixes ? stem(word) : undefined;
-    const matches = [];
-    for (const [term, places] of vocabulary) {
-      const exact = term === word;
-      const prefix = prefixes && term.startsWith(word);
-      if (!exact && !prefix && !(root && term.startsWith(root))) continue;
+  const exactMatches = (word) => (vocabulary.get(word) ?? []).map((place) => ({ ...place, quality: QUALITY.exact }));
 
-      for (const place of places) {
-        const { start, end, joinedAfter } = place;
-        if (exact) {
-          matches.push({ ...place, quality: QUALITY.exact });
-        } else if (joinedAfter) {
-          // "their" is not a match for "the irregular", but "springbo" is one for "Spring Boot".
-          if (prefix && joinedAfter > 3 && word.length > joinedAfter + 1) matches.push({ ...place, quality: QUALITY.prefix });
-        } else if (prefix) {
-          matches.push({ ...place, end: end - start === term.length ? start + word.length : end, quality: QUALITY.prefix });
-        } else {
-          matches.push({ ...place, quality: QUALITY.stem });
-        }
-      }
-    }
-    return matches;
+  const literalMatches = (word) => {
+    const root = stem(word);
+    return [...vocabulary].flatMap(([term, places]) => matchTerm({ term, places, word, root }));
   };
 
   const typoMatches = (word) => {
-    let fewest = maxTypos(word);
-    if (!fewest) return [];
+    const limit = maxTypos(word);
+    if (!limit) return [];
 
-    let found = [];
-    for (const [term, places] of vocabulary) {
-      if (term.length < word.length - fewest || (word.length === 4 && term[0] !== word[0])) continue;
-      const typos = countTypos(word, term);
-      // Short words resemble the start of too many others.
-      const count = word.length === 4 ? typos.whole : typos.prefix;
-      if (count === 0 || count > fewest) continue;
+    const candidates = [...vocabulary]
+      .filter(([term]) => term.length >= word.length - limit)
+      .map(([term, places]) => ({ places, ...compareWithTypos(word, term) }))
+      .filter(({ count }) => count > 0 && count <= limit);
+    const fewest = Math.min(...candidates.map(({ count }) => count));
 
-      if (count < fewest) found = [];
-      fewest = count;
-      const quality = QUALITY.typo / count * (typos.whole === count ? 1 : 0.8);
-      for (const place of places) {
-        if (!place.joinedAfter || typos.whole === count) found.push({ ...place, quality, similar: true });
-      }
-    }
-    return found;
+    return candidates.filter(({ count }) => count === fewest).flatMap(({ places, count, isWhole }) => places
+      // Short words would resemble two unrelated ones: "house" and "so use".
+      .filter((place) => !place.joinedAfter || (isWhole && word.length >= 8))
+      .map((place) => ({ ...place, quality: QUALITY.typo / count * (isWhole ? 1 : 0.8), similar: true })));
   };
 
   const insideMatches = (word) => (word.length < 4 ? [] : [...vocabulary]
@@ -187,9 +187,9 @@ export const createSearch = (pages) => {
       // "nix os" also finds "nixos".
       const joined = [allWords[index - 1] && allWords[index - 1] + word, allWords[index + 1] && word + allWords[index + 1]];
       return [
-        ...literalMatches(word, { prefixes: word.length > 1 || allWords.length === 1 }),
+        ...(word.length > 1 || allWords.length === 1 ? literalMatches(word) : exactMatches(word)),
         ...(SYNONYMS[word] ? literalMatches(SYNONYMS[word]).map((match) => ({ ...match, quality: QUALITY.stem })) : []),
-        ...joined.filter(Boolean).flatMap((pair) => literalMatches(pair, { prefixes: false })),
+        ...joined.filter(Boolean).flatMap(exactMatches),
       ];
     });
     const finish = (results, partial) => ({

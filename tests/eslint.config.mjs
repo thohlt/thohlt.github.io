@@ -6,7 +6,7 @@ import globals from "globals";
 const UNSUPPORTED = ["toSorted", "toReversed", "toSpliced", "with", "findLast", "findLastIndex", "at"];
 
 export default [
-  { ignores: ["static/js/fuse-*", "public/", "tests/node_modules/", "tests/report/", "tests/comparison/"] },
+  { ignores: ["public/", "tests/node_modules/", "tests/report/", "tests/comparison/"] },
   js.configs.recommended,
   {
     rules: {

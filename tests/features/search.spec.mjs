@@ -26,9 +26,68 @@ test("results contain every word of the query", async ({ page }) => {
   await input(page).fill("NixOS");
   await expect(results(page).first()).toBeVisible();
   const withOneWord = await results(page).count();
-  await input(page).fill("NixOS photos");
-  await expect(status(page)).toContainText("photos");
+  await input(page).fill("NixOS LUKS");
+  await expect(status(page)).toContainText("LUKS");
   expect(await results(page).count()).toBeLessThan(withOneWord);
+});
+
+const FINDS = [
+  { query: "emial", page: "/blog/custom-email-domain/", what: "swapped letters" },
+  { query: "nixos instalation", page: POST, what: "a typo in one of several words" },
+  { query: "encrypted", page: POST, what: "another ending" },
+  { query: "nix os", page: POST, what: "a word written apart" },
+  { query: "springboot", page: "/blog/e2e-testing-spring-boot-applications/", what: "words written together" },
+  { query: "springbo", page: "/blog/e2e-testing-spring-boot-applications/", what: "the beginning of words written together" },
+  { query: "what is luks", page: POST, what: "a question" },
+  { query: "sprngboot", page: "/blog/e2e-testing-spring-boot-applications/", what: "a typo in words written together" },
+  { query: "board", page: "/blog/claude-is-shockingly-competent/", what: "the end of a longer word" },
+  { query: "mail", page: "/blog/custom-email-domain/", what: "a synonym" },
+  { query: "cryptsetup", page: POST, what: "a word from a code block" },
+  { query: "Zürich", page: "/photography/", what: "a photo caption, whatever the accents" },
+];
+
+for (const { query, page: path, what } of FINDS) {
+  test(`${what} finds the right page first: ${query}`, async ({ page }) => {
+    await page.goto("/search/");
+    await input(page).fill(query);
+    await expect(results(page).first().locator("h2 a")).toHaveAttribute("href", new RegExp(`${path}$`));
+    await expect(results(page).first().locator("mark").first()).toBeVisible();
+  });
+}
+
+test("unrelated words find nothing", async ({ page }) => {
+  await page.goto("/search/");
+  for (const word of ["chess", "guitar", "volcano"]) {
+    await input(page).fill(word);
+    await expect(status(page)).toHaveText(`Nothing found for “${word}”. Try a shorter or different word.`);
+  }
+});
+
+test("says when results are only similar", async ({ page }) => {
+  await page.goto("/search/");
+  await input(page).fill("nixso");
+  await expect(status(page)).toHaveText(/^No exact match for “nixso”\. \d+ results? with similar words, best match first$/);
+});
+
+test("shows pages with some of the words when none has all", async ({ page }) => {
+  await page.goto("/search/");
+  await input(page).fill("nixos volcano");
+  await expect(status(page)).toHaveText(/^No page has all words of “nixos volcano”\. \d+ results? with some of them, best match first$/);
+  await expect(results(page).first().locator("h2 a")).toHaveAttribute("href", new RegExp(`${POST}$`));
+});
+
+test("the search page does not find itself", async ({ page }) => {
+  await page.goto("/search/");
+  await input(page).fill("search");
+  await expect(results(page).first()).toBeVisible();
+  await expect(page.locator('.search-results a[href$="/search/"]')).toHaveCount(0);
+});
+
+test("long names from code do not widen the page", async ({ page }) => {
+  await page.goto("/search/");
+  await input(page).fill("assertions");
+  await expect(page.locator(".search-excerpt")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
 
 test("a match in the text only shows an excerpt", async ({ page }) => {

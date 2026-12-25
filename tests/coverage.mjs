@@ -17,7 +17,7 @@ for (const file of readdirSync(folder)) {
   }
 }
 
-const untested = readdirSync(sources).filter((name) => name.endsWith(".mjs") && !name.startsWith("fuse")).flatMap((name) => {
+const untested = readdirSync(sources).filter((name) => name.endsWith(".mjs")).flatMap((name) => {
   const source = readFileSync(new URL(name, sources), "utf8");
   if (!calls.has(name)) return [`${name}: never loaded`];
   return [...calls.get(name)].filter(([, count]) => !count).map(([offset]) => {
