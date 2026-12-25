@@ -1,0 +1,23 @@
+// Text highlighter for articles: <mark> is yellow, <mark class="blue"> etc. pick another colour.
+.prose mark {
+  padding-inline: 0.25em;
+  background-color: var(--color-mark-yellow);
+  border-radius: var(--radius);
+  // Every line of a wrapped highlight gets its own padding and corners.
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  // The colours can carry meaning, so they are printed too.
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+
+  @each $name in ("orange", "red", "pink", "purple", "blue", "teal", "green") {
+    &.#{$name} {
+      background-color: var(--color-mark-#{$name});
+    }
+  }
+
+  // The link colour has too little contrast on some of the colours.
+  a {
+    color: inherit;
+  }
+}

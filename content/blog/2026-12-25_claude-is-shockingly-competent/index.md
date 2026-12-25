@@ -21,14 +21,14 @@ How good the result is depends mostly on what you give Claude to work with. This
 
 This does:
 
-> *<mark style="background: rgb(50 130 230 / 30%)">My website is built with Zola and the photo gallery loads slowly on mobile.</mark> Find out why and fix it, <mark style="background: rgb(240 100 40 / 30%)">but do not reduce the visible image quality or add any JavaScript.</mark> <mark style="background: rgb(50 170 60 / 30%)">You are done when the Lighthouse performance score is above 95 on mobile.</mark> <mark style="background: rgb(150 90 230 / 30%)">The blog pages already load instantly, so use them as a reference.</mark>*
+> *<mark class="blue">My website is built with Zola and the photo gallery loads slowly on mobile.</mark> Find out why and fix it, <mark class="orange">but do not reduce the visible image quality or add any JavaScript.</mark> <mark class="green">You are done when the Lighthouse performance score is above 95 on mobile.</mark> <mark class="purple">The blog pages already load instantly, so use them as a reference.</mark>*
 
 There is no magic wording behind it. The second one simply contains everything a colleague who has never seen the project would need to know as well:
 
-- <mark style="background: rgb(50 130 230 / 30%)">**Context:**</mark> what you are working on and why you want it
-- <mark style="background: rgb(240 100 40 / 30%)">**Constraints:**</mark> what must not change or happen
-- <mark style="background: rgb(50 170 60 / 30%)">**Goal:**</mark> how to tell that it is done, ideally something Claude can check itself
-- <mark style="background: rgb(150 90 230 / 30%)">**Examples:**</mark> a file, a screenshot or a text that shows what you have in mind
+- <mark class="blue">**Context:**</mark> what you are working on and why you want it
+- <mark class="orange">**Constraints:**</mark> what must not change or happen
+- <mark class="green">**Goal:**</mark> how to tell that it is done, ideally something Claude can check itself
+- <mark class="purple">**Examples:**</mark> a file, a screenshot or a text that shows what you have in mind
 
 If you do not know all of that yet, tell Claude to ask you questions first. And if the result is not what you wanted, say what exactly is wrong instead of just trying again.
 
