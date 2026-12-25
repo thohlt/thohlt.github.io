@@ -3,4 +3,4 @@ title = "Thilo Hohlt"
 description = "Thilo Hohlt - Software developer from Germany."
 +++
 
-This is placeholder text for the introduction. It shows how a few sentences about the person behind this website will look here. The real text will say who writes this blog, what it is about and what else there is to find. Until then, these four sentences only fill the space.
+Hi, I'm Thilo. I'm interested in Linux, artificial intelligence, software development, and digital privacy and security. This is my personal space, where I share blog articles, photos taken with my camera, the tools I use, and a few of my favorite movies and series.
