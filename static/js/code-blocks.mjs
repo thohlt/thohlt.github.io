@@ -37,11 +37,17 @@ const createCopyButton = (pre) => {
 
 const makeScrollableByKeyboard = (pre) => {
   if (pre.scrollWidth > pre.clientWidth) pre.tabIndex = 0;
+  else pre.removeAttribute("tabindex");
 };
 
-for (const pre of document.querySelectorAll(".prose pre")) {
+const resizeObserver = new ResizeObserver((entries) => entries.forEach(({ target }) => makeScrollableByKeyboard(target)));
+
+const blocks = [...document.querySelectorAll(".prose pre")];
+for (const pre of blocks) {
   const wrapper = Object.assign(document.createElement("div"), { className: "code-block" });
   pre.replaceWith(wrapper);
   wrapper.append(pre, createCopyButton(pre));
-  makeScrollableByKeyboard(pre);
+  resizeObserver.observe(pre);
 }
+// The code font changes the width of the lines, not of the block.
+document.fonts.ready.then(() => blocks.forEach(makeScrollableByKeyboard));
