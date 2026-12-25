@@ -4,7 +4,7 @@ description = "What personal data this website processes, why, and which rights 
 template = "legal-disclosure.html"
 +++
 
-Last updated: 22 December 2026
+Last updated: December 22, 2026
 
 ## In short
 
@@ -12,8 +12,8 @@ This is a personal website without accounts, comments, newsletter, advertising, 
 
 - your browser loads a page and the host, GitHub, receives your IP address,
 - you choose a light or dark theme, which is saved in your browser,
-- you write me an e-mail,
-- you are recognisable in one of my photos.
+- you write me an email,
+- you are recognizable in one of my photos.
 
 The details below follow the General Data Protection Regulation (GDPR), the German Federal Data Protection Act (<span lang="de">Bundesdatenschutzgesetz</span>, BDSG) and the German Telecommunications Digital Services Data Protection Act (<span lang="de">Telekommunikation-Digitale-Dienste-Datenschutz-Gesetz</span>, TDDDG).
 
@@ -27,7 +27,7 @@ Ludwig-Erhard-Str. 18 \
 20459 Hamburg \
 Germany
 
-E-mail: [contact@thilohohlt.com](mailto:contact@thilohohlt.com)
+Email: [contact@thilohohlt.com](mailto:contact@thilohohlt.com)
 
 ## Hosting
 
@@ -57,19 +57,19 @@ The search runs in your browser. What you type is not sent to a search service. 
 
 Without JavaScript, the search form leads to DuckDuckGo instead. If you submit it, your search term and IP address go to DuckDuckGo, whose [privacy policy](https://duckduckgo.com/privacy) then applies.
 
-## Contact by e-mail
+## Contact by email
 
-If you write to me, I process your e-mail address, the content of your message and any other details you include in order to answer you. The legal basis is Art. 6(1)(f) GDPR, as I have a legitimate interest in answering messages, or Art. 6(1)(b) GDPR if your message is about a contract.
+If you write to me, I process your email address, the content of your message and any other details you include in order to answer you. The legal basis is Art. 6(1)(f) GDPR, as I have a legitimate interest in answering messages, or Art. 6(1)(b) GDPR if your message is about a contract.
 
-My e-mail provider receives the data as a technical service provider. I delete your message once the matter is settled, unless I am legally required to keep it or need it for legal claims.
+My email provider receives the data as a technical service provider. I delete your message once the matter is settled, unless I am legally required to keep it or need it for legal claims.
 
 ## Photographs
 
-I took the photos on this website myself. Some show public places, and people may be recognisable in them. In that case, the photo and the place and year it was taken are personal data.
+I took the photos on this website myself. Some show public places, and people may be recognizable in them. In that case, the photo and the place and year it was taken are personal data.
 
 **Purpose and legal basis:** I publish the photos to show my photography. The legal basis is Art. 6(1)(f) GDPR. My legitimate interest is artistic expression, and I take the exceptions in § 23 of the German Art Copyright Act (<span lang="de">Kunsturhebergesetz</span>, KUG) into account.
 
-**Recipients and storage period:** The photos are stored at GitHub and can be seen by anyone worldwide. They stay online until I remove them. If you recognise yourself and do not want to be shown, write to me.
+**Recipients and storage period:** The photos are stored at GitHub and can be seen by anyone worldwide. They stay online until I remove them. If you recognize yourself and do not want to be shown, write to me.
 
 ## Links to other websites
 
@@ -86,7 +86,7 @@ You have the following rights regarding your personal data:
 - data portability (Art. 20 GDPR)
 - withdrawal of any consent you have given, with effect for the future (Art. 7(3) GDPR)
 
-§§ 34 and 35 BDSG limit the rights of access and erasure in some cases. To exercise your rights, an informal e-mail to [contact@thilohohlt.com](mailto:contact@thilohohlt.com) is enough. As I cannot see GitHub's logs, requests about them are best sent to GitHub directly.
+§§ 34 and 35 BDSG limit the rights of access and erasure in some cases. To exercise your rights, an informal email to [contact@thilohohlt.com](mailto:contact@thilohohlt.com) is enough. As I cannot see GitHub's logs, requests about them are best sent to GitHub directly.
 
 ## Right to object
 
@@ -98,7 +98,7 @@ You can complain to a data protection supervisory authority, in particular where
 
 ## Obligation to provide data and automated decisions
 
-You are not required by law or contract to provide personal data. Without your IP address, however, the website cannot be delivered, and without your e-mail address I cannot answer you. There is no automated decision-making or profiling (Art. 22 GDPR).
+You are not required by law or contract to provide personal data. Without your IP address, however, the website cannot be delivered, and without your email address I cannot answer you. There is no automated decision-making or profiling (Art. 22 GDPR).
 
 ## Changes
 

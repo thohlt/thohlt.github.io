@@ -48,7 +48,7 @@ As you can see, Claude automatically created a thread for the changes I wanted m
 
 [Artifacts](https://support.claude.com/en/articles/17153992-what-are-artifacts-and-how-do-i-use-them) are things Claude builds for you that live next to the chat, such as documents, spreadsheets, dashboards or small web apps. Here are three that I use myself, translated from German and filled with dummy data for this post.
 
-The first one is a [Sheets](https://support.claude.com/en/articles/18324300) artifact, a spreadsheet with my running costs as a student. Each expense has a category, an amount and a payment interval, from which the monthly cost and its share of the total are calculated. Expenses can also be paused, so they no longer count towards the total:
+The first one is a [Sheets](https://support.claude.com/en/articles/18324300) artifact, a spreadsheet with my running costs as a student. Each expense has a category, an amount and a payment interval, from which the monthly cost and its share of the total are calculated. Expenses can also be paused, so they no longer count toward the total:
 
 {{<image path="blog/2026-12-25_claude-is-shockingly-competent/example-claude-sheet-running-costs.png" alt="Spreadsheet of running costs with dummy data, listing expenses such as castle rent and pizza with category, amount, interval, monthly cost and share of the total"/>}}
 
