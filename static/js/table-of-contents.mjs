@@ -4,6 +4,7 @@ const READING_LINE = 0.25;
 const toc = document.querySelector(".toc");
 const details = toc.querySelector("details");
 const summary = toc.querySelector("summary");
+const list = toc.querySelector("details > ul");
 const currentTitle = toc.querySelector(".toc-current");
 const links = [...toc.querySelectorAll("a")];
 const headings = links.map((link) => document.getElementById(decodeURIComponent(link.hash.slice(1))));
@@ -16,13 +17,35 @@ let picked;
 
 const isOpenBar = () => details.open && !isSidebar;
 
+const stickyTop = () => parseFloat(getComputedStyle(toc).top) || 0;
+
+// The CSS ends the list above the bottom of the screen, wherever it starts.
+const fitListToScreen = () => {
+  const top = isSidebar ? Math.max(toc.getBoundingClientRect().top, stickyTop()) : summary.getBoundingClientRect().bottom;
+  toc.style.setProperty("--toc-list-top", `${Math.max(top, 0)}px`);
+};
+
 const switchLayout = () => {
   isSidebar = sidebarMedia.matches;
   details.open = isSidebar;
+  fitListToScreen();
 };
 
-const focusCurrentEntry = () => {
-  if (isOpenBar()) (toc.querySelector("[aria-current]") ?? links[0]).focus({ preventScroll: true });
+// On short screens the title leaves little room, so the bar moves to the top.
+const makeRoomForList = () => {
+  const isCutOff = list.scrollHeight > list.clientHeight;
+  if (!isCutOff || list.clientHeight >= innerHeight / 2) return;
+  scrollBy(0, toc.getBoundingClientRect().top - stickyTop());
+  fitListToScreen();
+};
+
+const showCurrentEntry = () => {
+  if (!isOpenBar()) return;
+  fitListToScreen();
+  makeRoomForList();
+  const link = currentLink ?? links[0];
+  link.focus({ preventScroll: true });
+  keepInListView(link);
 };
 
 const rememberPick = ({ target }) => {
@@ -51,10 +74,11 @@ const handleKeys = (event) => {
   links[(index + step + links.length) % links.length].focus();
 };
 
-const keepInSidebarView = (link) => {
-  if (!isSidebar || toc.scrollHeight <= toc.clientHeight) return;
-  const offset = link.getBoundingClientRect().top - toc.getBoundingClientRect().top;
-  if (offset < 0 || offset > toc.clientHeight - link.offsetHeight) toc.scrollTop += offset - toc.clientHeight / 3;
+const keepInListView = (link) => {
+  const scroller = isSidebar ? toc : list;
+  if (!details.open || scroller.scrollHeight <= scroller.clientHeight) return;
+  const offset = link.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+  if (offset < 0 || offset > scroller.clientHeight - link.offsetHeight) scroller.scrollTop += offset - scroller.clientHeight / 3;
 };
 
 const markSectionBeingRead = () => {
@@ -73,22 +97,24 @@ const markSectionBeingRead = () => {
   link?.setAttribute("aria-current", "location");
   currentTitle.textContent = link?.textContent ?? "";
   currentLink = link;
-  if (link) keepInSidebarView(link);
+  if (link) keepInListView(link);
 };
 
 let scheduledFrame = 0;
 const onScroll = () => {
   scheduledFrame ||= requestAnimationFrame(() => {
     scheduledFrame = 0;
+    fitListToScreen();
     markSectionBeingRead();
   });
 };
 
 sidebarMedia.addEventListener("change", switchLayout);
-details.addEventListener("toggle", focusCurrentEntry);
+details.addEventListener("toggle", showCurrentEntry);
 document.addEventListener("click", closeOnOutsideClick);
 toc.addEventListener("keydown", handleKeys);
 toc.addEventListener("click", rememberPick);
 addEventListener("scroll", onScroll, { passive: true });
 addEventListener("resize", onScroll);
+fitListToScreen();
 markSectionBeingRead();
