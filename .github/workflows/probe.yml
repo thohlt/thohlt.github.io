@@ -18,10 +18,10 @@ jobs:
           export ENGINES=firefox
           sed 's/ -e ENGINES/ -e ENGINES -e DEBUG $EXTRA/' tests/old-browsers.sh > tests/probe.sh; chmod +x tests/probe.sh
           try() { n=$1; shift; echo "=== $n"; timeout 45 tests/probe.sh v1.21.0-focal "$@" > /tmp/$n.log 2>&1 || true; docker ps -q | xargs -r docker kill >/dev/null; grep -v ' - - \[' /tmp/$n.log | grep -aE '✓|✘|passed|failed' | cut -c1-140 | head -8; }
-          try default pages
-          try workers1 pages --workers=1
-          try workers2 pages --workers=2
-          EXTRA="-e MOZ_DISABLE_CONTENT_SANDBOX=1" try nosandbox pages
-          EXTRA="--cpuset-cpus 0,1" try cpus2 pages --workers=2
+          export EXTRA= CI=
           DEBUG=pw:browser,pw:api try debug pages --workers=1 -g "/search/"
-          grep -v ' - - \[' /tmp/debug.log | cut -c1-260 | head -90
+          grep -v ' - - \[' /tmp/debug.log | cut -c1-230 | head -70
+          EXTRA="--sysctl net.ipv6.conf.all.disable_ipv6=1" try noipv6 pages --workers=1 -g "/search/"
+          EXTRA="--network none" try offline pages --workers=1 -g "/search/"
+          EXTRA="--init" try init pages --workers=1 -g "/search/"
+          EXTRA="-e HOME=/tmp" try home pages --workers=1 -g "/search/"
