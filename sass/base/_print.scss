@@ -1,6 +1,10 @@
 @media print {
-  :root {
+  :root,
+  :root[data-theme] {
     color-scheme: light;
+  }
+
+  :root {
     --color-text: #000;
     --color-text-muted: #444;
     --color-bg: #fff;
