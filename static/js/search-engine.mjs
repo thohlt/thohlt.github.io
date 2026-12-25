@@ -9,7 +9,7 @@ const PARTIAL_CUTOFF = 0.2;
 
 const SYNONYMS = { mail: "email", mails: "email", picture: "photo", pictures: "photo", impressum: "legal" };
 
-const STOP_WORDS = new Set(("a an and are as at be by can do does for from how i in is it my of on or that the this to "
+const STOP_WORDS = new Set(("a an and are as at be by can do does dont for from how i in is it my of on or that the this to "
   + "was what when where which who why will with you your").split(" "));
 
 const WORD = /[\p{L}\p{N}]+(?:['’]\p{L}+)*/gu;
@@ -18,7 +18,7 @@ const CAMEL_CASE_PART = /\p{Lu}+(?!\p{Ll})|\p{Lu}?\p{Ll}+/gu;
 const fold = (text) => text.normalize("NFKD").replace(/[\p{M}'’]/gu, "").toLowerCase().replace(/ß/g, "ss");
 
 const stem = (word) => {
-  const [, long, short] = /^(?:(.{5,})(?:ations?|ions?|ies|es)|(.{4,})(?:ings?|ed|s))$/.exec(word) ?? [];
+  const [, long, short] = /^(?:(.{5,}?)(?:ations?|ions?|ies|es)|(.{4,})(?:ings?|ed|s))$/.exec(word) ?? [];
   return long ?? short;
 };
 
@@ -118,15 +118,17 @@ export const createSearch = (pages) => {
     const limit = maxTypos(word);
     if (!limit) return [];
 
+    // Short words would resemble two unrelated ones: "house" and "so use".
+    const isUsable = ({ joinedAfter }, isWhole) => !joinedAfter || (isWhole && word.length >= 8);
     const candidates = [...vocabulary]
       .filter(([term]) => term.length >= word.length - limit)
       .map(([term, places]) => ({ places, ...compareWithTypos(word, term) }))
-      .filter(({ count }) => count > 0 && count <= limit);
+      .filter(({ count }) => count > 0 && count <= limit)
+      .map((candidate) => ({ ...candidate, places: candidate.places.filter((place) => isUsable(place, candidate.isWhole)) }))
+      .filter(({ places }) => places.length);
     const fewest = Math.min(...candidates.map(({ count }) => count));
 
     return candidates.filter(({ count }) => count === fewest).flatMap(({ places, count, isWhole }) => places
-      // Short words would resemble two unrelated ones: "house" and "so use".
-      .filter((place) => !place.joinedAfter || (isWhole && word.length >= 8))
       .map((place) => ({ ...place, quality: QUALITY.typo / count * (isWhole ? 1 : 0.8), similar: true })));
   };
 
@@ -176,10 +178,12 @@ export const createSearch = (pages) => {
 
   // Results have every word. Only if no page does, the search gets more tolerant step by step.
   return (query) => {
-    const allWords = [...query.matchAll(WORD)].map(([word]) => fold(word));
-    const isImportant = (word) => !STOP_WORDS.has(word);
-    const onlyStopWords = !allWords.some(isImportant);
-    const positions = allWords.map((_, index) => index).filter((index) => onlyStopWords || isImportant(allWords[index]));
+    const typedWords = [...query.matchAll(WORD)].map(([word]) => word);
+    const allWords = typedWords.map(fold);
+    // Not "what's", and not a single letter, which is mostly the start of the next word.
+    const isImportant = (word) => word.length > 1 && ![word, word.split(/['’]/)[0]].some((part) => STOP_WORDS.has(fold(part)));
+    const isSearched = typedWords.some(isImportant) ? isImportant : () => true;
+    const positions = typedWords.map((_, index) => index).filter((index) => isSearched(typedWords[index]));
     const words = positions.map((index) => allWords[index]);
 
     const literal = positions.map((index) => {
@@ -187,7 +191,7 @@ export const createSearch = (pages) => {
       // "nix os" also finds "nixos".
       const joined = [allWords[index - 1] && allWords[index - 1] + word, allWords[index + 1] && word + allWords[index + 1]];
       return [
-        ...(word.length > 1 || allWords.length === 1 ? literalMatches(word) : exactMatches(word)),
+        ...literalMatches(word),
         ...(SYNONYMS[word] ? literalMatches(SYNONYMS[word]).map((match) => ({ ...match, quality: QUALITY.stem })) : []),
         ...joined.filter(Boolean).flatMap(exactMatches),
       ];

@@ -40,7 +40,11 @@ const FINDS = [
   { query: "springbo", page: "/blog/e2e-testing-spring-boot-applications/", what: "the beginning of words written together" },
   { query: "what is luks", page: POST, what: "a question" },
   { query: "sprngboot", page: "/blog/e2e-testing-spring-boot-applications/", what: "a typo in words written together" },
-  { query: "board", page: "/blog/claude-is-shockingly-competent/", what: "the end of a longer word" },
+  { query: "what's luks", page: POST, what: "a question with an apostrophe" },
+  { query: "claude c", page: "/blog/claude-is-shockingly-competent/", what: "the first letter of the next word" },
+  { query: "installations", page: POST, what: "a long ending" },
+  { query: "AMD", page: "[^/]/", what: "a word from a table" },
+  { query: "board", page: "[^/]/", what: "the end of a longer word" },
   { query: "mail", page: "/blog/custom-email-domain/", what: "a synonym" },
   { query: "cryptsetup", page: POST, what: "a word from a code block" },
   { query: "Zürich", page: "/photography/", what: "a photo caption, whatever the accents" },
@@ -61,6 +65,12 @@ test("unrelated words find nothing", async ({ page }) => {
     await input(page).fill(word);
     await expect(status(page)).toHaveText(`Nothing found for “${word}”. Try a shorter or different word.`);
   }
+});
+
+test("common words are searched when there are no others", async ({ page }) => {
+  await page.goto("/search/");
+  await input(page).fill("the");
+  await expect(results(page).first().locator("mark").first()).toHaveText(/^the$/i);
 });
 
 test("says when results are only similar", async ({ page }) => {
@@ -95,6 +105,13 @@ test("a match in the text only shows an excerpt", async ({ page }) => {
   await input(page).fill("cookies");
   await expect(page.locator(".search-excerpt mark").first()).toHaveText(/cookies/i);
   await expect(page.locator(".search-kind").first()).toHaveText("Page");
+});
+
+test("the excerpt shows the word that the title does not", async ({ page }) => {
+  await page.goto("/search/");
+  await input(page).fill("claude java");
+  await expect(results(page).first().locator("h2")).toContainText("Claude");
+  await expect(page.locator(".search-excerpt").first()).toContainText(/java/i);
 });
 
 test("says when nothing is found, and clears with the field", async ({ page }) => {

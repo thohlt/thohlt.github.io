@@ -1,4 +1,5 @@
-import { createSearch } from "./search-engine.mjs";
+// Imported by the address of its preload, which changes with the file, so an old copy never meets a new page.
+const { createSearch } = await import(document.getElementById("search-engine").href);
 
 const INDEX_URL = new URL("../search_index.en.json", import.meta.url);
 const EXCERPT_BEFORE = 60;
@@ -57,8 +58,8 @@ const excerptStart = (matches) => {
     .reduce((best, candidate) => (candidate.quality > best.quality ? candidate : best)).match;
 };
 
-const excerpt = (text, matches) => {
-  const { start, end } = excerptStart(matches);
+const excerpt = (text, matches, wantedMatches) => {
+  const { start, end } = excerptStart(wantedMatches);
   const from = start <= EXCERPT_BEFORE ? 0 : text.lastIndexOf(" ", start - EXCERPT_BEFORE) + 1;
   const cut = text.indexOf(" ", end + EXCERPT_AFTER);
   const to = cut === -1 ? text.length : cut;
@@ -89,9 +90,10 @@ const renderResult = ({ page, matches }) => {
 
   // An excerpt only for words that the title and description do not show.
   const shownWords = new Set(matchesIn("title", "description").map((match) => match.wordIndex));
-  const field = ["body", "extra"].find((name) => matchesIn(name).some((match) => !shownWords.has(match.wordIndex)));
+  const missingIn = (field) => matchesIn(field).filter((match) => !shownWords.has(match.wordIndex));
+  const field = ["body", "extra"].find((name) => missingIn(name).length);
   if (field) {
-    result.append(createElement("p", { className: "search-excerpt" }, excerpt(page[field], matchesIn(field))));
+    result.append(createElement("p", { className: "search-excerpt" }, excerpt(page[field], matchesIn(field), missingIn(field))));
   }
   return result;
 };
