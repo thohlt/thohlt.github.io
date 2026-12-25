@@ -1,0 +1,24 @@
+{
+  "name": "site-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "coverage": "rm -rf coverage && COVERAGE=1 playwright test && node coverage.mjs",
+    "compare": "./compare.sh",
+    "html": "html-validate \"../public/**/*.html\"",
+    "lint": "cd .. && eslint -c tests/eslint.config.mjs static/js tests && stylelint -c tests/stylelint.config.mjs 'sass/**/*.scss'"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.10.0",
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.63.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-compat": "^7.0.2",
+    "eslint-plugin-playwright": "^2.12.3",
+    "globals": "^17.15.1",
+    "html-validate": "^11.0.0",
+    "stylelint": "^18.3.0",
+    "stylelint-config-recommended-scss": "^18.0.0"
+  }
+}

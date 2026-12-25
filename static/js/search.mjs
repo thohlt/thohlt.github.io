@@ -131,5 +131,6 @@ input.form.addEventListener("submit", (event) => {
   resultList.querySelector("a")?.focus();
 });
 input.addEventListener("input", render);
-input.value = new URLSearchParams(location.search).get("q") ?? "";
+// Keeps what was typed while this module was loading.
+input.value ||= new URLSearchParams(location.search).get("q") ?? "";
 render();

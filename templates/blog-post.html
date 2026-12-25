@@ -59,6 +59,10 @@
 {% endblock content %}
 
 {% block body_scripts %}
+{%- if page.content is containing(pat='class="post-image"') %}
+{{<lightbox noun="image" zoom={true}/>}}
+{{<module src="js/lightbox.mjs"/>}}
+{%- endif %}
 <template id="copy-icons">{{<icon name="clipboard"/>}}{{<icon name="clipboard-check"/>}}</template>
 <p class="copy-status visually-hidden" role="status"></p>
 {{<module src="js/code-blocks.mjs"/>}}
