@@ -44,6 +44,12 @@ export const hiddenFocusFrame = (locator) => locator.evaluate((element) => {
   return Math.max(0, Math.round(hidden));
 });
 
+export const animationsDone = async (page) => {
+  await page.waitForFunction(() => document.getAnimations().every(({ timeline, playState }) => timeline !== document.timeline || playState !== "running"));
+  // Safari shows the end of an animation only with the next frame.
+  await page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(resolve); }));
+};
+
 export const scrollToEnd = (page) => page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
 
 export const styleOf = (locator, property, pseudoElement) => locator.evaluate(

@@ -14,6 +14,15 @@ paths:
 - At the edge of the window or in a scrolling box, focus frames go inside (`outline-offset: -2px`), or they are cut off.
 - Use logical properties (`margin-inline`, `inset-block-start`).
 
+## Animations
+
+- Only `transform`, `opacity` and discrete properties, at most 0.25s, inside `prefers-reduced-motion: no-preference`. `motion.spec.mjs` checks this and that nothing else moves.
+- Browsers without a feature skip the animation. Nothing may depend on one having run.
+- A page that Chrome prerenders plays its CSS animations before anyone sees them. The typewriter waits for `prerenderingchange`.
+- `@starting-style` also applies when a page loads, so it leaves out what is open from the start.
+- Firefox applies the `@starting-style` of a `::backdrop` again when its transition is switched on later, so `data-opened-by-link` stays until the viewer closes.
+- If the title of the home page changes, `$letter-ends` in `_typewriter.scss` needs new values.
+
 ## Fallbacks for older browsers
 
 - A declaration with `var()` cannot fall back by repeating it, because custom properties accept any value. Use `@supports`.

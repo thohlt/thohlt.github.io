@@ -23,6 +23,7 @@ paths:
 
 - The current photo stays until the next one is decoded, so there is never an empty frame. Only the neighbors are preloaded.
 - `data-controls` is decided for the widest photo of the set, so the buttons stay put while paging: `side` if the arrows fit beside it, else `below` in a bar, and the photo shrinks by its height.
+- A photo grows from its thumbnail and shrinks back to it, for the time the CSS gives the dialog's fade. A linked photo is there at once, because the page is covered until then.
 - The figure is `display: contents`, so a click beside the photo lands on the dialog and closes it.
 - Links to `#id`: a script in the head covers the page until the photo is ready, and uncovers it if the module did not load.
 - In posts there is no caption and no address change, and images are never shown larger than their own pixels, except with the zoom button.

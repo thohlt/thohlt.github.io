@@ -1,0 +1,59 @@
+@use "sass:list";
+
+// Where each letter of "Thilo Hohlt" ends, in em. home.spec.mjs compares it with the font.
+$letter-ends: 0.62, 1.185, 1.482, 1.778, 2.344, 2.667, 3.367, 3.933, 4.499, 4.795, 5.172;
+$letter-share: 3.5%;
+
+// A cover with a cursor at its edge moves off the finished title, so the text
+// is there from the start and only a transform is animated.
+.typewriter {
+  position: relative;
+  display: block;
+  overflow: hidden;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(currentColor, currentColor) left center / 0.08em 0.9em no-repeat var(--color-bg);
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .typewriter::after {
+    animation: typewriter 2s step-end 0.15s backwards;
+  }
+
+  :root[data-prerendering] .typewriter::after {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes typewriter {
+  0% {
+    opacity: 1;
+    transform: none;
+  }
+
+  @each $end in $letter-ends {
+    #{list.index($letter-ends, $end) * $letter-share} {
+      transform: translateX(#{$end}em);
+    }
+  }
+
+  55% {
+    opacity: 0;
+  }
+
+  70% {
+    opacity: 1;
+  }
+
+  85%,
+  100% {
+    opacity: 0;
+    transform: translateX(#{list.nth($letter-ends, -1)}em);
+  }
+}

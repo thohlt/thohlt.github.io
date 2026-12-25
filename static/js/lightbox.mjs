@@ -89,9 +89,12 @@ const resetZoom = () => {
   zoomButton.hidden = !canMagnify;
 };
 
+const stopAnimations = (image) => image.getAnimations().forEach((animation) => animation.cancel());
+
 // Keeps the given point of the image where it is; without one, the centre.
 const toggleZoom = ({ x, y } = { x: dialog.clientWidth / 2, y: dialog.clientHeight / 2 }) => {
   const image = figure.querySelector("img");
+  stopAnimations(image);
   const before = image.getBoundingClientRect();
   setMagnified(!isMagnified());
   if (!isMagnified()) return;
@@ -101,6 +104,29 @@ const toggleZoom = ({ x, y } = { x: dialog.clientWidth / 2, y: dialog.clientHeig
     after.top + ((y - before.top) / before.height) * after.height - y,
   );
 };
+
+// The time comes from the CSS: 0 with reduced motion and in browsers that cannot fade the dialog.
+const animatePhoto = (keyframesFrom) => {
+  const image = figure.querySelector("img");
+  const duration = parseFloat(getComputedStyle(dialog).transitionDuration) * 1000;
+  if (!duration || !image.clientWidth) return undefined;
+  stopAnimations(image);
+  return image.animate(keyframesFrom(image), { duration, easing: "ease-out" });
+};
+
+const fittedTransform = (image) => getComputedStyle(image).transform;
+
+const thumbnailTransform = (image) => {
+  const from = image.getBoundingClientRect();
+  const to = links[currentIndex].querySelector("img").getBoundingClientRect();
+  const x = to.left + to.width / 2 - from.left - from.width / 2;
+  const y = to.top + to.height / 2 - from.top - from.height / 2;
+  const scale = Math.max(to.width / from.width, to.height / from.height);
+  return String(new DOMMatrix(fittedTransform(image)).translate(x, y).scale(scale));
+};
+
+const growFromThumbnail = () => animatePhoto((image) => ({ transform: [thumbnailTransform(image), fittedTransform(image)] }));
+const shrinkToThumbnail = () => animatePhoto((image) => ({ transform: [fittedTransform(image), thumbnailTransform(image)] }));
 
 const show = async (index) => {
   const link = links[index];
@@ -117,17 +143,22 @@ const show = async (index) => {
   placeImage(firstReady, link);
   updateDetails(index, link);
   if (link.id) history.replaceState(null, "", `${location.pathname}${location.search}#${link.id}`);
+  let opening;
   if (!dialog.open) {
+    // The page is still covered then, and a fade would uncover it.
+    dialog.toggleAttribute("data-opened-by-link", root.hasAttribute("data-opening-photo"));
     dialog.showModal();
     root.dataset.lightboxOpen = "";
     placeControls();
+    opening = growFromThumbnail();
   }
   resetZoom();
   root.removeAttribute("data-opening-photo");
   preloadNeighbours(index, link, thumbnail);
 
   if (firstReady !== large) {
-    await large.ready;
+    // Replacing the photo while it grows would make it jump.
+    await Promise.all([large.ready, opening?.finished.catch(() => {})]);
     if (request === latestRequest) placeImage(large, link);
   }
 };
@@ -228,12 +259,19 @@ dialog.addEventListener("click", (event) => {
   else if (event.target.matches("img") && dialog.hasAttribute("data-can-magnify")) toggleZoom({ x: event.clientX, y: event.clientY });
 });
 
+// Not in the close event, which comes after the fade out would have started.
+dialog.addEventListener("beforetoggle", ({ newState }) => {
+  if (newState === "closed") dialog.removeAttribute("data-opened-by-link");
+});
+
 dialog.addEventListener("close", () => {
+  latestRequest += 1; // A photo that is still loading comes too late.
   delete root.dataset.lightboxOpen;
   const link = links[currentIndex];
   if (link?.id && location.hash === `#${link.id}`) history.replaceState(null, "", location.pathname + location.search);
   if (zoomButton) setMagnified(false);
   link?.focus();
+  shrinkToThumbnail();
 });
 
 addEventListener("resize", () => {

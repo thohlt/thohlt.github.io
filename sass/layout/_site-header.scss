@@ -160,6 +160,17 @@
   }
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .theme-menu:popover-open {
+    transition: opacity 0.15s ease-out, transform 0.15s ease-out;
+
+    @starting-style {
+      opacity: 0;
+      transform: translateY(-0.5rem);
+    }
+  }
+}
+
 // Without the popover API, theme-switcher.mjs sets data-open.
 @supports not selector(:popover-open) {
   .theme-menu {

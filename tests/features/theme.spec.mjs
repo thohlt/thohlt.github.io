@@ -1,4 +1,4 @@
-import { POST, box, expect, styleOf, test } from "../helpers.mjs";
+import { POST, animationsDone, box, expect, styleOf, test } from "../helpers.mjs";
 
 const button = (page) => page.locator(".theme-button");
 const menu = (page) => page.locator("#theme-menu");
@@ -20,6 +20,7 @@ const withoutPopover = () => {
 };
 
 const expectMenuBelowButton = async (page) => {
+  await animationsDone(page);
   const [buttonBox, menuBox] = [await box(button(page)), await box(menu(page))];
   expect(Math.abs(menuBox.top - buttonBox.bottom)).toBeLessThanOrEqual(1);
   expect(Math.abs(menuBox.right - buttonBox.right)).toBeLessThanOrEqual(1);

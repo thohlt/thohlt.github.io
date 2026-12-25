@@ -1,4 +1,4 @@
-import { POST_WITH_IMAGES, box, expect, hiddenFocusFrame, skipWhereResizingHangs, styleOf, test } from "../helpers.mjs";
+import { POST_WITH_IMAGES, animationsDone, box, expect, hiddenFocusFrame, skipWhereResizingHangs, styleOf, test } from "../helpers.mjs";
 
 const GALLERY = "/photography/";
 
@@ -18,6 +18,7 @@ const openPostImage = async (page) => {
   const image = page.locator(".post-image").first();
   await image.click();
   await expect(shownImage(page)).toHaveAttribute("src", await image.evaluate(({ href }) => href));
+  await animationsDone(page);
 };
 
 test("shows the photo with its caption, position and original", async ({ page }) => {
@@ -81,6 +82,7 @@ test("closes with its button and with a click beside the photo", async ({ page }
 
   await photos(page).first().click();
   await expect(viewer(page)).toBeVisible();
+  await animationsDone(page);
   const [image, dialog] = [await box(shownImage(page)), await box(viewer(page))];
   const beside = image.top > image.left ? { x: dialog.width / 2, y: image.top / 2 + 20 } : { x: image.left / 2, y: dialog.height * 0.8 };
   await page.mouse.click(beside.x, beside.y);
@@ -141,6 +143,7 @@ for (const [name, viewport, controls] of [["portrait phone", { width: 390, heigh
     await page.setViewportSize(viewport);
     await openPhoto(page);
     await expect(viewer(page)).toHaveAttribute("data-controls", controls);
+    await animationsDone(page);
     const image = await box(shownImage(page));
     expect(image.left).toBeGreaterThanOrEqual(0);
     expect(image.top).toBeGreaterThanOrEqual(0);
@@ -159,10 +162,15 @@ test("controls move when the window is resized", async ({ page, browser, browser
   await expect(viewer(page)).toHaveAttribute("data-controls", "below");
 });
 
-test("page behind does not scroll and photos do not fade", async ({ page }) => {
+test("page behind does not scroll", async ({ page }) => {
   await openPhoto(page);
   expect(await styleOf(page.locator("html"), "overflow-y")).toBe("hidden");
-  const animated = await page.evaluate(() => [...document.querySelectorAll(".gallery *, #lightbox, #lightbox *")].filter((element) => {
+});
+
+test("nothing fades in the gallery or while paging", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await openPhoto(page);
+  const animated = await page.evaluate(() => [...document.querySelectorAll(".gallery *, #lightbox figure img, .lightbox-nav *")].filter((element) => {
     const { transitionDuration, animationName } = getComputedStyle(element);
     return transitionDuration !== "0s" || animationName !== "none";
   }).length);
