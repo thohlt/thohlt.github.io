@@ -28,3 +28,7 @@ description = "Thilo Hohlt - Software developer from Germany."
 - [Tuta Mail](https://tuta.com)
 - [Visual Studio Code](https://code.visualstudio.com)
 
+## Explore
+
+- [Blog](@/blog/_index.md): Easy-to-digest technical articles
+- [Photography](@/photography/index.md): Hobby photos taken with my Sony Alpha 6000
