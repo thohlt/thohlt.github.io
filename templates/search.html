@@ -2,7 +2,7 @@
 
 {% block head %}
 <link rel="modulepreload" href="{{ get_url(path='js/search.mjs', cachebust=true) }}">
-<link rel="modulepreload" href="{{ get_url(path='js/fuse-7.5.0.min.mjs') }}">
+<link rel="modulepreload" href="{{ get_url(path='js/search-engine.mjs') }}">
 <link rel="preload" href="{{ get_url(path='search_index.en.json') }}" as="fetch" crossorigin>
 <script>
   if (new URLSearchParams(location.search).get("q")) document.documentElement.dataset.query = "";
@@ -25,5 +25,19 @@
 {% endblock content %}
 
 {% block body_scripts %}
+{#- Zola leaves code blocks and front matter out of the search index. The replace keeps "</script>" in code from ending the tag. #}
+{%- set blog = get_section(path="blog/_index.md") %}
+{%- set photography = get_page(path="photography/index.md") %}
+{%- set captions = [photo.caption for photo in photography.extra.photos] | unique | join(sep=" · ") %}
+<script type="application/json" id="search-extra">{
+  {%- for post in blog.pages %}
+  {%- set markdown = load_data(path="content/" ~ post.relative_path, format="plain") %}
+  {{ post.permalink | json_encode | safe }}: [
+    {%- for part in markdown | split(pat="```") %}
+    {%- if loop.index is even %}{{ part | json_encode | replace(from="<", to="\\u003c") | safe }}, {% endif %}
+    {%- endfor %}""],
+  {%- endfor %}
+  {{ photography.permalink | json_encode | safe }}: [{{ captions | json_encode | safe }}]
+}</script>
 {{<module src="js/search.mjs"/>}}
 {% endblock body_scripts %}

@@ -59,5 +59,7 @@
 
 .search-excerpt {
   font-size: 0.875rem;
+  // Excerpts from code can have long names.
+  overflow-wrap: anywhere;
   color: var(--color-text-muted);
 }

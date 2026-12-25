@@ -1,4 +1,4 @@
-import Fuse from "./fuse-7.5.0.min.mjs";
+import { createSearch } from "./search-engine.mjs";
 
 const INDEX_URL = new URL("../search_index.en.json", import.meta.url);
 const EXCERPT_BEFORE = 60;
@@ -8,43 +8,20 @@ const input = document.getElementById("search-input");
 const status = document.querySelector(".search-status");
 const resultList = document.querySelector(".search-results");
 
+// Text that Zola leaves out of its index: code blocks and photo captions.
+const extraTexts = JSON.parse(document.getElementById("search-extra").textContent);
+
+const ENTITIES = { "&nbsp;": " ", "&lt;": "<", "&gt;": ">", "&quot;": "\"", "&amp;": "&" };
+const plainText = (text) => (text ?? "").replace(/&(?:nbsp|lt|gt|quot|amp);/g, (entity) => ENTITIES[entity]).replace(/\s+/g, " ");
+
 const index = await fetch(INDEX_URL).then((response) => response.json());
-const fuse = new Fuse(index, {
-  keys: [{ name: "title", weight: 3 }, { name: "description", weight: 2 }, "body"],
-  includeMatches: true,
-  includeScore: true,
-  ignoreLocation: true,
-  threshold: 0.35,
-  minMatchCharLength: 2,
-});
-
-let queryWords = [];
-
-const searchAllWords = (words) => {
-  const resultsPerWord = words.map((word) => new Map(fuse.search(word).map((result) => [result.refIndex, result])));
-  const matchesEveryWord = ({ refIndex }) => resultsPerWord.every((results) => results.has(refIndex));
-
-  return [...resultsPerWord[0].values()]
-    .filter(matchesEveryWord)
-    .map(({ item, refIndex }) => ({
-      item,
-      score: resultsPerWord.reduce((sum, results) => sum + results.get(refIndex).score, 0),
-      matches: resultsPerWord.flatMap((results) => results.get(refIndex).matches),
-    }))
-    .sort((a, b) => a.score - b.score);
-};
-
-const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const isWordCharacter = (character) => /[\p{L}\p{N}]/u.test(character ?? "");
-
-const exactRanges = (text) => queryWords.flatMap((word) =>
-  [...text.matchAll(new RegExp(escapeRegExp(word), "giu"))].map((match) => [match.index, match.index + match[0].length]));
-
-const wholeWordRanges = (text, fuzzyIndices) => fuzzyIndices.filter(([start, end]) => end > start).map(([start, end]) => {
-  while (isWordCharacter(text[start - 1])) start--;
-  while (isWordCharacter(text[end + 1])) end++;
-  return [start, end + 1];
-});
+const search = createSearch(index.map(({ url, title, description, body }) => ({
+  url,
+  title: title ?? "",
+  description: description ?? "",
+  body: plainText(body),
+  extra: plainText(extraTexts[url]?.join(" ")),
+})));
 
 const mergeOverlapping = (ranges) => [...ranges]
   .sort((a, b) => a[0] - b[0])
@@ -55,15 +32,10 @@ const mergeOverlapping = (ranges) => [...ranges]
     return merged;
   }, []);
 
-const highlightRanges = (text, fuzzyIndices = []) => {
-  const exact = exactRanges(text);
-  return mergeOverlapping(exact.length ? exact : wholeWordRanges(text, fuzzyIndices));
-};
-
-const highlight = (text, fuzzyIndices) => {
+const highlight = (text, matches) => {
   const nodes = [];
   let last = 0;
-  for (const [start, end] of highlightRanges(text, fuzzyIndices)) {
+  for (const [start, end] of mergeOverlapping(matches.map((match) => [match.start, match.end]))) {
     nodes.push(text.slice(last, start), Object.assign(document.createElement("mark"), { textContent: text.slice(start, end) }));
     last = end;
   }
@@ -71,13 +43,29 @@ const highlight = (text, fuzzyIndices) => {
   return nodes;
 };
 
-const excerpt = (body, fuzzyIndices) => {
-  const [start = 0, end = 0] = highlightRanges(body, fuzzyIndices)[0] ?? [];
-  const from = Math.max(0, body.lastIndexOf(" ", Math.max(0, start - EXCERPT_BEFORE)) + 1);
-  const cut = body.indexOf(" ", end + EXCERPT_AFTER);
-  const to = cut === -1 ? body.length : cut;
-  const text = body.slice(from, to).replace(/\s+/g, " ");
-  return [from > 0 ? "…" : "", ...highlight(text), to < body.length ? "…" : ""];
+// The match with the most different and best matching words right after it.
+const excerptStart = (matches) => {
+  const quality = (first) => {
+    const best = [];
+    for (const { start, wordIndex, quality } of matches) {
+      if (start >= first.start && start <= first.start + EXCERPT_AFTER) best[wordIndex] = Math.max(best[wordIndex] ?? 0, quality);
+    }
+    return best.reduce((sum, value) => sum + value, 0);
+  };
+  return matches
+    .map((match) => ({ match, quality: quality(match) }))
+    .reduce((best, candidate) => (candidate.quality > best.quality ? candidate : best)).match;
+};
+
+const excerpt = (text, matches) => {
+  const { start, end } = excerptStart(matches);
+  const from = start <= EXCERPT_BEFORE ? 0 : text.lastIndexOf(" ", start - EXCERPT_BEFORE) + 1;
+  const cut = text.indexOf(" ", end + EXCERPT_AFTER);
+  const to = cut === -1 ? text.length : cut;
+  const visible = matches
+    .filter((match) => match.start >= from && match.end <= to)
+    .map((match) => ({ start: match.start - from, end: match.end - from }));
+  return [from > 0 ? "…" : "", ...highlight(text.slice(from, to), visible), to < text.length ? "…" : ""];
 };
 
 const pageKind = (url) => (/\/blog\/[^/]+\/?$/.test(new URL(url).pathname) ? "Blog post" : "Page");
@@ -88,26 +76,32 @@ const createElement = (tag, properties = {}, children = []) => {
   return element;
 };
 
-const renderResult = ({ item, matches }) => {
-  const indicesFor = (key) => matches.filter((match) => match.key === key).flatMap((match) => match.indices);
-  const matched = (key) => matches.some((match) => match.key === key);
+const renderResult = ({ page, matches }) => {
+  const matchesIn = (...fields) => matches.filter((match) => fields.includes(match.field));
 
   const result = createElement("li", {}, [
-    createElement("span", { className: "search-kind", textContent: pageKind(item.url) }),
-    createElement("h2", {}, [createElement("a", { href: item.url }, highlight(item.title, indicesFor("title")))]),
+    createElement("span", { className: "search-kind", textContent: pageKind(page.url) }),
+    createElement("h2", {}, [createElement("a", { href: page.url }, highlight(page.title, matchesIn("title")))]),
   ]);
-  if (item.description) {
-    result.append(createElement("p", {}, highlight(item.description, indicesFor("description"))));
+  if (page.description) {
+    result.append(createElement("p", {}, highlight(page.description, matchesIn("description"))));
   }
-  if (matched("body") && !matched("title") && !matched("description")) {
-    result.append(createElement("p", { className: "search-excerpt" }, excerpt(item.body, indicesFor("body"))));
+
+  // An excerpt only for words that the title and description do not show.
+  const shownWords = new Set(matchesIn("title", "description").map((match) => match.wordIndex));
+  const field = ["body", "extra"].find((name) => matchesIn(name).some((match) => !shownWords.has(match.wordIndex)));
+  if (field) {
+    result.append(createElement("p", { className: "search-excerpt" }, excerpt(page[field], matchesIn(field))));
   }
   return result;
 };
 
-const statusText = (query, count) => {
-  if (!count) return `Nothing found for “${query}”. Try a shorter or different word.`;
-  return `${count} ${count === 1 ? "result" : "results"} for “${query}”, best match first`;
+const statusText = (query, { results, partial, similar }) => {
+  const count = `${results.length} ${results.length === 1 ? "result" : "results"}`;
+  if (!results.length) return `Nothing found for “${query}”. Try a shorter or different word.`;
+  if (partial) return `No page has all words of “${query}”. ${count} with some of them, best match first`;
+  if (similar) return `No exact match for “${query}”. ${count} with similar words, best match first`;
+  return `${count} for “${query}”, best match first`;
 };
 
 const keepQueryInUrl = (query) => {
@@ -127,10 +121,9 @@ const render = () => {
     return;
   }
 
-  queryWords = query.split(" ").filter((word) => word.length > 1);
-  const results = queryWords.length ? searchAllWords(queryWords) : [];
-  status.textContent = statusText(query, results.length);
-  resultList.replaceChildren(...results.map(renderResult));
+  const found = search(query);
+  status.textContent = statusText(query, found);
+  resultList.replaceChildren(...found.results.map(renderResult));
 };
 
 input.form.addEventListener("submit", (event) => {
