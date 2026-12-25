@@ -12,7 +12,7 @@ Ludwig-Erhard-Str. 18 \
 20459 Hamburg \
 Germany
 
-E-mail: [contact@thilohohlt.com](mailto:contact@thilohohlt.com)
+Email: [contact@thilohohlt.com](mailto:contact@thilohohlt.com)
 
 Responsible for the content according to §&nbsp;18(2) of the German Interstate Media Treaty (<span lang="de">Medienstaatsvertrag</span>, MStV):
 

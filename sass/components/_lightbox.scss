@@ -56,7 +56,8 @@ html[data-opening-photo] {
     --dialog-height: var(--viewport-height);
   }
 
-  &[data-zoomed] {
+  &[data-zoomed],
+  &[data-magnified] {
     touch-action: auto;
   }
 
@@ -75,7 +76,7 @@ html[data-opening-photo] {
   }
 
   img {
-    inline-size: min(100%, var(--photo-height) * var(--ratio, 1.5));
+    inline-size: min(100%, var(--photo-height) * var(--ratio, 1.5), var(--max-width, 100%));
     aspect-ratio: var(--ratio, 1.5);
     block-size: auto;
     background: center / cover no-repeat;
@@ -126,8 +127,33 @@ html[data-opening-photo] {
     border-end-end-radius: var(--radius);
   }
 
+  .lightbox-zoom {
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    inline-size: calc(var(--control) + var(--safe-right));
+    block-size: calc(var(--control) + var(--safe-top));
+    padding-block-start: var(--safe-top);
+    padding-inline-end: var(--safe-right);
+    border-block-start: none;
+    border-inline-end: none;
+    border-end-start-radius: var(--radius);
+  }
+
+  &:not([data-magnified]) .lightbox-zoom .icon:last-child,
+  &[data-magnified] .lightbox-zoom .icon:first-child {
+    display: none;
+  }
+
+  &[data-can-magnify] img {
+    cursor: zoom-in;
+  }
+
   .lightbox-nav {
     display: contents;
+  }
+
+  [hidden] {
+    display: none;
   }
 
   .lightbox-position {
@@ -226,6 +252,26 @@ html[data-opening-photo] {
         opacity: 0.4;
         cursor: default;
       }
+    }
+  }
+
+  // The figure scrolls; the padding lets the photo move clear of the buttons.
+  &[data-magnified] {
+    figure {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      padding-block: calc(var(--control) + var(--safe-top)) calc(var(--control) + var(--safe-bottom) + 1.5rem);
+      overflow: auto;
+      overscroll-behavior: contain;
+    }
+
+    img {
+      inline-size: var(--magnified-width);
+      max-inline-size: none;
+      margin: auto;
+      transform: none;
+      cursor: zoom-out;
     }
   }
 }
