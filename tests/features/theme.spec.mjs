@@ -11,6 +11,7 @@ const DARK = "rgb(38, 38, 38)";
 const choose = async (page, theme) => {
   await button(page).click();
   await choice(page, theme).click();
+  await expect(choice(page, theme)).toHaveAttribute("aria-pressed", "true");
 };
 
 const withoutPopover = () => {
@@ -84,7 +85,7 @@ for (const [theme, color, scheme] of [["light", LIGHT, "dark"], ["dark", DARK, "
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto("/");
     await choose(page, theme);
-    expect(await background(page)).toBe(color);
+    await expect.poll(() => background(page)).toBe(color);
     await expect(button(page)).toBeFocused();
     await expect(button(page)).toHaveAttribute("aria-label", new RegExp(`^Theme: ${theme}$`, "i"));
 
@@ -102,7 +103,7 @@ test("system theme follows the device and stores nothing", async ({ page }) => {
   await choose(page, "dark");
   await choose(page, "system");
   expect(await page.evaluate(() => localStorage.length)).toBe(0);
-  expect(await background(page)).toBe(LIGHT);
+  await expect.poll(() => background(page)).toBe(LIGHT);
   await page.emulateMedia({ colorScheme: "dark" });
   await expect.poll(() => background(page)).toBe(DARK);
 });
@@ -119,8 +120,8 @@ test("browser bar color follows the chosen theme", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/");
   await choose(page, "dark");
-  const active = await page.locator('meta[name="theme-color"]').evaluateAll((metas) => metas.filter(({ media }) => matchMedia(media).matches).map(({ content }) => content));
-  expect(active).toEqual(["#262626"]);
+  const active = () => page.locator('meta[name="theme-color"]').evaluateAll((metas) => metas.filter(({ media }) => matchMedia(media).matches).map(({ content }) => content));
+  await expect.poll(active).toEqual(["#262626"]);
 });
 
 test("keyboard moves through the menu and Escape closes it", async ({ page }) => {
@@ -151,6 +152,6 @@ test("code blocks follow the chosen theme", async ({ page }) => {
   const code = page.locator("article pre").first();
   const light = await styleOf(code, "background-color");
   await choose(page, "dark");
-  expect(await styleOf(code, "background-color")).not.toBe(light);
+  await expect.poll(() => styleOf(code, "background-color")).not.toBe(light);
   expect(await styleOf(code, "color-scheme")).toBe("dark");
 });

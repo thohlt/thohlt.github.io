@@ -1,0 +1,33 @@
+// How links and buttons answer to the pointer and to a tap. Not the arrows of the photo viewer: paging has no animation.
+$no-paging: ":not(.lightbox-nav *)";
+
+@media (prefers-reduced-motion: no-preference) {
+  :where(a, button, input, select):where(#{$no-paging}) {
+    transition: background-color 0.15s, border-color 0.15s, text-decoration-color 0.15s;
+  }
+
+  :where(a, button) > .icon:where(#{$no-paging}) {
+    transition: transform 0.15s ease-out;
+  }
+
+  @media (hover: hover) {
+    .menu :is(a, button):hover:not(:active) > .icon {
+      transform: rotate(-8deg);
+    }
+
+    // The cursor of the logo blinks three times.
+    .home:hover .logo-cursor {
+      animation: blink 0.8s step-end 3;
+    }
+  }
+
+  :is(a, button):active > .icon#{$no-paging} {
+    transform: scale(0.8);
+  }
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}

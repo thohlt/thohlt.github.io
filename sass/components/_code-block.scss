@@ -25,3 +25,19 @@
     background-color: var(--color-bg-hover);
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .copied-icon {
+    animation: pop 0.25s ease-out;
+  }
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0.4) rotate(-20deg);
+  }
+
+  60% {
+    transform: scale(1.2);
+  }
+}

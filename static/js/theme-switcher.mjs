@@ -34,12 +34,20 @@ const applyTheme = (theme) => {
   for (const meta of themeColorMetas) meta.media = browserColorMedia(theme, meta.dataset.scheme);
 };
 
+// The whole page fades, with the styles of _page-transition.scss.
+const withFade = (change) => {
+  if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) change();
+  else document.startViewTransition(change);
+};
+
 const chooseTheme = (theme) => {
   saveTheme(theme);
-  applyTheme(theme);
-  if (hasPopover) menu.hidePopover();
-  else toggleMenu(false);
-  button.focus();
+  withFade(() => {
+    applyTheme(theme);
+    if (hasPopover) menu.hidePopover();
+    else toggleMenu(false);
+    button.focus();
+  });
 };
 
 const focusPressedChoice = () => menu.querySelector('[aria-pressed="true"]')?.focus();

@@ -63,7 +63,7 @@ test("skip link appears on focus and leads to the content", async ({ page }) => 
   const link = page.locator(".skip-link");
   expect((await box(link)).bottom).toBeLessThan(0);
   await link.focus();
-  expect((await box(link)).top).toBeGreaterThanOrEqual(0);
+  await expect.poll(async () => (await box(link)).top).toBeGreaterThanOrEqual(0);
   await expect(link).toHaveAttribute("href", "#main");
   await expect(page.locator("main#main")).toHaveCount(1);
 });

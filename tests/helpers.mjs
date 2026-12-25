@@ -45,7 +45,10 @@ export const hiddenFocusFrame = (locator) => locator.evaluate((element) => {
 });
 
 export const animationsDone = async (page) => {
-  await page.waitForFunction(() => document.getAnimations().every(({ timeline, playState }) => timeline !== document.timeline || playState !== "running"));
+  // In Firefox, animations inside closed details never start.
+  await page.waitForFunction(() => document.getAnimations().every(({ timeline, playState, effect }) => (
+    timeline !== document.timeline || playState !== "running" || effect.target.closest("details:not([open])")
+  )));
   // Safari shows the end of an animation only with the next frame.
   await page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(resolve); }));
 };

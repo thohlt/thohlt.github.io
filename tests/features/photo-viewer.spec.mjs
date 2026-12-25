@@ -171,8 +171,9 @@ test("nothing fades in the gallery or while paging", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await openPhoto(page);
   const animated = await page.evaluate(() => [...document.querySelectorAll(".gallery *, #lightbox figure img, .lightbox-nav *")].filter((element) => {
-    const { transitionDuration, animationName } = getComputedStyle(element);
-    return transitionDuration !== "0s" || animationName !== "none";
+    const { transitionProperty, transitionDuration, animationName } = getComputedStyle(element);
+    const changesColors = transitionProperty.split(", ").every((property) => property.endsWith("-color"));
+    return (transitionDuration !== "0s" && !changesColors) || animationName !== "none";
   }).length);
   expect(animated).toBe(0);
 });
@@ -235,6 +236,7 @@ test.describe("in posts", () => {
     const fitted = (await box(shownImage(page))).width;
     await zoom.click();
     await expect(zoom).toHaveAttribute("aria-label", "Zoom out");
+    await animationsDone(page);
     expect((await box(shownImage(page))).width).toBeGreaterThan(fitted * 1.1);
 
     const scroller = viewer(page).locator("figure");
@@ -244,6 +246,7 @@ test.describe("in posts", () => {
 
     await shownImage(page).click();
     await expect(zoom).toHaveAttribute("aria-label", "Zoom in");
+    await animationsDone(page);
     expect((await box(shownImage(page))).width).toBeCloseTo(fitted, 0);
   });
 

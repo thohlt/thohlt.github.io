@@ -91,18 +91,22 @@ const resetZoom = () => {
 
 const stopAnimations = (image) => image.getAnimations().forEach((animation) => animation.cancel());
 
-// Keeps the given point of the image where it is; without one, the centre.
-const toggleZoom = ({ x, y } = { x: dialog.clientWidth / 2, y: dialog.clientHeight / 2 }) => {
-  const image = figure.querySelector("img");
-  stopAnimations(image);
-  const before = image.getBoundingClientRect();
-  setMagnified(!isMagnified());
-  if (!isMagnified()) return;
-  const after = image.getBoundingClientRect();
-  figure.scrollBy(
-    after.left + ((x - before.left) / before.width) * after.width - x,
-    after.top + ((y - before.top) / before.height) * after.height - y,
-  );
+// Also waits for an animation that replaced the first one.
+const animationsEnd = async (image) => {
+  const animations = image.getAnimations();
+  if (!animations.length) return;
+  await Promise.allSettled(animations.map(({ finished }) => finished));
+  await animationsEnd(image);
+};
+
+const fittedTransform = (image) => getComputedStyle(image).transform;
+
+const transformOnto = (image, target) => {
+  const from = image.getBoundingClientRect();
+  const x = target.left + target.width / 2 - from.left - from.width / 2;
+  const y = target.top + target.height / 2 - from.top - from.height / 2;
+  const scale = Math.max(target.width / from.width, target.height / from.height);
+  return String(new DOMMatrix(fittedTransform(image)).translate(x, y).scale(scale));
 };
 
 // The time comes from the CSS: 0 with reduced motion and in browsers that cannot fade the dialog.
@@ -114,19 +118,26 @@ const animatePhoto = (keyframesFrom) => {
   return image.animate(keyframesFrom(image), { duration, easing: "ease-out" });
 };
 
-const fittedTransform = (image) => getComputedStyle(image).transform;
+const growFrom = (box) => animatePhoto((image) => ({ transform: [transformOnto(image, box), fittedTransform(image)] }));
+const shrinkTo = (box) => animatePhoto((image) => ({ transform: [fittedTransform(image), transformOnto(image, box)] }));
 
-const thumbnailTransform = (image) => {
-  const from = image.getBoundingClientRect();
-  const to = links[currentIndex].querySelector("img").getBoundingClientRect();
-  const x = to.left + to.width / 2 - from.left - from.width / 2;
-  const y = to.top + to.height / 2 - from.top - from.height / 2;
-  const scale = Math.max(to.width / from.width, to.height / from.height);
-  return String(new DOMMatrix(fittedTransform(image)).translate(x, y).scale(scale));
+const thumbnailBox = () => links[currentIndex].querySelector("img").getBoundingClientRect();
+
+// Keeps the given point of the image where it is; without one, the center.
+const toggleZoom = ({ x, y } = { x: dialog.clientWidth / 2, y: dialog.clientHeight / 2 }) => {
+  const image = figure.querySelector("img");
+  stopAnimations(image);
+  const before = image.getBoundingClientRect();
+  setMagnified(!isMagnified());
+  if (isMagnified()) {
+    const after = image.getBoundingClientRect();
+    figure.scrollBy(
+      after.left + ((x - before.left) / before.width) * after.width - x,
+      after.top + ((y - before.top) / before.height) * after.height - y,
+    );
+  }
+  growFrom(before);
 };
-
-const growFromThumbnail = () => animatePhoto((image) => ({ transform: [thumbnailTransform(image), fittedTransform(image)] }));
-const shrinkToThumbnail = () => animatePhoto((image) => ({ transform: [fittedTransform(image), thumbnailTransform(image)] }));
 
 const show = async (index) => {
   const link = links[index];
@@ -143,22 +154,22 @@ const show = async (index) => {
   placeImage(firstReady, link);
   updateDetails(index, link);
   if (link.id) history.replaceState(null, "", `${location.pathname}${location.search}#${link.id}`);
-  let opening;
   if (!dialog.open) {
     // The page is still covered then, and a fade would uncover it.
     dialog.toggleAttribute("data-opened-by-link", root.hasAttribute("data-opening-photo"));
     dialog.showModal();
     root.dataset.lightboxOpen = "";
     placeControls();
-    opening = growFromThumbnail();
+    growFrom(thumbnailBox());
   }
   resetZoom();
   root.removeAttribute("data-opening-photo");
   preloadNeighbours(index, link, thumbnail);
 
   if (firstReady !== large) {
-    // Replacing the photo while it grows would make it jump.
-    await Promise.all([large.ready, opening?.finished.catch(() => {})]);
+    await large.ready;
+    // Replacing the photo while it moves would make it jump.
+    await animationsEnd(figure.querySelector("img"));
     if (request === latestRequest) placeImage(large, link);
   }
 };
@@ -271,7 +282,7 @@ dialog.addEventListener("close", () => {
   if (link?.id && location.hash === `#${link.id}`) history.replaceState(null, "", location.pathname + location.search);
   if (zoomButton) setMagnified(false);
   link?.focus();
-  shrinkToThumbnail();
+  shrinkTo(thumbnailBox());
 });
 
 addEventListener("resize", () => {

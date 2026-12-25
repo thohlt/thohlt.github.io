@@ -161,6 +161,13 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  // The button has the focus after a choice, but not when the page loads.
+  .theme-button:focus .icon {
+    @starting-style {
+      transform: rotate(-90deg) scale(0.5);
+    }
+  }
+
   .theme-menu:popover-open {
     transition: opacity 0.15s ease-out, transform 0.15s ease-out;
 
