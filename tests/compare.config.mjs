@@ -17,7 +17,8 @@ export default {
     ["html", { open: "never", outputFolder: "comparison/report" }],
   ],
   expect: { toHaveScreenshot: { timeout: 60_000, threshold: 0, maxDiffPixels: 0 } },
-  use: { baseURL: "http://localhost:8080" },
+  // Screenshots of a page that still draws its header would differ each time.
+  use: { baseURL: "http://localhost:8080", contextOptions: { reducedMotion: "reduce" } },
   webServer: {
     command: `python3 -m http.server 8080 --directory "${PUBLIC}"`,
     url: "http://localhost:8080",
