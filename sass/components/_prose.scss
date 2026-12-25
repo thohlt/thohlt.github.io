@@ -8,7 +8,13 @@
 }
 
 .favorites th:last-child {
-  inline-size: 6.5rem;
+  inline-size: 7rem;
+}
+
+// Numbers of further parts: as a block, a link is as high as its line and easy to tap.
+.favorites a + a {
+  display: inline-block;
+  min-block-size: 1.5rem;
 }
 
 :is(.prose, .preview) :target {
