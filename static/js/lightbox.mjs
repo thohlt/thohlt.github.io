@@ -231,7 +231,7 @@ dialog.addEventListener("click", (event) => {
 dialog.addEventListener("close", () => {
   delete root.dataset.lightboxOpen;
   const link = links[currentIndex];
-  if (link?.id) history.replaceState(null, "", location.pathname + location.search);
+  if (link?.id && location.hash === `#${link.id}`) history.replaceState(null, "", location.pathname + location.search);
   if (zoomButton) setMagnified(false);
   link?.focus();
 });
