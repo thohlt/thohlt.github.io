@@ -19,7 +19,7 @@
   a,
   .theme-button {
     @include nav-item;
-    padding: var(--nav-item-padding);
+    padding: var(--nav-item-padding) var(--nav-item-padding-inline, var(--nav-item-padding));
   }
 
   .theme-button {
@@ -30,6 +30,7 @@
   }
 
   .home {
+    flex: none;
     margin-inline-end: auto;
 
     svg {
@@ -39,17 +40,74 @@
   }
 }
 
-.menu-item .icon {
-  display: none;
+.menu {
+  display: flex;
+  overflow-x: auto;
+  // Without it, Chrome does not scroll to a focused icon that is partly visible.
+  scroll-padding-inline: 1rem;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  > * {
+    flex: none;
+  }
+}
+
+.menu-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+@media not all and (min-width: $nav-full-padding) {
+  .site-header {
+    --nav-item-padding-inline: 0.375rem;
+  }
 }
 
 @media not all and (min-width: $nav-labels) {
-  .menu-item .icon {
-    display: block;
-  }
-
   .menu-label {
     @include visually-hidden;
+  }
+}
+
+@media (min-width: $nav-labels) {
+  .menu-item .icon {
+    display: none;
+  }
+}
+
+// Only runs while the menu overflows, so it fades just the edges that hide icons.
+@supports (animation-timeline: scroll()) {
+  @property --fade-start {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+  }
+
+  @property --fade-end {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+  }
+
+  .menu {
+    mask: linear-gradient(to right, transparent, #000 var(--fade-start) calc(100% - var(--fade-end)), transparent);
+    animation: menu-edges linear;
+    animation-timeline: scroll(self inline);
+  }
+
+  @keyframes menu-edges {
+    from {
+      --fade-end: 1rem;
+    }
+
+    to {
+      --fade-start: 1rem;
+    }
   }
 }
 
@@ -74,7 +132,7 @@
   border-start-end-radius: 0;
   position-anchor: --theme-button;
   inset-block-start: anchor(bottom);
-  inset-inline-end: anchor(right);
+  inset-inline-end: max(var(--gutter), anchor(right));
   align-content: start;
 
   &:popover-open {

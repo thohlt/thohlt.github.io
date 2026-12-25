@@ -1,0 +1,4 @@
+{% component linked_heading(text: string) %}
+{%- set id = text | slugify -%}
+<h2 id="{{ id }}"><a class="zola-anchor" href="#{{ id }}">{{ text }}</a></h2>
+{%- endcomponent linked_heading %}

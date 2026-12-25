@@ -2,7 +2,22 @@
   margin-block-start: 1rem;
 }
 
-.prose :target {
+// Fixed widths line up the columns of all tables on a page.
+.uses th:first-child {
+  inline-size: 7.125rem;
+}
+
+.favorites th:last-child {
+  inline-size: 7rem;
+}
+
+// Numbers of further parts: as a block, a link is as high as its line and easy to tap.
+.favorites a + a {
+  display: inline-block;
+  min-block-size: 1.5rem;
+}
+
+:is(.prose, .preview) :target {
   animation: target-highlight 2s ease-out;
 }
 

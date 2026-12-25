@@ -45,6 +45,16 @@ test("menu is placed by JavaScript without CSS anchor positioning", async ({ pag
   await expectMenuBelowButton(page);
 });
 
+test("menu stays on the screen when its button is partly scrolled away", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/");
+  await button(page).evaluate((element) => element.click());
+  await expect(menu(page)).toBeVisible();
+  const { left, right } = await box(menu(page));
+  expect(left).toBeGreaterThanOrEqual(0);
+  expect(right).toBeLessThanOrEqual(320);
+});
+
 test("menu works without the popover API", async ({ page }) => {
   await page.addInitScript(withoutPopover);
   await page.goto("/");

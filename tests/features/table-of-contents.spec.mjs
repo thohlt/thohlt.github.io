@@ -1,4 +1,4 @@
-import { POST, box, expect, scrollToEnd, skipWhereResizingHangs, test } from "../helpers.mjs";
+import { POST, box, expect, hiddenFocusFrame, scrollToEnd, skipWhereResizingHangs, test } from "../helpers.mjs";
 
 const SCREENS = {
   portrait: { width: 390, height: 700 },
@@ -38,6 +38,15 @@ for (const [name, viewport] of Object.entries(SCREENS)) {
     await openContents(page);
     const scroller = page.locator(viewport.width >= SIDEBAR_MIN_WIDTH ? ".toc" : ".toc details > ul");
     await expect.poll(async () => (await box(scroller)).bottom).toBeLessThanOrEqual(viewport.height);
+  });
+
+  test(`shows the whole focus frame of the title and the entries (${name})`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto(POST);
+    if (!(await openDetails(page).count())) await summary(page).press("Enter");
+    await expect(openDetails(page)).toHaveCount(1);
+    expect(await hiddenFocusFrame(summary(page))).toBe(0);
+    expect(await hiddenFocusFrame(links(page).first())).toBe(0);
   });
 
   test(`every entry leads to its section and is marked (${name})`, async ({ page }) => {

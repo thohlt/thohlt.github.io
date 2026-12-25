@@ -1,0 +1,7 @@
+{% component photo_image(file: string, alt: string, sizes: string, lazy: bool = false, high_priority: bool = false) %}
+{%- set webp = "photography/optimized/" ~ file | replace(from=".JPG", to=".WEBP") -%}
+{%- set source = webp if get_image_metadata(path=webp, allow_missing=true) else "photography/" ~ file -%}
+{%- set small = resize_image(path=source, width=480, op="fit_width", format="webp", quality=70) -%}
+{%- set medium = resize_image(path=source, width=960, op="fit_width", format="webp", quality=70) -%}
+<img src="{{ small.url | safe }}" srcset="{{ small.url | safe }} {{ small.width }}w, {{ medium.url | safe }} {{ medium.width }}w" sizes="{{ sizes }}" width="{{ small.width }}" height="{{ small.height }}" alt="{{ alt }}"{% if lazy %} loading="lazy"{% endif %}{% if high_priority %} fetchpriority="high"{% endif %} decoding="async">
+{%- endcomponent photo_image %}

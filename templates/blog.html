@@ -4,11 +4,7 @@
 <ol class="post-list" role="list">
   {%- for post in paginator.pages %}
   <li>
-    <article class="post-summary">
-      <h2><a href="{{ post.permalink | safe }}">{{ post.title }}</a></h2>
-      {{<post_meta date={post.date} reading_time={post.reading_time}/>}}
-      <p>{{ post.description }}</p>
-    </article>
+    {{<post_summary post={post} heading="h2"/>}}
   </li>
   {%- endfor %}
 </ol>

@@ -1,0 +1,7 @@
+{% component post_summary(post: map, heading: string) %}
+<article class="post-summary">
+  <{{ heading }}><a href="{{ post.permalink | safe }}">{{ post.title }}</a></{{ heading }}>
+  {{<post_meta date={post.date} reading_time={post.reading_time}/>}}
+  <p>{{ post.description }}</p>
+</article>
+{%- endcomponent post_summary %}

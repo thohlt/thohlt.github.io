@@ -101,7 +101,7 @@ test("images open full size without JavaScript and reserve their space", async (
 });
 
 test("external links have an icon", async ({ page }) => {
-  await page.goto("/");
+  await page.goto(POST);
   const link = page.locator('.prose a[rel~="external"]').first();
   expect(await styleOf(link, "mask-image", "::after") || await styleOf(link, "-webkit-mask-image", "::after")).toContain("svg");
   expect(parseFloat(await styleOf(link, "padding-inline-end", "::after"))).toBeGreaterThan(0);

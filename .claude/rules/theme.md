@@ -11,4 +11,4 @@ paths:
 - The choice is in `localStorage.theme` and `data-theme` on `<html>`, which sets `color-scheme`. "System" stores nothing. A script in `head.html` applies it before the first paint; the `theme-color` metas and other tabs follow.
 - Code blocks carry both highlighting themes as inline `light-dark()`; `<pre>` inherits `color-scheme` so the switch applies there too. Older browsers show code without colors.
 - The menu is a popover placed with `anchor()`. Without anchor positioning (before Safari 26) the script sets the insets, and without popovers it toggles `data-open`.
-- The header links come from `menu_items` in `site-header.html`. Below 30em they show icons, and the hidden label stays the accessible name.
+- The header links come from `menu_items` in `site-header.html`. Below 48em they show icons, and the hidden label stays the accessible name.

@@ -18,6 +18,10 @@ $page-edge: 1rem;
   // Reaches under the site header, so no seam shows while scrolling.
   border-image-outset: 0.25rem 100vmax 0;
 
+  :focus-visible {
+    outline-offset: -2px;
+  }
+
   summary {
     display: flex;
     align-items: center;

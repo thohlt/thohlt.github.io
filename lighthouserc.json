@@ -8,6 +8,8 @@
         "http://localhost:8080/blog/",
         "http://localhost:8080/blog/nixos-with-ext4-and-luks/",
         "http://localhost:8080/photography/",
+        "http://localhost:8080/uses/",
+        "http://localhost:8080/favorites/",
         "http://localhost:8080/search/?q=privacy"
       ],
       "numberOfRuns": 1

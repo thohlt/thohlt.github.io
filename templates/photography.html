@@ -51,22 +51,16 @@
   {%- set meta = get_image_metadata(path=webp, allow_missing=true) %}
   {%- if meta %}
     {%- set large = {"url": get_url(path=webp), "width": meta.width, "height": meta.height} %}
-    {%- set source = webp %}
   {%- else %}
-    {%- set source = "photography/" ~ photo.file %}
-    {%- set large = resize_image(path=source, width=2560, op="fit_width", format="webp", quality=75) %}
+    {%- set large = resize_image(path="photography/" ~ photo.file, width=2560, op="fit_width", format="webp", quality=75) %}
   {%- endif %}
-  {%- set small = resize_image(path=source, width=480, op="fit_width", format="webp", quality=70) %}
-  {%- set medium = resize_image(path=source, width=960, op="fit_width", format="webp", quality=70) %}
   {%- set label = photo.caption ~ ", " ~ photo.year %}
   <li data-country="{{ photo.caption | split(pat=', ') | last }}" data-year="{{ photo.year }}">
     <a id="{{ stem | replace(from='DSC', to='') }}" href="{{ large.url | safe }}"
       data-width="{{ large.width }}" data-height="{{ large.height }}"
       data-caption="{{ label }}" data-original="{{ config.extra.originals_url ~ photo.file }}">
-      <img src="{{ small.url | safe }}" srcset="{{ small.url | safe }} {{ small.width }}w, {{ medium.url | safe }} {{ medium.width }}w"
-        sizes="(min-width: 66rem) min(33vw, 30rem), (min-width: 43rem) 50vw, 100vw"
-        width="{{ small.width }}" height="{{ small.height }}" alt="{{ label }}"
-        {%- if loop.index > 3 %} loading="lazy"{% elif loop.first %} fetchpriority="high"{% endif %} decoding="async">
+      {{<photo_image file={photo.file} alt={label} lazy={loop.index > 3} high_priority={loop.first}
+        sizes="(min-width: 66rem) min(33vw, 30rem), (min-width: 43rem) 50vw, 100vw"/>}}
     </a>
   </li>
   {%- endfor %}

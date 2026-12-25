@@ -1,9 +1,30 @@
 {% extends "base.html" %}
 
 {% block content %}
+{%- set blog = get_section(path="blog/_index.md") %}
+{%- set gallery = get_page(path="photography/index.md") %}
 <div class="prose">
 {{ section.content | safe }}
 </div>
+<section class="preview">
+  {{<linked_heading text="Latest post"/>}}
+  <a class="preview-more" href="{{ blog.permalink | safe }}">All posts</a>
+  {{<post_summary post={blog.pages[0]} heading="h3"/>}}
+</section>
+<section class="preview">
+  {{<linked_heading text="Recent photos"/>}}
+  <a class="preview-more" href="{{ gallery.permalink | safe }}">All {{ gallery.extra.photos | length }} photos</a>
+  <ul class="recent-photos" role="list">
+    {%- for photo in gallery.extra.photos[-3:] | reverse %}
+    <li>
+      <a href="{{ gallery.permalink | safe }}#{{ photo.file | replace(from='DSC', to='') | replace(from='.JPG', to='') }}">
+        {{<photo_image file={photo.file} alt="" sizes={"(min-width: 40em) min(33vw, 19rem), 100vw" if loop.first else "(min-width: 40em) min(33vw, 19rem), 50vw"}/>}}
+        {{ photo.caption }}
+      </a>
+    </li>
+    {%- endfor %}
+  </ul>
+</section>
 {% endblock content %}
 
 {% block body_scripts %}

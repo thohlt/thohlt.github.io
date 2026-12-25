@@ -1,7 +1,6 @@
 +++
 title = "Legal notice"
 description = "Legal notice and contact details in accordance with German law."
-template = "legal-disclosure.html"
 +++
 
 Information according to §&nbsp;5 of the German Digital Services Act (<span lang="de">Digitale-Dienste-Gesetz</span>, DDG):
