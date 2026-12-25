@@ -81,16 +81,19 @@ const keepInListView = (link) => {
   if (offset < 0 || offset > scroller.clientHeight - link.offsetHeight) scroller.scrollTop += offset - scroller.clientHeight / 3;
 };
 
-const markSectionBeingRead = () => {
+const readingLine = () => {
   // On short screens a linked heading stops below the reading line.
   const scrollMargin = parseFloat(getComputedStyle(headings[0]).scrollMarginTop) || 0;
   // Near the end the last headings can't reach the line, so it moves down.
   const scrollLeft = document.documentElement.scrollHeight - innerHeight - scrollY;
-  const readingLine = Math.max(innerHeight * READING_LINE, scrollMargin + 1, innerHeight - scrollLeft);
+  return Math.max(innerHeight * READING_LINE, scrollMargin + 1, innerHeight - scrollLeft);
+};
+
+const lastLinkAbove = (line) => links.filter((_, index) => headings[index]?.getBoundingClientRect().top <= line).pop();
+
+const markSectionBeingRead = () => {
   if (picked && scrollY !== picked.scrollY) picked = undefined;
-  const link = picked
-    ? links[picked.index]
-    : links.filter((_, index) => headings[index]?.getBoundingClientRect().top <= readingLine).pop();
+  const link = picked ? links[picked.index] : lastLinkAbove(readingLine());
   if (link === currentLink) return;
 
   currentLink?.removeAttribute("aria-current");

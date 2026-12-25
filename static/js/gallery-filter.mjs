@@ -34,5 +34,4 @@ const applyFilter = () => {
 
 restoreFromUrl();
 filter.addEventListener("change", applyFilter);
-filter.addEventListener("submit", (event) => event.preventDefault());
 applyFilter();

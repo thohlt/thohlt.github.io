@@ -54,9 +54,11 @@ const updateDetails = (index, link) => {
     // Set with the href: html-validate rejects rel on a link without one.
     originalLink.rel = "external";
   }
+  // Read first: older browsers drop the focus as soon as the button is disabled.
+  const focused = document.activeElement;
   previousButton.disabled = index === 0;
   nextButton.disabled = index === links.length - 1;
-  if (document.activeElement?.disabled) closeButton.focus();
+  if (focused?.disabled) closeButton.focus();
 };
 
 const preloadNeighbours = (index, link, thumbnail) => {
@@ -229,7 +231,7 @@ dialog.addEventListener("click", (event) => {
 dialog.addEventListener("close", () => {
   delete root.dataset.lightboxOpen;
   const link = links[currentIndex];
-  if (link?.id) history.replaceState(null, "", location.pathname + location.search);
+  if (link?.id && location.hash === `#${link.id}`) history.replaceState(null, "", location.pathname + location.search);
   if (zoomButton) setMagnified(false);
   link?.focus();
 });

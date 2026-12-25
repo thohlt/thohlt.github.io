@@ -1,0 +1,18 @@
+---
+paths:
+  - "templates/**"
+  - "zola.toml"
+---
+
+# Templates (Zola 0.23, Tera v2)
+
+- Tera v2 is stricter than v1: a field of an undefined variable is an error, so use `page?.title or section?.title`, not `default()`. `base.html` also renders sections and the 404 page.
+- A child template can only override blocks its parent defines. There are no macros: reusable pieces are components in `templates/components/`, called as `{{<icon name="blog"/>}}` without an import.
+- `%+` is no date format here. ISO 8601 is `%Y-%m-%dT%H:%M:%S%:z`.
+- `head.html` inlines the CSS with `load_data` and strips the byte order mark grass puts in front of it.
+- `minify_html` stays off: it rewrites the CSS into range media queries, which break before Safari 16.4 and Chrome 104, and drops `border-image: none` and `type="submit"`.
+- Inline scripts only do what must happen before the first paint: theme and `data-js` (`head.html`), open contents on wide screens (`blog-post.html`), space for results (`search.html`), cover for photo links (`photography.html`).
+- Controls that need JavaScript are in the HTML from the start with the class `requires-js`, so nothing shifts. `no-js` marks their fallbacks.
+- `anchor-link.html` replaces Zola's heading anchor so the heading text stays the accessible name.
+- Links to other sites need `rel="external"` for their icon. Zola adds it in Markdown, templates set it by hand (not on links that are only an icon).
+- The sitemap leaves out `/page/1/`, which only redirects.
