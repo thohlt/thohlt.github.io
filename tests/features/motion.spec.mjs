@@ -4,9 +4,8 @@ const GALLERY = "/photography/";
 
 // Everything else makes the browser lay out or paint large parts of the page again for every frame.
 const CHEAP = ["transform", "opacity", "display", "overlay", "contentVisibility"];
-const CHEAP_IF_SMALL = ["clipPath", "strokeDasharray", "strokeDashoffset", "backgroundColor", "textDecorationColor", "borderTopColor", "borderRightColor", "borderBottomColor", "borderLeftColor"];
+const CHEAP_IF_SMALL = ["--tilt", "--size", "--waiting", "clipPath", "strokeDasharray", "strokeDashoffset", "backgroundColor", "textDecorationColor", "borderTopColor", "borderRightColor", "borderBottomColor", "borderLeftColor"];
 
-const title = (page) => page.locator(".typewriter");
 const photo = (page) => page.locator("#lightbox figure img:first-child");
 
 const animatedProperties = (page) => page.evaluate(() => {
@@ -48,46 +47,10 @@ const expectOnThumbnail = async (page, index) => {
   expect((await box(photo(page))).width / (await box(thumbnail)).width).toBeCloseTo(1, 1);
 };
 
-test("title of the home page is typed letter by letter", async ({ page, browser, browserName }) => {
-  test.skip(browserName === "webkit" && browser.version().startsWith("15."), "Safari 15 does not tell the style of an animated pseudo-element");
-  await page.goto("/");
-  await page.evaluate(() => document.fonts.ready);
-  const { stops, letters } = await title(page).evaluate((element) => {
-    const [animation] = document.getAnimations().filter(({ animationName }) => animationName === "typewriter");
-    animation.pause();
-    const { delay, duration } = animation.effect.getTiming();
-    const coverStops = new Set();
-    for (let time = 0; time < duration; time += 10) {
-      animation.currentTime = delay + time;
-      coverStops.add(new DOMMatrix(getComputedStyle(element, "::after").transform).m41);
-    }
-
-    const range = document.createRange();
-    range.setStart(element.firstChild, 0);
-    const letterEnds = [...element.textContent].map((_, index) => {
-      range.setEnd(element.firstChild, index + 1);
-      return range.getBoundingClientRect().right - element.getBoundingClientRect().left;
-    });
-    return { stops: [...coverStops], letters: [0, ...letterEnds] };
-  });
-  expect(stops).toHaveLength(letters.length);
-  for (const [index, end] of letters.entries()) expect(Math.abs(stops[index] - end)).toBeLessThan(2);
-});
-
-test("title of the home page is complete for screen readers from the start and uncovered at the end", async ({ page }) => {
-  await page.goto("/");
-  await expect(page.locator("h1")).toHaveText("Thilo Hohlt");
-  await page.evaluate(() => document.getAnimations().find(({ animationName }) => animationName === "typewriter")?.finish());
-  expect(await title(page).evaluate((element) => getComputedStyle(element, "::after").opacity)).toBe("0");
-});
-
-test("title and drawing wait while the browser prepares the page in the background", async ({ page }) => {
+test("drawings wait while the browser prepares the page in the background", async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(document, "prerendering", { value: true }));
-  await page.goto("/");
-  const states = () => title(page).evaluate((element) => [
-    getComputedStyle(element, "::after").animationPlayState,
-    getComputedStyle(document.querySelector(".doodle path")).animationPlayState,
-  ]);
+  await page.goto("/uses/");
+  const states = () => page.evaluate(() => [".doodle path", ".sketch path"].map((path) => getComputedStyle(document.querySelector(path)).animationPlayState.split(", ")[0]));
   expect(await states()).toEqual(["paused", "paused"]);
   await page.evaluate(() => document.dispatchEvent(new Event("prerenderingchange")));
   expect(await states()).toEqual(["running", "running"]);
@@ -340,19 +303,6 @@ for (const [name, path, selector, edges] of [["recent photo", "/", ".recent-phot
     }, edges);
     for (const [x, y] of points) {
       await page.mouse.move(0, 0);
-test("menu icons tilt under the pointer without turning into a blurry bitmap", async ({ page, hasTouch }) => {
-  test.skip(hasTouch, "needs a pointer that hovers");
-  await page.goto("/uses/");
-  test.skip(!(await page.evaluate(() => "registerProperty" in CSS)), "tilts at once in this browser");
-  await page.addStyleTag({ content: ".menu .icon { transition-duration: 60s !important }" });
-  const icon = page.locator(".theme-button .icon:visible");
-  await page.locator(".theme-button").hover();
-  // Chrome only draws an icon anew for each frame if the animated property is not the transform itself.
-  expect(await icon.evaluate((element) => element.getAnimations().map(({ transitionProperty }) => transitionProperty))).toEqual(["--tilt"]);
-  await icon.evaluate((element) => element.getAnimations().forEach((animation) => animation.finish()));
-  await expect(icon).toHaveCSS("transform", /^matrix\(0\.99/);
-});
-
       await animationsDone(page);
       await page.mouse.move(x, y);
       expect(await element.evaluate((target) => target.matches(":hover"))).toBe(true);
@@ -388,6 +338,19 @@ test("page fades to the other theme, but switches at once with reduced motion", 
   expect(await chooseDark()).toBe(canFade ? 1 : 0);
   await page.emulateMedia({ reducedMotion: "reduce" });
   expect(await chooseDark()).toBe(0);
+});
+
+test("menu icons tilt under the pointer without turning into a blurry bitmap", async ({ page, hasTouch }) => {
+  test.skip(hasTouch, "needs a pointer that hovers");
+  await page.goto("/uses/");
+  test.skip(!(await page.evaluate(() => "registerProperty" in CSS)), "tilts at once in this browser");
+  await page.addStyleTag({ content: ".menu .icon { transition-duration: 60s !important }" });
+  const icon = page.locator(".theme-button .icon:visible");
+  await page.locator(".theme-button").hover();
+  // Chrome only draws an icon anew for each frame if the animated property is not the transform itself.
+  expect(await icon.evaluate((element) => element.getAnimations().map(({ transitionProperty }) => transitionProperty))).toEqual(["--tilt"]);
+  await icon.evaluate((element) => element.getAnimations().forEach((animation) => animation.finish()));
+  await expect(icon).toHaveCSS("transform", /^matrix\(0\.99/);
 });
 
 test("icons shrink while pressed", async ({ page }) => {

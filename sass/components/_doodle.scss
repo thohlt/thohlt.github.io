@@ -75,13 +75,53 @@
   block-size: 3.15rem;
 }
 
-// The pen follows the scrolling.
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
+@media (prefers-reduced-motion: no-preference) {
+  // Drawn once the one in the header is complete.
+  .sketch path {
+    animation: draw 0.25s ease-out backwards;
+
+    @for $stroke from 1 through 12 {
+      &:nth-child(#{$stroke}) {
+        animation-delay: #{1.5 + 0.06 * ($stroke - 1)}s;
+      }
+    }
+  }
+
+  // Further down, the pen also follows the scrolling: the one that is behind decides.
+  @supports (animation-timeline: view()) {
+    @property --waiting {
+      syntax: "<number>";
+      inherits: false;
+      initial-value: 0;
+    }
+
+    @property --below {
+      syntax: "<number>";
+      inherits: false;
+      initial-value: 0;
+    }
+
     .sketch path {
-      animation: draw linear both;
-      animation-timeline: view();
-      animation-range: entry 50% cover 25%;
+      --missing: max(var(--waiting), var(--below));
+
+      stroke-dasharray: 1;
+      stroke-dashoffset: var(--missing);
+      opacity: calc(100 * (1 - var(--missing)));
+      animation: wait 0.25s ease-out backwards, scroll-into-view linear both;
+      animation-timeline: auto, view();
+      animation-range: normal, entry 50% cover 25%;
+    }
+
+    @keyframes wait {
+      from {
+        --waiting: 1;
+      }
+    }
+
+    @keyframes scroll-into-view {
+      from {
+        --below: 1;
+      }
     }
   }
 }

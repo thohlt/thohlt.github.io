@@ -31,7 +31,7 @@
 
 :root[data-prerendering] {
   .doodle path,
-  .typewriter::after {
+  .sketch path {
     animation-play-state: paused;
   }
 }

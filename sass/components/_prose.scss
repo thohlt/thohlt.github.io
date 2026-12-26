@@ -31,20 +31,28 @@
   }
 }
 
-// Underlined by hand, a bit differently each time.
+// Underlined by hand. Neighbors take from different lists, so no two alike follow each other.
 :is(.prose, .preview) > h2 {
-  &::after {
-    @include pen(list.nth($underlines, 1));
-    display: block;
-    inline-size: 4.75rem;
-    block-size: 0.5625rem;
-    margin-block-start: 0.125rem;
+  position: relative;
+  padding-block-end: 0.8125rem;
+
+  > .zola-anchor::after {
+    @include pen;
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline-start: 0;
+    block-size: 0.6875rem;
   }
 
-  @for $index from 2 through 3 {
-    &:nth-of-type(3n + #{$index})::after {
-      -webkit-mask-image: list.nth($underlines, $index);
-      mask-image: list.nth($underlines, $index);
+  @each $position, $underlines in (odd: $underlines-odd, even: $underlines-even) {
+    @for $index from 1 through list.length($underlines) {
+      &:nth-of-type(#{$position}) > [data-pen="#{$index - 1}"]::after {
+        $underline: list.nth($underlines, $index);
+
+        inline-size: list.nth($underline, 1) * 0.0625rem;
+        -webkit-mask-image: list.nth($underline, 2);
+        mask-image: list.nth($underline, 2);
+      }
     }
   }
 }

@@ -86,6 +86,51 @@ for (const path of ["/uses/", "/favorites/"]) {
   });
 }
 
+for (const path of ["/uses/", "/favorites/"]) {
+  test(`small drawings of ${path} start when the one in the header is complete`, async ({ page }) => {
+    await page.goto(path);
+    const [end, start] = await page.evaluate(() => {
+      const seconds = (value) => parseFloat(value.split(", ")[0]);
+      const strokes = (selector) => [...document.querySelectorAll(selector)].map((stroke) => getComputedStyle(stroke));
+      return [
+        Math.max(...strokes(".doodle path").map(({ animationDelay, animationDuration }) => seconds(animationDelay) + seconds(animationDuration))),
+        Math.min(...strokes(".sketch path").map(({ animationDelay }) => seconds(animationDelay))),
+      ];
+    });
+    expect(start).toBeGreaterThanOrEqual(end);
+    expect(start - end).toBeLessThan(0.6);
+  });
+}
+
+test("small drawings further down appear and disappear with the scrolling", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto("/uses/");
+  test.skip(!(await page.evaluate(() => CSS.supports("animation-timeline: view()"))), "draws all of them at the start in this browser");
+  await page.evaluate(() => document.getAnimations().forEach((animation) => animation.timeline === document.timeline && animation.finish()));
+  const stroke = page.locator(".sketch").last().locator("path").first();
+  await expect(stroke).toHaveCSS("opacity", "0");
+  await page.locator(".sketch").last().evaluate((sketch) => sketch.scrollIntoView({ block: "center" }));
+  await expect(stroke).toHaveCSS("opacity", "1");
+  await expect(stroke).toHaveCSS("stroke-dashoffset", /^0(px|%)?$/);
+  await page.evaluate(() => scrollTo(0, 0));
+  await expect(stroke).toHaveCSS("opacity", "0");
+});
+
+test("underlines of the headings vary, and no two alike follow each other", async ({ page }) => {
+  const seen = new Set();
+  for (const path of paths) {
+    await page.goto(path);
+    const lines = await page.locator(":is(.prose, .preview) > h2 > a").evaluateAll((links) => links.map((link) => {
+      const style = getComputedStyle(link, "::after");
+      return style.getPropertyValue("mask-image") || style.getPropertyValue("-webkit-mask-image");
+    }));
+    expect(lines.filter((line) => !line.includes("svg"))).toEqual([]);
+    expect(lines.filter((line, index) => line === lines[index - 1]), path).toEqual([]);
+    for (const line of lines) seen.add(line);
+  }
+  expect(seen.size).toBeGreaterThanOrEqual(6);
+});
+
 test("strokes are drawn one after the other", async ({ page }) => {
   for (const path of paths) {
     await page.goto(path);

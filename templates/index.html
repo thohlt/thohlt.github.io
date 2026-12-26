@@ -1,7 +1,5 @@
 {% extends "base.html" %}
 
-{% block header %}<span class="typewriter">{{ config.title }}</span>{% endblock header %}
-
 {% block content %}
 {%- set blog = get_section(path="blog/_index.md") %}
 {%- set gallery = get_page(path="photography/index.md") %}

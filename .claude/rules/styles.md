@@ -20,7 +20,7 @@ paths:
 - `_feedback.scss` animates hover and press for all links and buttons.
 - Firefox and Safari have no `overlay`, so a transition of a closing dialog or popover is cut off. The viewer closes after its animation (`data-closing`), and the theme menu plays one after it left the top layer.
 - Browsers without a feature skip the animation. Nothing may depend on one having run.
-- A page that Chrome prerenders plays its CSS animations before anyone sees them. The typewriter and the drawings wait for `prerenderingchange` (`data-prerendering`).
+- A page that Chrome prerenders plays its CSS animations before anyone sees them. The drawings wait for `prerenderingchange` (`data-prerendering`).
 - `@starting-style` also applies when a page loads, so it leaves out what is open from the start.
 - Firefox applies the `@starting-style` of a `::backdrop` again when its transition is switched on later, so `data-opened-by-link` stays until the viewer closes.
 - `transform: rotate()` turns an element away from the pointer at its edge. `askew` and the links to other posts hold the hover with a pseudo-element that stays in place.
@@ -29,7 +29,7 @@ paths:
 
 ## Hand-drawn details
 
-- `abstracts/_pen.scss` has the pen strokes (underlines, circle, bar), as masks in the current color. `abstracts/_print.scss` has the white frame and the tilt of photos.
+- `abstracts/_pen.scss` has the pen strokes (underlines, circle, bar), as masks in the link color. A heading gets its underline by the length of its id (`data-pen`), from one list if it is odd in the order and from another if it is even. `abstracts/_print.scss` has the white frame and the tilt of photos.
 - The tilt is on the list item, not on the link, so the viewer can read it and the link's frame and icon turn with it.
 
 ## Fallbacks for older browsers
