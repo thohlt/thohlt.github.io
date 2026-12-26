@@ -13,6 +13,7 @@ Details about one part of the site are in `.claude/rules/`, which load when you 
 
 ## How to work
 
+- Work as fast as possible without losing accuracy; usage and cost do not matter. Start as many subagents as help, without asking, and run independent parts at the same time. Do not split work where that would be slower, and never let two agents edit the same file at once.
 - Look up how to build a feature well before building it: MDN, web.dev, the WHATWG, W3C and WCAG documents, Can I use and Baseline. Copy the approach of very reliable sites, not of blog posts.
 - Fix causes, not symptoms. For a bug, write the test that fails first, then fix it, and look for the same mistake elsewhere.
 - Every behavior a visitor could notice breaking has a test, added in the same change (see `.claude/rules/testing.md`).
