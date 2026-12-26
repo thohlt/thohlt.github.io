@@ -3,6 +3,9 @@ import { devices } from "@playwright/test";
 
 const { ENGINES = "chromium,firefox,webkit", SITE_URL, CI } = process.env;
 
+// Without a graphics card, WebKit otherwise emulates one, which takes a third longer.
+process.env.WEBKIT_SKIA_ENABLE_CPU_RENDERING = "1";
+
 const projects = [
   { name: "chrome-desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } },
   { name: "chrome-android", use: devices["Pixel 7"] ?? devices["Pixel 5"] },

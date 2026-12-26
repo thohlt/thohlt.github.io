@@ -13,7 +13,8 @@ paths:
 - Checks give the same result every time. A test that passes only on the retry is a bug: find out why, and never hide it with a wait or a skip.
 - "All checks" sums up the jobs of `ci.yml`. Add a new job to its `needs`.
 - Whatever a check can enforce belongs in a check, not in these instructions.
-- Keep the whole run under about 6 minutes: run jobs in parallel, build once, and share the result.
+- Keep the checks of a pull request under 5 minutes: run jobs in parallel, build once, and share the result. When the slowest browser job takes over 3 minutes, split its engine into one more shard.
+- GitHub runs 20 jobs at a time for the whole account, CodeQL included. One run uses 18 to 20, so more shards than that only wait.
 
 ## Security
 
@@ -29,3 +30,4 @@ paths:
 - No images from Docker Hub: it limits the shared runners, which made deploys fail.
 - In Playwright's Docker images `npx` runs as the owner of the mounted folder, so `HOME` must be writable or old Firefox hangs.
 - `gh-pages` is replaced on every deploy. Never edit it by hand.
+- Screenshots are compared with half as many workers as cores. With one per core, the same page sometimes renders a little differently.

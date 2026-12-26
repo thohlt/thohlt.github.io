@@ -74,7 +74,7 @@ jobs:
         working-directory: tests
         run: |
           npm ci
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps --only-shell chromium
 
       - name: Wait until this version is live
         env:
