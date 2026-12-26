@@ -1,4 +1,5 @@
 @use "../abstracts/mixins" as *;
+@use "../abstracts/pen" as *;
 
 .post-list > li + li {
   margin-block-start: 2rem;
@@ -43,6 +44,12 @@
   }
 
   span {
-    border: var(--border);
+    position: relative;
+
+    &::before {
+      @include pen($circle);
+      position: absolute;
+      inset: 0;
+    }
   }
 }

@@ -1,6 +1,6 @@
-@use "sass:list";
 @use "../abstracts/breakpoints" as *;
 @use "../abstracts/mixins" as *;
+@use "../abstracts/print" as *;
 
 .preview {
   display: grid;
@@ -34,11 +34,19 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
+  li {
+    @include askew;
+  }
+
   a {
+    @include print(0.375rem);
     display: grid;
-    gap: 0.375rem;
+    block-size: 100%;
     font-size: 0.875rem;
-    color: var(--color-text-muted);
+    line-height: 2;
+    text-align: center;
+    color: var(--color-print-text);
+    background-color: var(--color-print);
     text-decoration: none;
 
     &:hover {
@@ -50,36 +58,5 @@
     inline-size: 100%;
     aspect-ratio: 3 / 2;
     object-fit: cover;
-    border-radius: var(--radius);
-  }
-}
-
-// Like prints on a table; the one under the pointer straightens up.
-.recent-photos {
-  $tilts: -1.2deg, 1deg, -0.8deg;
-
-  a {
-    @include hold-hover(0.5rem);
-  }
-
-  img {
-    border: 0.375rem solid #fafaf8;
-    box-shadow: 0 1px 0.25rem var(--color-shadow);
-  }
-
-  @for $photo from 1 through 3 {
-    li:nth-child(#{$photo}) img {
-      transform: rotate(list.nth($tilts, $photo));
-    }
-  }
-
-  li a:is(:hover, :focus-visible) img {
-    transform: none;
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .recent-photos img {
-    transition: transform 0.2s ease-out;
   }
 }

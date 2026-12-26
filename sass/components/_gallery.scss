@@ -1,4 +1,5 @@
 @use "../abstracts/mixins" as *;
+@use "../abstracts/print" as *;
 
 .gallery-filter {
   display: flex;
@@ -29,15 +30,46 @@
 .gallery {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-  gap: 1rem;
+  gap: 1.75rem 1.5rem;
+
+  // Like a board of prints, some taped and some pinned.
+  > li {
+    @include askew;
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset-block-start: -0.75rem;
+      inset-inline-start: calc(50% - 2.5rem);
+      z-index: 1;
+      inline-size: 5rem;
+      block-size: 1.5rem;
+      background-color: var(--color-tape);
+      transform: rotate(-2deg);
+      pointer-events: none;
+    }
+
+    &:nth-child(4n + 2)::before {
+      transform: rotate(3deg);
+    }
+
+    &:nth-child(5n + 3)::before {
+      inset-block-start: -0.25rem;
+      inset-inline-start: calc(50% - 0.5rem);
+      inline-size: 1rem;
+      block-size: 1rem;
+      background: radial-gradient(circle at 35% 30%, rgb(255 255 255 / 70%), transparent 45%) var(--color-pin);
+      border-radius: 50%;
+      box-shadow: 0.125rem 0.25rem 0.2rem var(--color-shadow);
+      transform: none;
+    }
+  }
 
   a {
     position: relative;
     display: block;
     block-size: 100%;
-    overflow: hidden;
-    border: var(--border);
-    border-radius: var(--radius);
+    @include print(0.5rem);
 
     &::before {
       // Not `content: url()`, which sits on the baseline, off centre.

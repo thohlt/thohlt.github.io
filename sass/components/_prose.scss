@@ -1,3 +1,6 @@
+@use "sass:list";
+@use "../abstracts/pen" as *;
+
 :where(.prose > * + *) {
   margin-block-start: 1rem;
 }
@@ -25,6 +28,24 @@
   from {
     background-color: var(--color-highlight);
     box-shadow: 0 0 0 0.5rem var(--color-highlight);
+  }
+}
+
+// Underlined by hand, a bit differently each time.
+:is(.prose, .preview) > h2 {
+  &::after {
+    @include pen(list.nth($underlines, 1));
+    display: block;
+    inline-size: 4.75rem;
+    block-size: 0.5625rem;
+    margin-block-start: 0.125rem;
+  }
+
+  @for $index from 2 through 3 {
+    &:nth-of-type(3n + #{$index})::after {
+      -webkit-mask-image: list.nth($underlines, $index);
+      mask-image: list.nth($underlines, $index);
+    }
   }
 }
 
