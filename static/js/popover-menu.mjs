@@ -30,14 +30,15 @@ export const setUpMenu = (button, menu, insetsFor) => {
 
   if (hasPopover) {
     const needsPlacing = !CSS.supports("anchor-name: --a");
-    const finishOpening = () => {
-      if (menu.matches(":popover-open")) menu.getAnimations().forEach((animation) => animation.finish());
+    const endOpening = () => {
+      // Not finish(), which Safari 26.0 ignores then.
+      if (menu.matches(":popover-open")) menu.getAnimations().forEach((animation) => animation.cancel());
     };
     const follow = (open) => {
       if (needsPlacing) place(open);
       menu.toggleAttribute("data-closing", !open);
       button.toggleAttribute("data-active", open);
-      if (open) setTimeout(finishOpening, LATEST_END);
+      if (open) setTimeout(endOpening, LATEST_END);
     };
     menu.addEventListener("beforetoggle", ({ newState }) => follow(newState === "open"));
     menu.addEventListener("animationend", () => menu.removeAttribute("data-closing"));
