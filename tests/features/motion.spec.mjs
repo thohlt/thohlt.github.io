@@ -515,9 +515,9 @@ for (const [name, [path, act]] of Object.entries(actions)) {
     await recordShifts(page);
     await act(page);
     for (const property of await animatedProperties(page)) expect([...CHEAP, ...CHEAP_IF_SMALL]).toContain(property);
-    await expect.poll(() => animatedProperties(page)).toEqual([]);
+    await animationsDone(page);
     await page.keyboard.press("Escape");
-    await expect.poll(() => animatedProperties(page)).toEqual([]);
+    await animationsDone(page);
     expect(await page.evaluate(() => window.shifts)).toBe(0);
   });
 }
@@ -527,7 +527,7 @@ for (const [name, [path, act]] of Object.entries(listChanges)) {
     await page.goto(path);
     await act(page);
     for (const property of await animatedProperties(page)) expect([...CHEAP, ...CHEAP_IF_SMALL]).toContain(property);
-    await expect.poll(() => animatedProperties(page)).toEqual([]);
+    await animationsDone(page);
   });
 }
 
