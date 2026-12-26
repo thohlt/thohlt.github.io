@@ -30,6 +30,7 @@
 }
 
 :root[data-prerendering] {
+  .title-line,
   .doodle path,
   .sketch path {
     animation-play-state: paused;

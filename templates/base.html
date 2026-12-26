@@ -28,6 +28,7 @@
     {%- if page?.date %}
     {{<post_meta date={page.date} reading_time={page.reading_time}/>}}
     {%- endif %}
+    {{<title_line shape={(current_title ~ description) | length % 8}/>}}
     {{<doodle name={doodle}/>}}
   </header>
   <div class="container content{% block container_class %}{% endblock container_class %}">

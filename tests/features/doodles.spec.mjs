@@ -2,16 +2,18 @@ import { POST, box, expect, test } from "../helpers.mjs";
 import { paths } from "../site.mjs";
 
 const drawing = (page) => page.locator(".page-header .doodle");
+const line = (page) => page.locator(".page-header .title-line");
 
 // Points along the lines, and the lines of text they must not touch, on the screen.
 const measure = (page) => page.evaluate(() => {
-  const points = [...document.querySelectorAll(".doodle path")].flatMap((path) => {
+  const points = [...document.querySelectorAll(".page-header path")].flatMap((path) => {
+    const { left } = path.ownerSVGElement.getBoundingClientRect();
     const matrix = path.getScreenCTM();
     const length = path.getTotalLength();
-    return Array.from({ length: 101 }, (_, step) => {
-      const point = path.getPointAtLength((length * step) / 100).matrixTransform(matrix);
+    return Array.from({ length: 401 }, (_, step) => {
+      const point = path.getPointAtLength((length * step) / 400).matrixTransform(matrix);
       return { x: point.x, y: point.y };
-    });
+    }).filter(({ x }) => x >= left);
   });
   const texts = [...document.querySelectorAll(".page-header, .page-header :not(svg, svg *)")].flatMap(({ childNodes }) => [...childNodes]).flatMap((node) => {
     if (node.nodeType !== Node.TEXT_NODE || !node.data.trim()) return [];
@@ -38,6 +40,35 @@ for (const width of [360, 390, 820, 1440]) {
   });
 }
 
+for (const width of [320, 390, 820, 1440, 2560]) {
+  test(`line under the title reaches from its start to the drawing (${width}px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/uses/");
+    const ends = await page.evaluate(() => {
+      const [stroke, ground] = [".title-line path", ".doodle path"].map((selector) => document.querySelector(selector));
+      const pointAt = (path, length) => path.getPointAtLength(length).matrixTransform(path.getScreenCTM());
+      const header = document.querySelector(".page-header").getBoundingClientRect();
+      const visible = document.querySelector(".title-line").getBoundingClientRect();
+      const next = ground.getBoundingClientRect().width ? pointAt(ground, 0) : { x: header.right, y: null };
+      const [start, end] = [pointAt(stroke, 0), pointAt(stroke, stroke.getTotalLength())];
+      return { start: start.x, visible: visible.left, header: header.left, end: end.x, next: next.x, step: next.y === null ? 0 : end.y - next.y };
+    });
+    expect(ends.visible).toBeCloseTo(ends.header, 0);
+    expect(ends.start).toBeLessThanOrEqual(ends.header);
+    expect(Math.abs(ends.end - ends.next)).toBeLessThan(4);
+    expect(Math.abs(ends.step)).toBeLessThan(0.5);
+  });
+}
+
+test("lines under the titles vary from page to page", async ({ page }) => {
+  const seen = new Set();
+  for (const path of paths) {
+    await page.goto(path);
+    seen.add(await line(page).locator("path").getAttribute("d"));
+  }
+  expect(seen.size).toBeGreaterThanOrEqual(6);
+});
+
 test("drawing makes room for the title on very small screens", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/404.html");
@@ -46,8 +77,10 @@ test("drawing makes room for the title on very small screens", async ({ page }) 
 
 test("drawing is decoration, hidden from screen readers and never in the way of a click", async ({ page }) => {
   await page.goto(POST);
-  await expect(drawing(page)).toHaveAttribute("aria-hidden", "true");
-  await expect(drawing(page)).toHaveCSS("pointer-events", "none");
+  for (const part of [line(page), drawing(page)]) {
+    await expect(part).toHaveAttribute("aria-hidden", "true");
+    await expect(part).toHaveCSS("pointer-events", "none");
+  }
 });
 
 test("sections have different drawings, in the color that marks their menu entry", async ({ page }) => {
@@ -55,11 +88,11 @@ test("sections have different drawings, in the color that marks their menu entry
   const sections = ["/blog/", "/photography/", "/uses/", "/favorites/"];
   for (const path of sections) {
     await page.goto(path);
-    const [line, accent] = await page.evaluate(() => [
+    const [mark, accent] = await page.evaluate(() => [
       getComputedStyle(document.querySelector('.menu [aria-current="page"]')).borderBottomColor,
       getComputedStyle(document.querySelector(".doodle .accent")).stroke,
     ]);
-    expect(accent).toBe(line);
+    expect(accent).toBe(mark);
     seen.add(await drawing(page).locator("path").first().getAttribute("d"));
   }
   expect(seen.size).toBe(sections.length);
@@ -137,7 +170,7 @@ test("underlines of the headings vary, and no two alike follow each other", asyn
 test("strokes are drawn one after the other", async ({ page }) => {
   for (const path of paths) {
     await page.goto(path);
-    const starts = await drawing(page).locator("path").evaluateAll((strokes) => strokes.map((stroke) => parseFloat(getComputedStyle(stroke).animationDelay)));
+    const starts = await page.locator(".page-header :is(.title-line, .doodle path)").evaluateAll((strokes) => strokes.map((stroke) => parseFloat(getComputedStyle(stroke).animationDelay)));
     expect(starts, path).toEqual([...new Set(starts)].sort((a, b) => a - b));
   }
 });
@@ -145,5 +178,6 @@ test("strokes are drawn one after the other", async ({ page }) => {
 test("drawing is complete at once with reduced motion", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
+  await expect(line(page)).toHaveCSS("clip-path", "none");
   await expect(drawing(page).locator("path").first()).toHaveCSS("stroke-dasharray", "none");
 });
