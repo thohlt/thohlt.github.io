@@ -109,7 +109,7 @@ test("external links have an icon", async ({ page }) => {
   expect(unmarked).toBe(0);
 });
 
-test("page title fits above its lines on a phone", async ({ page }) => {
+test("page title fits above its line on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await page.goto(POST);
   const [title, header] = [await box(page.locator("h1")), await box(page.locator(".page-header"))];

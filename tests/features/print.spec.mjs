@@ -3,7 +3,7 @@ import { POST, POST_WITH_IMAGES, expect, styleOf, test } from "../helpers.mjs";
 test("print leaves out the drawings", async ({ page }) => {
   await page.goto("/uses/");
   await page.emulateMedia({ media: "print" });
-  for (const selector of [".doodle", ".sketch"]) await expect(page.locator(selector).first()).toBeHidden();
+  for (const selector of [".title-line", ".doodle", ".sketch"]) await expect(page.locator(selector).first()).toBeHidden();
 });
 
 test("quotes keep their bar in print, where browsers leave out backgrounds", async ({ page }) => {

@@ -15,6 +15,7 @@ paths:
 - Controls that need JavaScript are in the HTML from the start with the class `requires-js`, so nothing shifts. `no-js` marks their fallbacks.
 - `base.html` cuts the host out of all links and images (`own_host`), so `zola serve` also works through a tunnel or in the local network. Canonical, Open Graph and JSON-LD addresses keep it. In scripts, use the path only.
 - Every page has a one-line drawing in its header: `extra.doodle` names it, `doodle.html` has the paths; those with the class `accent` get the link color. `sketch.html` has the small ones beside headings, called in Markdown right before the heading. Paths need `pathLength="1"` to be drawn in, and end at the ground line. `doodles.spec.mjs` checks that no drawing touches the title.
+- `title-line.html` has eight lines that lead from the title to that drawing. A page gets one by the length of its title and description. They are drawn to the left from `M2 73`, where every drawing starts, and cut off at the title: where common screens cut (150 to 245, 420 to 430 and 490 to 545 units from the end), leave out loops and zigzags. These are at most 11 units high, or they touch the title.
 - `anchor-link.html` replaces Zola's heading anchor so the heading text stays the accessible name.
 - Links to other sites need `rel="external"` for their icon. Zola adds it in Markdown, templates set it by hand (not on links that are only an icon).
 - The sitemap leaves out `/page/1/`, which only redirects.

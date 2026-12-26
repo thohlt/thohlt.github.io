@@ -50,10 +50,10 @@ const expectOnThumbnail = async (page, index) => {
 test("drawings wait while the browser prepares the page in the background", async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(document, "prerendering", { value: true }));
   await page.goto("/uses/");
-  const states = () => page.evaluate(() => [".doodle path", ".sketch path"].map((path) => getComputedStyle(document.querySelector(path)).animationPlayState.split(", ")[0]));
-  expect(await states()).toEqual(["paused", "paused"]);
+  const states = () => page.evaluate(() => [".title-line", ".doodle path", ".sketch path"].map((path) => getComputedStyle(document.querySelector(path)).animationPlayState.split(", ")[0]));
+  expect(await states()).toEqual(["paused", "paused", "paused"]);
   await page.evaluate(() => document.dispatchEvent(new Event("prerenderingchange")));
-  expect(await states()).toEqual(["running", "running"]);
+  expect(await states()).toEqual(["running", "running", "running"]);
 });
 
 test("photo grows from its thumbnail and shrinks back to it", async ({ page }) => {
@@ -515,9 +515,9 @@ for (const [name, [path, act]] of Object.entries(actions)) {
     await recordShifts(page);
     await act(page);
     for (const property of await animatedProperties(page)) expect([...CHEAP, ...CHEAP_IF_SMALL]).toContain(property);
-    await expect.poll(() => animatedProperties(page)).toEqual([]);
+    await animationsDone(page);
     await page.keyboard.press("Escape");
-    await expect.poll(() => animatedProperties(page)).toEqual([]);
+    await animationsDone(page);
     expect(await page.evaluate(() => window.shifts)).toBe(0);
   });
 }
@@ -527,7 +527,7 @@ for (const [name, [path, act]] of Object.entries(listChanges)) {
     await page.goto(path);
     await act(page);
     for (const property of await animatedProperties(page)) expect([...CHEAP, ...CHEAP_IF_SMALL]).toContain(property);
-    await expect.poll(() => animatedProperties(page)).toEqual([]);
+    await animationsDone(page);
   });
 }
 
