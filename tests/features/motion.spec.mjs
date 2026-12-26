@@ -208,10 +208,7 @@ const openTwoCountries = async (page) => {
   await second.scrollIntoViewIfNeeded();
   await page.mouse.move(0, 0);
   // Picked by hand, the filter would scroll the page back up first.
-  const choose = (country) => page.locator('select[name="country"]').evaluate((select, value) => {
-    select.value = value;
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-  }, country);
+  const choose = (country) => page.locator(`[data-filter="country"] [value="${country}"]`).evaluate((choice) => choice.click());
   return { first, second, choose, countries };
 };
 
@@ -251,19 +248,26 @@ test("search results that stay move to their new place, and new ones fade in", a
   expect(distance(await middleOf(entry), before)).toBeLessThan(2);
 });
 
-test("theme menu fades out", async ({ page }) => {
-  await page.goto("/uses/");
-  test.skip(!(await page.evaluate(() => "popover" in HTMLElement.prototype)), "closes without animation in this browser");
-  await page.addStyleTag({ content: ".theme-menu { animation-duration: 60s !important }" });
-  await page.locator(".theme-button").click();
-  const menu = page.locator(".theme-menu");
-  await expect(menu).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.locator(".theme-button")).toBeFocused();
-  await expect(menu).toBeVisible();
-  await menu.evaluate((element) => element.getAnimations().forEach((animation) => animation.finish()));
-  await expect(menu).toBeHidden();
-});
+for (const [name, path, buttonClass, menuId] of [["theme menu", "/uses/", ".theme-button", "#theme-menu"], ["country filter", GALLERY, ".filter-button", "#country-menu"]]) {
+  test(`${name} fades out where it was`, async ({ page }) => {
+    await page.goto(path);
+    test.skip(!(await page.evaluate(() => "popover" in HTMLElement.prototype)), "closes without animation in this browser");
+    await page.addStyleTag({ content: ".popover-menu { animation-duration: 60s !important }" });
+    await page.locator(buttonClass).click();
+    const menu = page.locator(menuId);
+    await expect(menu).toBeVisible();
+    await animationsDone(page);
+    const { left, top } = await box(menu);
+    await page.keyboard.press("Escape");
+    await expect(page.locator(buttonClass)).toBeFocused();
+    await expect(menu).toBeVisible();
+    const closing = await box(menu);
+    expect(Math.abs(closing.left - left)).toBeLessThan(1);
+    expect(Math.abs(closing.top - top)).toBeLessThan(2);
+    await menu.evaluate((element) => element.getAnimations().forEach((animation) => animation.finish()));
+    await expect(menu).toBeHidden();
+  });
+}
 
 test("image zoomed while it opens stays on the screen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
@@ -336,6 +340,19 @@ for (const [name, path, selector, edges] of [["recent photo", "/", ".recent-phot
     }, edges);
     for (const [x, y] of points) {
       await page.mouse.move(0, 0);
+test("menu icons tilt under the pointer without turning into a blurry bitmap", async ({ page, hasTouch }) => {
+  test.skip(hasTouch, "needs a pointer that hovers");
+  await page.goto("/uses/");
+  test.skip(!(await page.evaluate(() => "registerProperty" in CSS)), "tilts at once in this browser");
+  await page.addStyleTag({ content: ".menu .icon { transition-duration: 60s !important }" });
+  const icon = page.locator(".theme-button .icon:visible");
+  await page.locator(".theme-button").hover();
+  // Chrome only draws an icon anew for each frame if the animated property is not the transform itself.
+  expect(await icon.evaluate((element) => element.getAnimations().map(({ transitionProperty }) => transitionProperty))).toEqual(["--tilt"]);
+  await icon.evaluate((element) => element.getAnimations().forEach((animation) => animation.finish()));
+  await expect(icon).toHaveCSS("transform", /^matrix\(0\.99/);
+});
+
       await animationsDone(page);
       await page.mouse.move(x, y);
       expect(await element.evaluate((target) => target.matches(":hover"))).toBe(true);
@@ -490,7 +507,7 @@ const actions = {
 
 // They move the page on purpose, right after an input.
 const listChanges = {
-  "country filter": [GALLERY, (page) => page.locator('select[name="country"]').selectOption({ index: 1 })],
+  "country filter": [GALLERY, (page) => page.locator('[data-filter="country"] [value]').nth(1).evaluate((choice) => choice.click())],
   "search results": ["/search/", async (page) => {
     await page.locator("#search-input").fill("privacy");
     await expect(page.locator(".search-results > li").first()).toBeVisible();

@@ -209,7 +209,7 @@ test("photos of the gallery and the arrows change their look without a fade", as
   await openPhoto(page);
   const fading = await page.evaluate(() => [...document.querySelectorAll(".gallery a, .gallery a *, .lightbox-nav *")].filter((element) => {
     const { transitionProperty, transitionDuration, animationName } = getComputedStyle(element);
-    const onlyMoves = transitionProperty === "transform" || (element.matches(".gallery a") && !/opacity|filter|all/.test(transitionProperty));
+    const onlyMoves = ["transform", "--tilt, --size"].includes(transitionProperty) || (element.matches(".gallery a") && !/opacity|filter|all/.test(transitionProperty));
     return (transitionDuration !== "0s" && !onlyMoves) || animationName !== "none";
   }).length);
   expect(fading).toBe(0);

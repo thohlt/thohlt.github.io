@@ -14,4 +14,4 @@ paths:
 - Use `setAttribute("aria-…")`: supported Firefox versions lack `element.ariaLabel`. ESLint flags most other missing features.
 - Announce changes that are only visible, such as "Copied", in an element with `role="status"`.
 - `fuse-<version>.min.mjs` is the `fuse.basic.min.mjs` build from npm, updated by hand together with its references in `search.html` and `search.mjs`.
-- `motion.mjs` is shared by the filter and the search. Imports get no cache-busting hash, so an old copy may meet a new importer for a few minutes: keep the names and meaning of its exports.
+- `motion.mjs` and `popover-menu.mjs` are shared by several modules. Imports get no cache-busting hash, so an old copy may meet a new importer for a few minutes: keep the names and meaning of their exports.

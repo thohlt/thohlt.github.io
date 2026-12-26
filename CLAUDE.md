@@ -48,7 +48,7 @@ Everything is American English: "recognize", "toward", "gray", "email", dates li
 
 ## Decisions by Thilo, not to be undone
 
-- Hand-drawn details give the site its personality: a line drawing in the header of every page, small ones beside the headings of Uses and Favorites, pen strokes under headings, and photos that hang askew like prints on a board. It still has to look professional.
+- Hand-drawn details give the site its personality: a line drawing in the header of every page, small ones beside the headings of Uses and Favorites, pen strokes under headings, and photos that hang askew like prints taped to a board, without pins. It still has to look professional.
 - One accent color, the link color, for the current menu entry and the drawings. Borders are gray.
 - Animations are subtle and short. What opens with one also closes with one, wherever the browser can. Paging, the filter and the search results move too. No smooth scrolling anywhere.
 - The header has plain links and no hamburger menu. Larger screens show the names without icons. Phones show only the icons, and where they do not fit, they scroll while the logo stays.

@@ -6,6 +6,7 @@ paths:
   - "templates/components/lightbox.html"
   - "static/js/lightbox.mjs"
   - "static/js/gallery-filter.mjs"
+  - "templates/components/filter.html"
   - "static/js/motion.mjs"
   - "sass/components/_gallery.scss"
   - "sass/components/_lightbox.scss"
@@ -19,6 +20,11 @@ paths:
 - Add a photo: copy the JPG to `static/photography/`, run `./optimize-images.sh`, append an `[[extra.photos]]` entry to `content/photography/index.md`. The last entry shows first. The extension stays uppercase `.JPG`.
 - Originals and WebPs are in Git LFS. The originals are not published (Pages allows 1 GB); the viewer links to them on `media.githubusercontent.com`, which shows them in the browser (raw links and release assets would download). That works once the commit is on `main`, and each view counts against 10 GiB of free LFS bandwidth a month.
 - Country is the part of `caption` after the last comma.
+
+## Filter (`gallery-filter.mjs`)
+
+- The choices submit the form until the module runs, so an early pick arrives in the address and is not lost.
+- Without anchor positioning the menu is placed from the page while it is in the top layer, and from `.filter` while it fades out or where there are no popovers.
 
 ## Viewer (`lightbox.mjs`, also for images in posts)
 

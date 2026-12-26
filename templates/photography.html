@@ -23,23 +23,9 @@
 <p class="gallery-note no-js">JavaScript is off, so each photo opens on its own page and the country and year filter is not available.</p>
 
 <form class="gallery-filter requires-js">
-  <label>Country
-    <select name="country">
-      <option value="">All countries</option>
-      {%- for country in countries %}
-      <option value="{{ country }}">{{ country }}</option>
-      {%- endfor %}
-    </select>
-  </label>
+  {{<filter name="country" label="Country" all="All countries" choices={countries}/>}}
   {%- if years | length > 1 %}
-  <label>Year
-    <select name="year">
-      <option value="">All years</option>
-      {%- for year in years %}
-      <option value="{{ year }}">{{ year }}</option>
-      {%- endfor %}
-    </select>
-  </label>
+  {{<filter name="year" label="Year" all="All years" choices={years}/>}}
   {%- endif %}
   <p class="gallery-count" role="status"></p>
 </form>

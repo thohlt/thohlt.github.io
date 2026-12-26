@@ -74,13 +74,6 @@ thead tr {
   border-block-end: var(--border);
 }
 
-select {
-  padding: 0.25rem 0.5rem;
-  background-color: var(--color-bg);
-  border: var(--border);
-  border-radius: var(--radius);
-}
-
 mark {
   color: var(--color-text);
   background-color: var(--color-highlight);

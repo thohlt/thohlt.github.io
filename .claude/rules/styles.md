@@ -24,7 +24,8 @@ paths:
 - `@starting-style` also applies when a page loads, so it leaves out what is open from the start.
 - Firefox applies the `@starting-style` of a `::backdrop` again when its transition is switched on later, so `data-opened-by-link` stays until the viewer closes.
 - `transform: rotate()` turns an element away from the pointer at its edge. `askew` and the links to other posts hold the hover with a pseudo-element that stays in place.
-- If the title of the home page changes, `$letter-ends` in `_typewriter.scss` needs new values.
+- Chrome moves a transitioned `transform` as a bitmap, which blurs thin lines. Icons in links and buttons are turned with `--tilt` and `--size` instead, which are registered and drawn anew for each frame.
+- The small drawings beside headings have two animations at once, by time and by scrolling. The one that is behind decides, so nothing jumps.
 
 ## Hand-drawn details
 
