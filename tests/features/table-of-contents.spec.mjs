@@ -1,4 +1,4 @@
-import { POST, box, expect, hiddenFocusFrame, scrollToEnd, skipWhereResizingHangs, test } from "../helpers.mjs";
+import { POST, animationsDone, box, expect, hiddenFocusFrame, scrollToEnd, skipWhereResizingHangs, test } from "../helpers.mjs";
 
 const SCREENS = {
   portrait: { width: 390, height: 700 },
@@ -45,6 +45,7 @@ for (const [name, viewport] of Object.entries(SCREENS)) {
     await page.goto(POST);
     if (!(await openDetails(page).count())) await summary(page).press("Enter");
     await expect(openDetails(page)).toHaveCount(1);
+    await animationsDone(page);
     expect(await hiddenFocusFrame(summary(page))).toBe(0);
     expect(await hiddenFocusFrame(links(page).first())).toBe(0);
   });

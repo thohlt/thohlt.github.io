@@ -1,0 +1,37 @@
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+
+  // The new page fades in over the old one, so what they share does not flicker.
+  ::view-transition-old(root) {
+    animation: none;
+  }
+
+  ::view-transition-group(root) {
+    animation-duration: 0.2s;
+  }
+
+  ::view-transition-new(root) {
+    animation: page-fade-in 0.2s ease-out;
+    mix-blend-mode: normal;
+  }
+
+  // Taps already count while the page fades in.
+  ::view-transition {
+    pointer-events: none;
+  }
+}
+
+@keyframes page-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+:root[data-prerendering] {
+  .doodle path,
+  .sketch path {
+    animation-play-state: paused;
+  }
+}

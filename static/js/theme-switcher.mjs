@@ -1,3 +1,5 @@
+import { setUpMenu } from "./popover-menu.mjs";
+
 const STORAGE_KEY = "theme";
 const DEFAULT_THEME = "system";
 
@@ -5,7 +7,6 @@ const root = document.documentElement;
 const button = document.querySelector(".theme-button");
 const menu = document.getElementById("theme-menu");
 const choices = [...menu.querySelectorAll("[data-theme-choice]")];
-const hasPopover = "popover" in HTMLElement.prototype;
 const themeColorMetas = document.querySelectorAll('meta[name="theme-color"]');
 
 const savedTheme = () => root.dataset.theme ?? DEFAULT_THEME;
@@ -34,37 +35,25 @@ const applyTheme = (theme) => {
   for (const meta of themeColorMetas) meta.media = browserColorMedia(theme, meta.dataset.scheme);
 };
 
+// The whole page fades, with the styles of _page-transition.scss.
+const withFade = (change) => {
+  if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) change();
+  else document.startViewTransition(change);
+};
+
 const chooseTheme = (theme) => {
   saveTheme(theme);
-  applyTheme(theme);
-  if (hasPopover) menu.hidePopover();
-  else toggleMenu(false);
-  button.focus();
+  withFade(() => {
+    applyTheme(theme);
+    closeMenu();
+    button.focus();
+  });
 };
 
-const focusPressedChoice = () => menu.querySelector('[aria-pressed="true"]')?.focus();
-
-const moveFocusWithArrows = (event) => {
-  const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
-  if (!step) return;
-  event.preventDefault();
-  choices[(choices.indexOf(document.activeElement) + step + choices.length) % choices.length].focus();
-};
-
-// For browsers without CSS anchor positioning (Safari before 26).
-const placeBelowButton = () => {
-  const { bottom, right } = button.getBoundingClientRect();
-  menu.style.insetBlockStart = `${bottom}px`;
-  menu.style.insetInlineEnd = `max(var(--gutter), ${root.clientWidth - right}px)`;
-};
-
-// Without the popover API (before Chrome 114, Firefox 125, Safari 17).
-const toggleMenu = (open = !menu.hasAttribute("data-open")) => {
-  if (open) placeBelowButton();
-  menu.toggleAttribute("data-open", open);
-  button.setAttribute("aria-expanded", String(open));
-  if (open) focusPressedChoice();
-};
+const closeMenu = setUpMenu(button, menu, ({ bottom, right }) => ({
+  insetBlockStart: `${bottom}px`,
+  insetInlineEnd: `max(var(--gutter), ${root.clientWidth - right}px)`,
+}));
 
 const syncWithOtherTabs = (event) => {
   if (event.key === STORAGE_KEY) applyTheme(event.newValue ?? DEFAULT_THEME);
@@ -73,24 +62,6 @@ const syncWithOtherTabs = (event) => {
 for (const choice of choices) {
   choice.addEventListener("click", () => chooseTheme(choice.dataset.themeChoice));
 }
-if (hasPopover) {
-  if (!CSS.supports("anchor-name: --a")) {
-    menu.addEventListener("beforetoggle", (event) => event.newState === "open" && placeBelowButton());
-  }
-  menu.addEventListener("toggle", (event) => event.newState === "open" && focusPressedChoice());
-} else {
-  button.setAttribute("aria-expanded", "false");
-  button.addEventListener("click", () => toggleMenu());
-  document.addEventListener("click", ({ target }) => {
-    if (!button.contains(target) && !menu.contains(target)) toggleMenu(false);
-  });
-  document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || !menu.hasAttribute("data-open")) return;
-    toggleMenu(false);
-    button.focus();
-  });
-}
-menu.addEventListener("keydown", moveFocusWithArrows);
 addEventListener("storage", syncWithOtherTabs);
 
 applyTheme(savedTheme());

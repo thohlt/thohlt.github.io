@@ -38,7 +38,7 @@ Everything is American English: "recognize", "toward", "gray", "email", dates li
 
 ## Commands
 
-- `zola serve`: local server with live reload (`--drafts` shows drafts)
+- `zola serve`: local server with live reload (`--drafts` shows drafts), also through a tunnel
 - `zola build --base-url http://localhost:8080`: build into `public/`, which the tests use. The first build takes about 10 s for the thumbnails.
 - `npm ci --prefix tests`: once
 - `npm run lint --prefix tests`: ESLint and Stylelint
@@ -48,7 +48,9 @@ Everything is American English: "recognize", "toward", "gray", "email", dates li
 
 ## Decisions by Thilo, not to be undone
 
-- No fades or animations on the photography page, and no smooth scrolling anywhere.
+- Hand-drawn details give the site its personality: a line drawing in the header of every page, small ones beside the headings of Uses and Favorites, pen strokes under headings, and photos that hang askew like prints taped to a board, without pins. It still has to look professional.
+- One accent color, the link color, for the current menu entry and the drawings. Borders are gray.
+- Animations are subtle and short. What opens with one also closes with one, wherever the browser can. Paging, the filter and the search results move too. No typewriter on the home page, and no smooth scrolling anywhere.
 - The header has plain links and no hamburger menu. Larger screens show the names without icons. Phones show only the icons, and where they do not fit, they scroll while the logo stays.
 - Uses and Favorites have plain tables in the style of the other pages, without explanations, cards or pictures. On Favorites the title takes the width and the year stands at the right edge. The computer parts keep their full product names.
 - A photo under the pointer dims and shows a white icon on a dark round chip without a border.

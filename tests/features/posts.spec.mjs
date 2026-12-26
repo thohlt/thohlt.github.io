@@ -115,3 +115,11 @@ test("page title fits above its lines on a phone", async ({ page }) => {
   const [title, header] = [await box(page.locator("h1")), await box(page.locator(".page-header"))];
   expect(title.right).toBeLessThanOrEqual(header.right);
 });
+
+test("pen strokes stay visible in high contrast mode", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.goto(POST_WITH_IMAGES);
+  test.skip(!(await page.evaluate(() => matchMedia("(forced-colors: active)").matches)), "this test browser has no high contrast mode");
+  const bar = await styleOf(page.locator("blockquote").first(), "background-color", "::before");
+  expect(bar).not.toBe(await styleOf(page.locator("body"), "background-color"));
+});

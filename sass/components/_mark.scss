@@ -1,8 +1,11 @@
 // Text highlighter for articles: <mark> is yellow, <mark class="blue"> etc. pick another colour.
 .prose mark {
-  padding-inline: 0.25em;
-  background-color: var(--color-mark-yellow);
-  border-radius: var(--radius);
+  --mark: var(--color-mark-yellow);
+
+  padding-inline: 0.3em;
+  // A marker starts and ends at a slant, and never quite straight.
+  background: linear-gradient(100deg, transparent 0.15em, var(--mark) 0.2em calc(100% - 0.2em), transparent calc(100% - 0.15em));
+  border-radius: 0.8em 0.3em 0.9em 0.4em / 0.3em 0.7em 0.35em 0.6em;
   // Every line of a wrapped highlight gets its own padding and corners.
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
@@ -12,7 +15,7 @@
 
   @each $name in ("orange", "red", "pink", "purple", "blue", "teal", "green") {
     &.#{$name} {
-      background-color: var(--color-mark-#{$name});
+      --mark: var(--color-mark-#{$name});
     }
   }
 

@@ -128,50 +128,18 @@
 // anchor() insets, not position-area, which Safari 26.0 stretched to full height.
 // Without anchor positioning, theme-switcher.mjs sets the insets.
 .theme-menu {
-  @include popover-panel;
   border-start-end-radius: 0;
   position-anchor: --theme-button;
   inset-block-start: anchor(bottom);
   inset-inline-end: max(var(--gutter), anchor(right));
-  align-content: start;
-
-  &:popover-open {
-    display: grid;
-  }
-
-  button {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.5rem 1rem 0.5rem 0.5rem;
-    background: none;
-    border: none;
-    border-radius: var(--radius);
-    cursor: pointer;
-
-    &:hover {
-      background-color: var(--color-bg-hover);
-    }
-
-    &[aria-pressed="true"] {
-      font-weight: bold;
-      color: var(--color-link);
-    }
-  }
 }
 
-// Without the popover API, theme-switcher.mjs sets data-open.
-@supports not selector(:popover-open) {
-  .theme-menu {
-    position: fixed;
-    z-index: 20;
-
-    &:not([data-open]) {
-      display: none;
-    }
-
-    &[data-open] {
-      display: grid;
+@media (prefers-reduced-motion: no-preference) {
+  // The button has the focus after a choice, but not when the page loads.
+  .theme-button:focus .icon {
+    @starting-style {
+      --tilt: -90deg;
+      --size: 0.5;
     }
   }
 }

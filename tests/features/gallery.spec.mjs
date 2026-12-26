@@ -1,10 +1,22 @@
-import { expect, styleOf, test } from "../helpers.mjs";
+import { animationsDone, box, expect, styleOf, test } from "../helpers.mjs";
 
 const GALLERY = "/photography/";
 
 const items = (page) => page.locator(".gallery > li");
 const visibleItems = (page) => page.locator(".gallery > li:not([hidden])");
-const filterBy = (page, name) => page.locator(`select[name="${name}"]`);
+const filterButton = (page, name) => page.locator(`[data-filter="${name}"] .filter-button`);
+const menu = (page) => page.locator("#country-menu");
+const choices = (page) => page.locator("#country-menu button");
+const pressed = (page) => page.locator('#country-menu [aria-pressed="true"]');
+
+const pick = async (page, index) => {
+  await filterButton(page, "country").click();
+  await expect(menu(page)).toBeVisible();
+  // Playwright scrolls the page when it has to retry a click on something that still moves.
+  await animationsDone(page);
+  await choices(page).nth(index).click();
+  await expect(menu(page)).toBeHidden();
+};
 const count = (page) => page.locator(".gallery-count");
 
 test("shows every photo once, with a description and reserved space", async ({ page }) => {
@@ -25,8 +37,10 @@ test("shows every photo once, with a description and reserved space", async ({ p
 test("country filter shows only that country and keeps it in the address", async ({ page }) => {
   await page.goto(GALLERY);
   const total = await items(page).count();
-  const country = await filterBy(page, "country").locator("option").nth(1).getAttribute("value");
-  await filterBy(page, "country").selectOption(country);
+  const country = await choices(page).nth(1).getAttribute("value");
+  await pick(page, 1);
+  await expect(filterButton(page, "country")).toHaveText(country);
+  await expect(filterButton(page, "country")).toBeFocused();
 
   const countries = await visibleItems(page).evaluateAll((all) => [...new Set(all.map(({ dataset }) => dataset.country))]);
   expect(countries).toEqual([country]);
@@ -34,15 +48,17 @@ test("country filter shows only that country and keeps it in the address", async
   expect(new URL(page.url()).searchParams.get("country")).toBe(country);
 
   await page.reload();
-  await expect(filterBy(page, "country")).toHaveValue(country);
-  await filterBy(page, "country").selectOption("");
+  await expect(filterButton(page, "country")).toHaveText(country);
+  await expect(pressed(page)).toHaveText(country);
+  await expect(pressed(page)).toHaveCount(1);
+  await pick(page, 0);
   await expect(visibleItems(page)).toHaveCount(total);
   expect(new URL(page.url()).search).toBe("");
 });
 
 test("viewer pages through the filtered photos only", async ({ page }) => {
   await page.goto(GALLERY);
-  await filterBy(page, "country").selectOption({ index: 1 });
+  await pick(page, 1);
   const visible = await visibleItems(page).count();
   await visibleItems(page).first().locator("a").click();
   await expect(page.locator(".lightbox-position")).toHaveText(`1 of ${visible}`);
@@ -50,15 +66,112 @@ test("viewer pages through the filtered photos only", async ({ page }) => {
 
 test("unknown filter values in the address are ignored", async ({ page }) => {
   await page.goto(`${GALLERY}?country=Atlantis`);
-  await expect(filterBy(page, "country")).toHaveValue("");
+  await expect(filterButton(page, "country")).toHaveText("All countries");
   await expect(visibleItems(page)).toHaveCount(await items(page).count());
 });
 
 test("year filter is offered only when there is more than one year", async ({ page }) => {
   await page.goto(GALLERY);
   const years = await items(page).evaluateAll((all) => [...new Set(all.map(({ dataset }) => dataset.year))]);
-  await expect(filterBy(page, "year")).toHaveCount(years.length > 1 ? 1 : 0);
+  await expect(filterButton(page, "year")).toHaveCount(years.length > 1 ? 1 : 0);
 });
+
+test("keyboard opens the filter, moves through the countries and closes it with Escape", async ({ page }) => {
+  await page.goto(GALLERY);
+  await filterButton(page, "country").focus();
+  await page.keyboard.press("Enter");
+  await expect(choices(page).first()).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(choices(page).nth(1)).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  await expect(choices(page).last()).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu(page)).toBeHidden();
+  await expect(filterButton(page, "country")).toBeFocused();
+  await expect(visibleItems(page)).toHaveCount(await items(page).count());
+});
+
+const holdBack = async (page, module) => {
+  let release;
+  const released = new Promise((resolve) => { release = resolve; });
+  await page.route(module, async (route) => {
+    await released;
+    await route.continue();
+  });
+  return release;
+};
+
+test("country picked before the script has loaded is kept", async ({ page }) => {
+  const release = await holdBack(page, /gallery-filter/);
+  await page.goto(GALLERY, { waitUntil: "commit" });
+  const country = await choices(page).nth(1).getAttribute("value");
+  // Not every supported browser can open the menu without the script.
+  await choices(page).nth(1).evaluate((choice) => choice.click());
+  await page.waitForURL(`**${GALLERY}?country=${country}`, { waitUntil: "commit" });
+  release();
+  await expect(filterButton(page, "country")).toHaveText(country);
+  await expect(count(page)).toHaveText(/^Showing/);
+});
+
+test("filter opened before the script has loaded works like one opened later", async ({ page }) => {
+  const release = await holdBack(page, /gallery-filter/);
+  await page.goto(GALLERY, { waitUntil: "commit" });
+  test.skip(!await page.evaluate(() => "popover" in HTMLElement.prototype), "needs the script to open");
+  // Safari draws nothing before the script has loaded, so a real click would wait for it.
+  await filterButton(page, "country").evaluate((button) => button.click());
+  await expect(menu(page)).toBeVisible();
+  release();
+  await expect(filterButton(page, "country")).toHaveAttribute("data-active", "");
+  await expect(pressed(page)).toBeFocused();
+});
+
+const withoutAnchors = () => {
+  const { supports } = CSS;
+  CSS.supports = (...query) => !query.join().includes("anchor-name") && supports.apply(CSS, query);
+};
+
+for (const [name, prepare] of [["with CSS anchor positioning", () => {}], ["placed by JavaScript", withoutAnchors]]) {
+  test(`filter opens right below its button and stays there while the page scrolls (${name})`, async ({ page }) => {
+    await page.addInitScript(prepare);
+    await page.setViewportSize({ width: 390, height: 600 });
+    await page.goto(GALLERY);
+    await page.evaluate(() => scrollTo(0, 40));
+    await filterButton(page, "country").click();
+    await expect(menu(page)).toBeVisible();
+    await animationsDone(page);
+    const expectBelowButton = async () => {
+      const [button, panel] = [await box(filterButton(page, "country")), await box(menu(page))];
+      expect(Math.abs(panel.top - button.bottom)).toBeLessThanOrEqual(1);
+      expect(Math.abs(panel.left - button.left)).toBeLessThanOrEqual(1);
+      expect(panel.right).toBeLessThanOrEqual(390);
+    };
+    await expectBelowButton();
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)); }));
+    await expectBelowButton();
+  });
+
+  test(`filter fades out where it was, even if the content contains its layout (${name})`, async ({ page }) => {
+    await page.addInitScript(prepare);
+    await page.goto(GALLERY);
+    // Older browsers do this for container queries.
+    await page.addStyleTag({ content: ".content { contain: layout; } .popover-menu[data-closing] { animation-play-state: paused !important; }" });
+    await filterButton(page, "country").click();
+    await expect(menu(page)).toBeVisible();
+    await animationsDone(page);
+    const open = await box(menu(page));
+    await page.keyboard.press("Escape");
+    const closing = await menu(page).evaluate((element) => {
+      element.toggleAttribute("data-closing", true);
+      element.toggleAttribute("data-open", true);
+      return element.getBoundingClientRect().toJSON();
+    });
+    expect(Math.abs(closing.left - open.left)).toBeLessThanOrEqual(1);
+    expect(Math.abs(closing.top - open.top)).toBeLessThanOrEqual(1);
+    expect(Math.abs(closing.width - open.width)).toBeLessThanOrEqual(1);
+  });
+}
 
 test("photo under the pointer is dimmed at once and shows the expand icon", async ({ page }) => {
   await page.goto(GALLERY);

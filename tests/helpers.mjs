@@ -44,6 +44,15 @@ export const hiddenFocusFrame = (locator) => locator.evaluate((element) => {
   return Math.max(0, Math.round(hidden));
 });
 
+export const animationsDone = async (page) => {
+  // In Firefox, animations inside closed details never start.
+  await page.waitForFunction(() => document.getAnimations().every(({ timeline, playState, effect }) => (
+    timeline !== document.timeline || playState !== "running" || effect.target.closest("details:not([open])")
+  )));
+  // Safari shows the end of an animation only with the next frame.
+  await page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(resolve); }));
+};
+
 export const scrollToEnd = (page) => page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
 
 export const styleOf = (locator, property, pseudoElement) => locator.evaluate(

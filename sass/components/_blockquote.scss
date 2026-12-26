@@ -1,16 +1,27 @@
+@use "../abstracts/pen" as *;
+
 blockquote {
+  position: relative;
   padding: 1rem;
   background-color: var(--color-bg-footer);
-  border-inline-start: var(--underline) solid var(--color-link);
-  border-start-end-radius: var(--radius);
-  border-end-end-radius: var(--radius);
+  border-radius: var(--radius);
+
+  &::before {
+    @include pen($bar);
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: -0.125rem;
+    inline-size: 0.5rem;
+  }
 
   // Nested quotes: only the bar.
   blockquote {
     padding-block: 0;
     background: none;
-    border-color: var(--color-border);
-    border-radius: 0;
+
+    &::before {
+      background-color: var(--color-border);
+    }
   }
 }
 

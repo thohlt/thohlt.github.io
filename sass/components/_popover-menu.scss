@@ -1,0 +1,73 @@
+@use "../abstracts/mixins" as *;
+
+// A button opens it to pick one of several choices: the theme or a filter.
+.popover-menu {
+  @include popover-panel;
+  align-content: start;
+
+  &:popover-open {
+    display: grid;
+  }
+
+  button {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem 0.5rem 0.5rem;
+    background: none;
+    border: none;
+    border-radius: var(--radius);
+    cursor: pointer;
+
+    &:hover {
+      background-color: var(--color-bg-hover);
+    }
+
+    &[aria-pressed="true"] {
+      font-weight: bold;
+      color: var(--color-link);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .popover-menu:popover-open {
+    transition: opacity 0.15s ease-out, transform 0.15s ease-out;
+
+    @starting-style {
+      opacity: 0;
+      transform: translateY(-0.5rem);
+    }
+  }
+
+  // Set by popover-menu.mjs: a transition would end in Firefox and Safari when the menu leaves the top layer.
+  .popover-menu[data-closing]:not(:popover-open) {
+    display: grid;
+    z-index: 20;
+    pointer-events: none;
+    animation: menu-close 0.15s ease-out;
+  }
+}
+
+@keyframes menu-close {
+  to {
+    opacity: 0;
+    transform: translateY(-0.5rem);
+  }
+}
+
+// Without the popover API, popover-menu.mjs sets data-open.
+@supports not selector(:popover-open) {
+  .popover-menu {
+    position: fixed;
+    z-index: 20;
+
+    &:not([data-open]) {
+      display: none;
+    }
+
+    &[data-open] {
+      display: grid;
+    }
+  }
+}

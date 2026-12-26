@@ -1,4 +1,16 @@
-import { POST, expect, styleOf, test } from "../helpers.mjs";
+import { POST, POST_WITH_IMAGES, expect, styleOf, test } from "../helpers.mjs";
+
+test("print leaves out the drawings", async ({ page }) => {
+  await page.goto("/uses/");
+  await page.emulateMedia({ media: "print" });
+  for (const selector of [".doodle", ".sketch"]) await expect(page.locator(selector).first()).toBeHidden();
+});
+
+test("quotes keep their bar in print, where browsers leave out backgrounds", async ({ page }) => {
+  await page.goto(POST_WITH_IMAGES);
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator("blockquote").first()).not.toHaveCSS("border-left-width", "0px");
+});
 
 test("print shows only the text, in black on white, with link addresses", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });

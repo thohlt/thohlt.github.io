@@ -11,6 +11,7 @@ paths:
 - Without JavaScript nothing would close the list after a pick, so there it is a static, open list.
 - The bar's background is a `border-image` that reaches 0.25rem under the header, because a gap showed on tablets. It neither scrolls nor clips the list.
 - Near the top of the page the contents start lower than where they stick, so `--toc-list-top` follows the scroll position. A height from the sticky position alone hid the last entries.
+- The list opens and closes with a `clip-path`, so its entries stay in place. Safari 26.0 closes it at once. The corners of the turning arrow reach out of the sidebar, which must not scroll sideways for it.
 - On short screens (phone in landscape) opening a list that does not fit scrolls the bar to its sticky position first.
 - The current section is the last heading above a line at 25% of the screen. The line lies below a linked heading's stop on short screens, and moves to the bottom near the end of the page, so every section can become current. A picked entry stays current until the page scrolls.
 - This stays in JavaScript: `:target-current` is Chromium-only and not exposed to screen readers.

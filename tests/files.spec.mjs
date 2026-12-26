@@ -64,6 +64,16 @@ test("photo originals are not published, and the site stays below half of the 1 
   expect(files.reduce((sum, file) => sum + statSync(file).size, 0)).toBeLessThan(500 * 1024 ** 2);
 });
 
+test("links and images leave out the host, but addresses for search engines keep it", () => {
+  for (const path of paths.filter((candidate) => candidate !== "/404.html")) {
+    const html = read(`${path}index.html`);
+    const host = html.match(/property="og:image" content="(https?:\/\/[^/]+)/)[1];
+    const full = html.split("\n").filter((line) => !line.includes('rel="canonical"')).join("\n").match(new RegExp(`(?:href|src|srcset)="[^"]*${host}/[^"]*"`, "g"));
+    expect(full, path).toBeNull();
+    expect(html, path).toContain(`<link rel="canonical" href="${host}${path}">`);
+  }
+});
+
 test("pages stay small", () => {
   for (const path of paths) {
     const html = read(path.endsWith("/") ? `${path}index.html` : path);

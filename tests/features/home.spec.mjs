@@ -1,4 +1,4 @@
-import { POST, box, expect, styleOf, test } from "../helpers.mjs";
+import { POST, expect, styleOf, test } from "../helpers.mjs";
 
 const photos = (page) => page.locator(".recent-photos a");
 
@@ -42,7 +42,8 @@ for (const [name, width, isStacked] of [["on phones the first photo is above the
   test(name, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await page.goto("/");
-    const [first, second, third] = [await box(photos(page).nth(0)), await box(photos(page).nth(1)), await box(photos(page).nth(2))];
+    // Their bounding boxes also depend on how far each one is turned.
+    const [first, second, third] = await page.locator(".recent-photos li").evaluateAll((all) => all.map(({ offsetTop: top, offsetHeight: height }) => ({ top, bottom: top + height })));
     expect(second.top >= first.bottom).toBe(isStacked);
     expect(third.top).toBe(second.top);
   });

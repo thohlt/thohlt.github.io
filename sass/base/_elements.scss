@@ -15,7 +15,7 @@ a {
   color: var(--color-link);
 
   &:hover {
-    text-decoration: none;
+    text-decoration-color: transparent;
   }
 }
 
@@ -72,13 +72,6 @@ td {
 tr:not(:last-child),
 thead tr {
   border-block-end: var(--border);
-}
-
-select {
-  padding: 0.25rem 0.5rem;
-  background-color: var(--color-bg);
-  border: var(--border);
-  border-radius: var(--radius);
 }
 
 mark {

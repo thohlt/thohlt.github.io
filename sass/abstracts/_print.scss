@@ -1,0 +1,38 @@
+@use "sass:list";
+
+$tilts: -1.4deg, 1.1deg, -0.6deg, 1.5deg, -1.1deg, 0.7deg, -1.7deg;
+
+// A photo print with a white frame.
+@mixin print($frame) {
+  border: $frame solid var(--color-print);
+  border-radius: 0.125rem;
+  box-shadow: 0 1px 0.3rem var(--color-shadow);
+}
+
+// Children lie askew, each a bit differently. The one under the pointer straightens up.
+@mixin askew {
+  position: relative;
+  isolation: isolate;
+
+  @for $index from 1 through list.length($tilts) {
+    &:nth-child(#{list.length($tilts)}n + #{$index}) {
+      transform: rotate(list.nth($tilts, $index));
+    }
+  }
+
+  &:is(:hover, :focus-within) {
+    transform: none;
+  }
+
+  // Straightened, it could slip away from a pointer at its edge and flicker.
+  &:hover::after {
+    content: "";
+    position: absolute;
+    inset: -0.5rem;
+    z-index: -1;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: transform 0.2s ease-out;
+  }
+}
