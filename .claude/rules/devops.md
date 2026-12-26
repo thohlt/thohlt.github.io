@@ -30,4 +30,5 @@ paths:
 - No images from Docker Hub: it limits the shared runners, which made deploys fail.
 - In Playwright's Docker images `npx` runs as the owner of the mounted folder, so `HOME` must be writable or old Firefox hangs.
 - `gh-pages` is replaced on every deploy. Never edit it by hand.
+- One browser test at a time per processor. With more, GitHub's machines took longer and three tests passed only on the retry.
 - Screenshots are compared with half as many workers as cores. With one per core, the same page sometimes renders a little differently.
