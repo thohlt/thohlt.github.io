@@ -21,7 +21,8 @@ export default {
   outputDir: "results",
   fullyParallel: true,
   forbidOnly: Boolean(CI),
-  workers: CI ? cpus().length : undefined,
+  // The tests wait a lot, so more of them than processors keep the machine busy.
+  workers: CI ? cpus().length * 1.5 : undefined,
   retries: CI ? 1 : 0,
   maxFailures: CI ? 10 : 0,
   reporter: CI ? [["github"], ["list"], ["html", { open: "never", outputFolder: "report" }]] : "list",

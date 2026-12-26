@@ -43,7 +43,7 @@ jobs:
           ./actionlint
 
   build:
-    name: Build and validate
+    name: Build
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -64,15 +64,6 @@ jobs:
             [ -f "static/photography/$file" ] || { echo "::error::Missing static/photography/$file"; status=1; }
           done < <(grep -oP '^file = "\K[^"]+' content/photography/index.md)
           exit $status
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: lts/*
-
-      - name: Validate HTML and accessibility markup
-        run: |
-          npm ci --prefix tests
-          npm run html --prefix tests
 
       - name: Share the built site with the other jobs
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -106,9 +97,6 @@ jobs:
         with:
           name: site
           path: public
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: lts/*
 
       - name: Install the browser
         working-directory: tests
@@ -166,7 +154,7 @@ jobs:
         run: tests/old-browsers.sh "$IMAGE" --shard="$SHARD"
 
   lighthouse:
-    name: Lighthouse
+    name: Valid HTML and Lighthouse
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -176,6 +164,15 @@ jobs:
         with:
           name: site
           path: public
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+
+      - name: Validate HTML and accessibility markup
+        run: |
+          npm ci --prefix tests
+          npm run html --prefix tests
+
       - uses: treosh/lighthouse-ci-action@f7fbad214a576787230bb9581f4137bc3cbef008 # v13
         with:
           configPath: ./lighthouserc.json
@@ -192,9 +189,6 @@ jobs:
           fetch-depth: 2
       - uses: ./.github/actions/pull-photos
       - uses: ./.github/actions/setup-zola
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: lts/*
       - name: Install Chromium
         working-directory: tests
         run: |
@@ -227,3 +221,20 @@ jobs:
         env:
           FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
         run: '[ "$FAILED" = false ]'
+
+      # deploy.yml publishes exactly these files without checking them again.
+      - name: Name the checked files
+        id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq .tree.sha)
+          echo "$tree" > tree.txt
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+      - name: Remember that they passed
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: passed-${{ steps.files.outputs.tree }}
+          path: tree.txt
+          retention-days: 7
+          overwrite: true
