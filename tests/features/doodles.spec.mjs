@@ -6,7 +6,7 @@ const line = (page) => page.locator(".page-header .title-line");
 
 // Points along the lines, and the lines of text they must not touch, on the screen.
 const measure = (page) => page.evaluate(() => {
-  const points = [...document.querySelectorAll(".page-header path")].flatMap((path) => {
+  const points = [...document.querySelectorAll(".page-header path")].filter((path) => path.getClientRects().length).flatMap((path) => {
     const { left } = path.ownerSVGElement.getBoundingClientRect();
     const matrix = path.getScreenCTM();
     const length = path.getTotalLength();
@@ -24,13 +24,13 @@ const measure = (page) => page.evaluate(() => {
   return { points, texts, width: document.documentElement.clientWidth };
 });
 
-for (const width of [360, 390, 820, 1440]) {
-  test(`every page has a drawing that stays off the text and on the screen (${width}px)`, async ({ page }) => {
+for (const width of [320, 360, 390, 820, 1440]) {
+  test(`every page has a drawn header that stays off the text and on the screen (${width}px)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     for (const path of paths) {
       await page.goto(path);
       await page.evaluate(() => document.fonts.ready);
-      await expect(drawing(page)).toBeVisible();
+      await expect(line(page)).toBeVisible();
       const { points, texts, width: screen } = await measure(page);
       expect(points.length, path).toBeGreaterThan(0);
       expect(points.filter(({ x }) => x <= 0 || x >= screen), `points off the screen on ${path}`).toEqual([]);
@@ -57,6 +57,17 @@ for (const width of [320, 390, 820, 1440, 2560]) {
     expect(ends.start).toBeLessThanOrEqual(ends.header);
     expect(Math.abs(ends.end - ends.next)).toBeLessThan(4);
     expect(Math.abs(ends.step)).toBeLessThan(0.5);
+  });
+}
+
+for (const width of [390, 1440]) {
+  test(`line is close enough to the title to underline it (${width}px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/uses/");
+    const { bottom, height } = await box(page.locator("h1"));
+    const stroke = await box(line(page).locator("path"));
+    expect(stroke.bottom - bottom).toBeGreaterThan(0);
+    expect(stroke.bottom - bottom).toBeLessThan(height / 2);
   });
 }
 
