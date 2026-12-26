@@ -136,13 +136,19 @@ test("page brings the photo shown last to its middle before it shrinks back", as
   expect(await distanceFromPageMiddle(page, photos(page).nth(12))).toBeLessThan(0.05);
 });
 
+// click() may scroll the page first, and does so in older Firefox.
+const clickInPlace = async (page, photo) => {
+  const { left, top } = await box(photo);
+  await page.mouse.click(left + 60, top + 30);
+};
+
 test("page stays where it is when only one photo in full view was looked at", async ({ page }) => {
   await page.goto(GALLERY);
   const photo = photos(page).nth(6);
   await photo.evaluate((link) => link.scrollIntoView({ block: "end" }));
   await page.evaluate(() => scrollBy(0, 20));
   const before = await page.evaluate(() => scrollY);
-  await photo.click();
+  await clickInPlace(page, photo);
   await expect(viewer(page)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(viewer(page)).toBeHidden();
@@ -153,9 +159,7 @@ test("photo opened at the edge of the window comes to the middle", async ({ page
   await page.goto(GALLERY);
   const photo = photos(page).nth(6);
   await photo.evaluate((link) => scrollTo(0, link.getBoundingClientRect().top + scrollY - innerHeight + 60));
-  const { left, top } = await box(photo);
-  // click() would scroll the page first.
-  await page.mouse.click(left + 60, top + 30);
+  await clickInPlace(page, photo);
   await expect(viewer(page)).toBeVisible();
   await startClosing(page);
   expect(await distanceFromPageMiddle(page, photo)).toBeLessThan(0.05);
