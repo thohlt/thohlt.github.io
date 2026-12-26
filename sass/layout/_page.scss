@@ -3,7 +3,7 @@
 }
 
 @function fade($strength) {
-  @return color-mix(in srgb, var(--accent, var(--color-border)) #{$strength}, transparent);
+  @return color-mix(in srgb, var(--color-border) #{$strength}, transparent);
 }
 
 main {

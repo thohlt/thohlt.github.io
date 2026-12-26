@@ -3,8 +3,10 @@ title = "Uses"
 description = "The computer, devices and software I use every day."
 
 [extra]
-doodle = "plug"
+doodle = "laptop"
 +++
+
+{{<sketch name="tower"/>}}
 
 ## Computer
 
@@ -19,6 +21,8 @@ doodle = "plug"
 | Case         | [Fractal Design Pop Mini Air MicroATX Mid Tower Case](https://www.fractal-design.com/products/cases/pop-series/) |
 | Power Supply | [SeaSonic FOCUS PX 850 W 80+ Platinum Certified Fully Modular ATX Power Supply](https://seasonic.com/focus-px/) |
 
+{{<sketch name="camera"/>}}
+
 ## Other devices
 
 | Device | Selection |
@@ -26,6 +30,8 @@ doodle = "plug"
 | Laptop | [ThinkPad T480s](https://psref.lenovo.com/Product/ThinkPad/ThinkPad_T480s) |
 | Phone  | [Google Pixel 8](https://support.google.com/pixelphone/answer/7158570) |
 | Camera | [Sony Alpha 6000](https://www.sony.com/electronics/support/e-mount-body-ilce-6000-series/ilce-6000) |
+
+{{<sketch name="window"/>}}
 
 ## Software
 

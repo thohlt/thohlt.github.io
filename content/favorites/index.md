@@ -6,6 +6,8 @@ description = "My favorite movies, TV shows and anime."
 doodle = "star"
 +++
 
+{{<sketch name="clapper"/>}}
+
 ## Movies
 
 | Title | Year |
@@ -45,6 +47,8 @@ doodle = "star"
 | [Scarface](https://www.imdb.com/title/tt0086250/) | 1983 |
 | [Taxi Driver](https://www.imdb.com/title/tt0075314/) | 1976 |
 
+{{<sketch name="tv"/>}}
+
 ## TV shows
 
 | Title | Year |
@@ -59,6 +63,8 @@ doodle = "star"
 | [Game of Thrones](https://www.imdb.com/title/tt0944947/) | 2011–2019 |
 | [Breaking Bad](https://www.imdb.com/title/tt0903747/) | 2008–2013 |
 | [Dexter](https://www.imdb.com/title/tt0773262/) | 2006–2013 |
+
+{{<sketch name="onigiri"/>}}
 
 ## Anime
 

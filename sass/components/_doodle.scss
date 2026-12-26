@@ -1,32 +1,7 @@
-// The color of each page, for its drawing, title bars and menu entry.
-$accents: (
-  "hello": "pink",
-  "pencil": "blue",
-  "plane": "blue",
-  "mountains": "orange",
-  "plug": "green",
-  "star": "yellow",
-  "magnifier": "purple",
-  "padlock": "teal",
-  "tangle": "pink",
-);
-
-@each $name, $color in $accents {
-  [data-doodle="#{$name}"] {
-    --accent: var(--color-#{$color});
-  }
-}
-
 // Drawn on 200 x 90 units. The ground line, 18 units above the bottom,
 // continues the title bars, whose middle is 9px above the end of the header.
-.doodle {
-  --unit: 0.0625rem;
-
-  position: absolute;
-  inset-block-end: calc(9px - 18 * var(--unit));
-  inset-inline-end: 0;
-  inline-size: calc(200 * var(--unit));
-  block-size: calc(90 * var(--unit));
+.doodle,
+.sketch {
   fill: none;
   stroke: var(--color-text-muted);
   stroke-width: 2.5;
@@ -35,8 +10,18 @@ $accents: (
   pointer-events: none;
 
   .accent {
-    stroke: var(--accent);
+    stroke: var(--color-link);
   }
+}
+
+.doodle {
+  --unit: 0.0625rem;
+
+  position: absolute;
+  inset-block-end: calc(9px - 18 * var(--unit));
+  inset-inline-end: 0;
+  inline-size: calc(200 * var(--unit));
+  block-size: calc(90 * var(--unit));
 
   @media not all and (min-width: 24em) {
     --unit: 0.05rem;
@@ -51,22 +36,17 @@ $accents: (
 // One stroke after the other, like a pen.
 @media (prefers-reduced-motion: no-preference) {
   .doodle path {
-    animation: draw 0.2s ease-out backwards;
+    animation: draw 0.25s ease-out backwards;
 
     &:first-child {
-      animation: draw 0.8s ease-in-out 0.1s backwards;
+      animation: draw 0.5s ease-in 0.1s backwards;
     }
 
-    @for $stroke from 2 through 6 {
+    @for $stroke from 2 through 18 {
       &:nth-child(#{$stroke}) {
-        animation-delay: #{0.9 + 0.2 * ($stroke - 2)}s;
+        animation-delay: #{0.5 + 0.08 * ($stroke - 2)}s;
       }
     }
-  }
-
-  // After the title is typed.
-  [data-doodle="hello"] .doodle path {
-    animation-delay: 0.8s;
   }
 }
 
@@ -85,5 +65,23 @@ $accents: (
   to {
     stroke-dasharray: 1;
     stroke-dashoffset: 0;
+  }
+}
+
+// Stands on the line above the table, at the end of the heading that follows it.
+.sketch {
+  float: right;
+  inline-size: 4.5rem;
+  block-size: 3.15rem;
+}
+
+// The pen follows the scrolling.
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .sketch path {
+      animation: draw linear both;
+      animation-timeline: view();
+      animation-range: entry 50% cover 25%;
+    }
   }
 }

@@ -1,4 +1,4 @@
-import { POST, expect, test } from "../helpers.mjs";
+import { POST, box, expect, test } from "../helpers.mjs";
 import { paths } from "../site.mjs";
 
 const drawing = (page) => page.locator(".page-header .doodle");
@@ -50,7 +50,7 @@ test("drawing is decoration, hidden from screen readers and never in the way of 
   await expect(drawing(page)).toHaveCSS("pointer-events", "none");
 });
 
-test("sections have different drawings, in the color of their menu entry", async ({ page }) => {
+test("sections have different drawings, in the color that marks their menu entry", async ({ page }) => {
   const seen = new Set();
   const sections = ["/blog/", "/photography/", "/uses/", "/favorites/"];
   for (const path of sections) {
@@ -60,10 +60,31 @@ test("sections have different drawings, in the color of their menu entry", async
       getComputedStyle(document.querySelector(".doodle .accent")).stroke,
     ]);
     expect(accent).toBe(line);
-    seen.add(accent + await drawing(page).locator("path").first().getAttribute("d"));
+    seen.add(await drawing(page).locator("path").first().getAttribute("d"));
   }
   expect(seen.size).toBe(sections.length);
 });
+
+for (const path of ["/uses/", "/favorites/"]) {
+  test(`small drawings beside the headings of ${path} are decoration and leave the text free`, async ({ page }) => {
+    await page.goto(path);
+    const sketches = page.locator(".sketch");
+    await expect(sketches).toHaveCount(await page.locator(".prose > h2").count());
+    for (let index = 0; index < await sketches.count(); index += 1) {
+      const sketch = sketches.nth(index);
+      await expect(sketch).toHaveAttribute("aria-hidden", "true");
+      await expect(sketch).toHaveCSS("pointer-events", "none");
+      const { left, bottom } = await box(sketch);
+      const heading = await page.locator(".prose > h2").nth(index).evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return range.getBoundingClientRect().right;
+      });
+      expect(left).toBeGreaterThan(heading);
+      expect(bottom).toBeLessThanOrEqual((await box(page.locator(".prose table").nth(index))).top);
+    }
+  });
+}
 
 test("strokes are drawn one after the other", async ({ page }) => {
   for (const path of paths) {
