@@ -240,7 +240,7 @@ for (const [name, path, buttonClass, menuId] of [["theme menu", "/uses/", ".them
     await page.keyboard.press("Escape");
     await expect(page.locator(menuId)).toHaveAttribute("data-closing", "");
     await page.clock.runFor(1000);
-    expect(await page.locator(menuId).evaluate((element) => element.getAnimations().length)).toBe(1);
+    expect(await page.locator(menuId).evaluate((element) => element.getAnimations().map(({ animationName }) => animationName))).toContain("menu-close");
   });
 }
 
