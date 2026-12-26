@@ -176,6 +176,21 @@
       transform: translateY(-0.5rem);
     }
   }
+
+  // Set by theme-switcher.mjs: a transition would end in Firefox and Safari when the menu leaves the top layer.
+  .theme-menu[data-closing]:not(:popover-open) {
+    display: grid;
+    z-index: 20;
+    pointer-events: none;
+    animation: menu-close 0.15s ease-out;
+  }
+}
+
+@keyframes menu-close {
+  to {
+    opacity: 0;
+    transform: translateY(-0.5rem);
+  }
 }
 
 // Without the popover API, theme-switcher.mjs sets data-open.

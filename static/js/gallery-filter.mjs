@@ -1,7 +1,10 @@
+import { animateListChange } from "./motion.mjs";
+
 const filter = document.querySelector(".gallery-filter");
 const selects = [...filter.querySelectorAll("select")];
 const count = filter.querySelector(".gallery-count");
-const items = [...document.querySelector(".gallery").children];
+const gallery = document.querySelector(".gallery");
+const items = [...gallery.children];
 
 const restoreFromUrl = () => {
   const params = new URLSearchParams(location.search);
@@ -33,5 +36,5 @@ const applyFilter = () => {
 };
 
 restoreFromUrl();
-filter.addEventListener("change", applyFilter);
+filter.addEventListener("change", () => animateListChange(gallery, applyFilter));
 applyFilter();

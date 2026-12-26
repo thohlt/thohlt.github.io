@@ -1,4 +1,5 @@
 import Fuse from "./fuse-7.5.0.min.mjs";
+import { animateListChange } from "./motion.mjs";
 
 const INDEX_URL = new URL("../search_index.en.json", import.meta.url);
 const EXCERPT_BEFORE = 60;
@@ -137,7 +138,7 @@ input.form.addEventListener("submit", (event) => {
   event.preventDefault();
   resultList.querySelector("a")?.focus();
 });
-input.addEventListener("input", render);
+input.addEventListener("input", () => animateListChange(resultList, render, (result) => result.querySelector("a").href));
 // Keeps what was typed while this module was loading.
 input.value ||= new URLSearchParams(location.search).get("q") ?? "";
 render();

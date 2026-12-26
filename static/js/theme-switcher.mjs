@@ -85,6 +85,8 @@ if (hasPopover) {
   if (!CSS.supports("anchor-name: --a")) {
     menu.addEventListener("beforetoggle", (event) => event.newState === "open" && placeBelowButton());
   }
+  menu.addEventListener("beforetoggle", (event) => menu.toggleAttribute("data-closing", event.newState === "closed"));
+  menu.addEventListener("animationend", () => menu.removeAttribute("data-closing"));
   menu.addEventListener("toggle", (event) => event.newState === "open" && focusPressedChoice());
 } else {
   button.setAttribute("aria-expanded", "false");

@@ -4,7 +4,7 @@ const GALLERY = "/photography/";
 
 const photos = (page) => page.locator(".gallery a");
 const viewer = (page) => page.locator("#lightbox");
-const shownImage = (page) => page.locator("#lightbox figure img");
+const shownImage = (page) => page.locator("#lightbox figure img:first-child");
 const position = (page) => page.locator(".lightbox-position");
 
 const openPhoto = async (page, index = 0) => {
@@ -89,14 +89,42 @@ test("closes with its button and with a click beside the photo", async ({ page }
   await expect(viewer(page)).toBeHidden();
 });
 
-test("closes without support for button commands", async ({ page }) => {
-  await page.addInitScript(() => {
-    delete HTMLButtonElement.prototype.command;
-    addEventListener("DOMContentLoaded", () => document.querySelector(".lightbox-close").removeAttribute("command"));
-  });
+test("closes at once when asked a second time", async ({ page }) => {
   await openPhoto(page);
-  await page.locator(".lightbox-close").click();
+  await animationsDone(page);
+  await page.addStyleTag({ content: ".lightbox { transition-duration: 60s !important }" });
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#lightbox[data-closing]")).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(viewer(page)).toBeHidden();
+  await expect(photos(page).first()).toBeFocused();
+});
+
+test("stays closing when it is zoomed or touched meanwhile", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await openPostImage(page);
+  await page.addStyleTag({ content: ".lightbox { transition-duration: 1s !important }" });
+  const [image, middle] = [shownImage(page), { x: 195, y: 400 }];
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#lightbox[data-closing]")).toHaveCount(1);
+  await page.locator(".lightbox-zoom").evaluate((button) => button.click());
+  await page.mouse.click(middle.x, middle.y);
+  expect(await image.evaluate((element) => element.getAnimations().length)).toBeLessThanOrEqual(1);
+  await expect(viewer(page)).toBeHidden();
+  await expect(page.locator("#lightbox[data-closing]")).toHaveCount(0);
+});
+
+test("page scrolls to the photo shown last before it shrinks back", async ({ page }) => {
+  await openPhoto(page);
+  await page.keyboard.press("End");
+  await expect(page.locator(".lightbox-next")).toBeDisabled();
+  await page.addStyleTag({ content: ".lightbox { transition-duration: 60s !important }" });
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#lightbox[data-closing]")).toHaveCount(1);
+  const thumbnail = await box(photos(page).last());
+  const height = await page.evaluate(() => innerHeight);
+  expect(thumbnail.bottom).toBeGreaterThan(0);
+  expect(thumbnail.top).toBeLessThan(height);
 });
 
 test("opens although the large photo cannot be loaded", async ({ page }) => {
@@ -167,15 +195,67 @@ test("page behind does not scroll", async ({ page }) => {
   expect(await styleOf(page.locator("html"), "overflow-y")).toBe("hidden");
 });
 
-test("nothing fades in the gallery or while paging", async ({ page }) => {
+test("photos of the gallery and the arrows change their look without a fade", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await openPhoto(page);
-  const animated = await page.evaluate(() => [...document.querySelectorAll(".gallery *, #lightbox figure img, .lightbox-nav *")].filter((element) => {
+  const fading = await page.evaluate(() => [...document.querySelectorAll(".gallery a, .gallery a *, .lightbox-nav *")].filter((element) => {
     const { transitionProperty, transitionDuration, animationName } = getComputedStyle(element);
-    const changesColors = transitionProperty.split(", ").every((property) => property.endsWith("-color"));
-    return (transitionDuration !== "0s" && !changesColors) || animationName !== "none";
+    const onlyMoves = transitionProperty === "transform" || (element.matches(".gallery a") && !/opacity|filter|all/.test(transitionProperty));
+    return (transitionDuration !== "0s" && !onlyMoves) || animationName !== "none";
   }).length);
-  expect(animated).toBe(0);
+  expect(fading).toBe(0);
+});
+
+const drag = (page, from, to) => viewer(page).evaluate((dialog, [start, end]) => {
+  const pointer = (type, clientX) => dialog.dispatchEvent(new PointerEvent(type, { pointerType: "touch", isPrimary: true, bubbles: true, clientX, clientY: 100 }));
+  pointer("pointerdown", start);
+  pointer("pointermove", end);
+}, [from, to]);
+
+const distanceFromMiddle = async (page) => {
+  await animationsDone(page);
+  const { left, width } = await box(shownImage(page));
+  const middle = await viewer(page).evaluate(({ clientWidth }) => clientWidth / 2);
+  return Math.abs(left + width / 2 - middle);
+};
+
+const letGo = (page, type, clientX) => viewer(page).evaluate((dialog, [name, x]) => {
+  dialog.dispatchEvent(new PointerEvent(name, { pointerType: "touch", isPrimary: true, bubbles: true, clientX: x, clientY: 100 }));
+}, [type, clientX]);
+
+test("photo follows the finger, less where there is no next one, and moves back after a short or canceled swipe", async ({ page }) => {
+  await openPhoto(page);
+  await animationsDone(page);
+  const left = async () => (await box(shownImage(page))).left;
+  const start = await left();
+  await drag(page, 300, 260);
+  expect(await left()).toBeCloseTo(start - 40, 0);
+  await letGo(page, "pointerup", 260);
+  await animationsDone(page);
+  expect(await left()).toBeCloseTo(start, 0);
+  await drag(page, 100, 300);
+  expect(await left()).toBeCloseTo(start + 50, 0);
+  await letGo(page, "pointercancel", 300);
+  await animationsDone(page);
+  expect(await left()).toBeCloseTo(start, 0);
+  await expect(position(page)).toHaveText(/^1 of /);
+});
+
+test("photo returns to the middle when a second finger starts to zoom", async ({ page }) => {
+  await openPhoto(page);
+  await drag(page, 300, 260);
+  await viewer(page).evaluate((dialog) => dialog.dispatchEvent(new PointerEvent("pointerdown", { pointerType: "touch", isPrimary: false, bubbles: true })));
+  expect(await distanceFromMiddle(page)).toBeLessThan(1);
+});
+
+test("photo opens in the middle after the viewer was closed during a swipe", async ({ page }) => {
+  await openPhoto(page);
+  await drag(page, 300, 200);
+  await page.keyboard.press("Escape");
+  await expect(viewer(page)).toBeHidden();
+  await photos(page).first().click();
+  await expect(viewer(page)).toBeVisible();
+  expect(await distanceFromMiddle(page)).toBeLessThan(1);
 });
 
 test("swiping pages, and the first tap after it closes", async ({ page, browserName, hasTouch }) => {

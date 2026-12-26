@@ -1,12 +1,12 @@
-// How links and buttons answer to the pointer and to a tap. Not the arrows of the photo viewer: paging has no animation.
-$no-paging: ":not(.lightbox-nav *)";
+// How links and buttons answer to the pointer and to a tap.
 
 @media (prefers-reduced-motion: no-preference) {
-  :where(a, button, input, select):where(#{$no-paging}) {
+  // Not the arrows of the photo viewer, whose look depends on where they are placed: they would fade as it opens.
+  :where(a, button, input, select):where(:not(.lightbox-nav *)) {
     transition: background-color 0.15s, border-color 0.15s, text-decoration-color 0.15s;
   }
 
-  :where(a, button) > .icon:where(#{$no-paging}) {
+  :where(a, button) > .icon {
     transition: transform 0.15s ease-out;
   }
 
@@ -21,7 +21,7 @@ $no-paging: ":not(.lightbox-nav *)";
     }
   }
 
-  :is(a, button):active > .icon#{$no-paging} {
+  :is(a, button):active > .icon {
     transform: scale(0.8);
   }
 }
