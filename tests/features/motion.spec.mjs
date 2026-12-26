@@ -230,6 +230,27 @@ for (const [name, path, buttonClass, menuId] of [["theme menu", "/uses/", ".them
     await menu.evaluate((element) => element.getAnimations().forEach((animation) => animation.finish()));
     await expect(menu).toBeHidden();
   });
+
+  test(`${name} closed right after it opened fades out in full`, async ({ page }) => {
+    await page.goto(path);
+    test.skip(!(await page.evaluate(() => "popover" in HTMLElement.prototype)), "closes without animation in this browser");
+    await page.addStyleTag({ content: ".popover-menu { animation-duration: 60s !important }" });
+    await page.clock.install();
+    await page.locator(buttonClass).click();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(menuId)).toHaveAttribute("data-closing", "");
+    await page.clock.runFor(1000);
+    expect(await page.locator(menuId).evaluate((element) => element.getAnimations().length)).toBe(1);
+  });
+}
+
+for (const [button, menu] of [[".theme-button", "#theme-menu"], [".filter-button", "#country-menu"]]) {
+  test(`${menu} appears even if the browser holds its animation back`, async ({ page }) => {
+    await page.goto(GALLERY);
+    await page.addStyleTag({ content: ".popover-menu:popover-open { transition-delay: 60s !important; }" });
+    await page.locator(button).click();
+    await expect(page.locator(menu)).toHaveCSS("opacity", "1");
+  });
 }
 
 test("image zoomed while it opens stays on the screen", async ({ page }) => {
@@ -340,9 +361,9 @@ test("page fades to the other theme, but switches at once with reduced motion", 
   expect(await chooseDark()).toBe(0);
 });
 
-test("menu icons tilt under the pointer without turning into a blurry bitmap", async ({ page, hasTouch }) => {
-  test.skip(hasTouch, "needs a pointer that hovers");
+test("menu icons tilt under the pointer without turning into a blurry bitmap", async ({ page }) => {
   await page.goto("/uses/");
+  test.skip(!(await page.evaluate(() => matchMedia("(hover: hover)").matches)), "needs a pointer that hovers");
   test.skip(!(await page.evaluate(() => "registerProperty" in CSS)), "tilts at once in this browser");
   await page.addStyleTag({ content: ".menu .icon { transition-duration: 60s !important }" });
   const icon = page.locator(".theme-button .icon:visible");

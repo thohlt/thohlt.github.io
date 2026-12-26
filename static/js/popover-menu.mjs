@@ -1,4 +1,6 @@
 const hasPopover = "popover" in HTMLElement.prototype;
+// Safari 26.0 can hold an animation back for seconds, and the menu would stay invisible.
+const LATEST_END = 300;
 
 // Makes a button open a menu of choices, and returns how to close it.
 // `insetsFor` places the menu in browsers without CSS anchor positioning (Safari before 26).
@@ -28,10 +30,14 @@ export const setUpMenu = (button, menu, insetsFor) => {
 
   if (hasPopover) {
     const needsPlacing = !CSS.supports("anchor-name: --a");
+    const finishOpening = () => {
+      if (menu.matches(":popover-open")) menu.getAnimations().forEach((animation) => animation.finish());
+    };
     const follow = (open) => {
       if (needsPlacing) place(open);
       menu.toggleAttribute("data-closing", !open);
       button.toggleAttribute("data-active", open);
+      if (open) setTimeout(finishOpening, LATEST_END);
     };
     menu.addEventListener("beforetoggle", ({ newState }) => follow(newState === "open"));
     menu.addEventListener("animationend", () => menu.removeAttribute("data-closing"));
