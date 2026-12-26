@@ -16,12 +16,38 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  passed:
+    name: Look for passed checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      count: ${{ steps.search.outputs.count }}
+    steps:
+      # A merge often has exactly the files that its pull request was checked with.
+      # Forks do not count, because they could change what the checks do.
+      - name: Search the last pull requests for the same files
+        id: search
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq .tree.sha)
+          count=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=passed-$tree" --jq '
+            [.artifacts[] | select((.expired | not) and .workflow_run.head_repository_id == .workflow_run.repository_id)] | length')
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+
   check:
+    needs: passed
+    # The yearly rebuild has the same files, but another date.
+    if: github.event_name != 'push' || needs.passed.outputs.count == '0'
     uses: ./.github/workflows/ci.yml
 
   deploy:
     name: Publish site
-    needs: check
+    needs: [passed, check]
+    if: ${{ !cancelled() && needs.passed.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.check.result) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -41,6 +67,13 @@ jobs:
           echo "$version" > public/version.txt
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
+      - name: Share the list of pages with the next job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sitemap
+          path: public/sitemap.xml
+          retention-days: 1
+
       - name: Publish to gh-pages
         working-directory: public
         env:
@@ -57,6 +90,8 @@ jobs:
   live:
     name: Check the live site
     needs: deploy
+    # Without a condition, GitHub skips this job whenever the checks were skipped.
+    if: ${{ !cancelled() && needs.deploy.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -65,11 +100,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: site
+          name: sitemap
           path: public
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: lts/*
       - name: Install Chromium
         working-directory: tests
         run: |

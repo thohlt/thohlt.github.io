@@ -8,13 +8,13 @@ paths:
 
 # DevOps
 
-- `main` can be published at any time. Every push to it runs all checks (`ci.yml`), then `deploy.yml` builds, replaces the `gh-pages` branch, waits until `version.txt` shows the new version on thilohohlt.com, and opens every live page.
+- `main` can be published at any time. `deploy.yml` runs all checks (`ci.yml`), or skips them if a pull request of this repository passed them with exactly the same files in the last 7 days. Then it builds, replaces the `gh-pages` branch, waits until `version.txt` shows the new version on thilohohlt.com, and opens every live page.
 - If something broke on the live site, revert the commit first and look for the cause after that.
 - Checks give the same result every time. A test that passes only on the retry is a bug: find out why, and never hide it with a wait or a skip.
 - "All checks" sums up the jobs of `ci.yml`. Add a new job to its `needs`.
 - Whatever a check can enforce belongs in a check, not in these instructions.
-- Keep the checks of a pull request under 5 minutes: run jobs in parallel, build once, and share the result. When the slowest browser job takes over 3 minutes, split its engine into one more shard.
-- GitHub runs 20 jobs at a time for the whole account, CodeQL included. One run uses 18 to 20, so more shards than that only wait.
+- Keep the pipeline fast: run jobs in parallel, build once, and share the result. Every browser waits for `Build`, so nothing else belongs there. Split the slowest engine into more shards when it falls behind the others.
+- GitHub runs 20 jobs at a time for the whole account, CodeQL included. One run uses all of them, so more shards only wait.
 
 ## Security
 
