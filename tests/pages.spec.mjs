@@ -23,3 +23,22 @@ for (const path of paths) {
     expect(await page.evaluate(() => localStorage.length)).toBe(0);
   });
 }
+
+test("site works from another address, such as a tunnel to a local server", async ({ page, baseURL }) => {
+  test.skip(!baseURL.includes("localhost"), "needs a second address of the same server");
+  const tunnel = baseURL.replace("localhost", "127.0.0.1");
+  const elsewhere = [];
+  page.on("request", (request) => request.url().startsWith("http") && !request.url().startsWith(tunnel) && elsewhere.push(request.url()));
+  await page.goto(`${tunnel}/`);
+  await page.locator('.site-header a[href$="/photography/"]').click();
+  await expect(page).toHaveURL(`${tunnel}/photography/`);
+  const photo = page.locator(".gallery img").first();
+  await expect.poll(() => photo.evaluate(({ naturalWidth }) => naturalWidth)).toBeGreaterThan(0);
+  await page.locator(".gallery a").first().click();
+  await expect(page.locator("#lightbox")).toBeVisible();
+
+  await page.goto(`${tunnel}/search/?q=nixos`);
+  await page.locator(".search-results a").first().click();
+  await expect(page).toHaveURL(/^http:\/\/127\.0\.0\.1:\d+\/blog\//);
+  expect(elsewhere).toEqual([]);
+});

@@ -2,6 +2,8 @@
 {%- set current_title = page?.title or section?.title or site_title -%}
 {%- set description = page?.description or section?.description or config.description -%}
 {%- set path = current_path or "" -%}
+{#- Links and images leave out the host, so the site also works from another address, such as a tunnel to `zola serve`. -#}
+{%- set own_host = '(="|[0-9]w, )' ~ config.base_url ~ '/' -%}
 {%- set doodle = page?.extra?.doodle or section?.extra?.doodle or ("book" if page?.date else "unplugged" if path == "" else "document") -%}
 <!DOCTYPE html>
 <html lang="en">
@@ -11,9 +13,12 @@
 <title>{% block title %}{{ current_title }}{% if current_title != site_title %} - {{ site_title }}{% endif %}{% endblock title %}</title>
 <meta name="description" content="{% block description %}{{ description }}{% endblock description %}">
 {% include "partials/head.html" %}
+{% filter regex_replace(pattern=own_host, rep="$1/") | safe %}
 {%- block head %}{% endblock head %}
+{%- endfilter %}
 <script type="speculationrules">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":["/*.xml","/*.json","/*.JPG","/*.WEBP","/*.webp"]}}]},"eagerness":"moderate"}]}</script>
 </head>
+{% filter regex_replace(pattern=own_host, rep="$1/") | safe -%}
 <body{% block body_attributes %}{% endblock body_attributes %}>
 <a class="skip-link" href="#main">Skip to content</a>
 {% include "partials/site-header.html" %}
@@ -34,4 +39,5 @@
 {{<module src="js/theme-switcher.mjs"/>}}
 {{<module src="js/search-shortcut.mjs"/>}}
 </body>
+{% endfilter -%}
 </html>

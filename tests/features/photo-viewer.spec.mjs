@@ -146,6 +146,15 @@ test("opens a linked photo, also when the address changes", async ({ page }) => 
   await expect(position(page)).toHaveText(/^6 of /);
 });
 
+test("linked photo loads before the script of the viewer", async ({ page }) => {
+  await page.route("**/lightbox.mjs*", (route) => route.abort());
+  await page.goto(GALLERY);
+  const { id, href } = await photos(page).nth(3).evaluate((link) => ({ id: link.id, href: link.href }));
+  const response = page.waitForResponse(href);
+  await page.goto(`${GALLERY}?linked#${id}`);
+  expect((await response).status()).toBe(200);
+});
+
 test("page is not left covered when a link names no photo or the viewer fails to load", async ({ page }) => {
   await page.goto(`${GALLERY}#99999`);
   await expect(page.locator("html[data-opening-photo]")).toHaveCount(0);

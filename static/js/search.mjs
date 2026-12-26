@@ -81,7 +81,7 @@ const excerpt = (body, fuzzyIndices) => {
   return [from > 0 ? "…" : "", ...highlight(text), to < body.length ? "…" : ""];
 };
 
-const pageKind = (url) => (/\/blog\/[^/]+\/?$/.test(new URL(url).pathname) ? "Blog post" : "Page");
+const pageKind = (path) => (/\/blog\/[^/]+\/?$/.test(path) ? "Blog post" : "Page");
 
 const createElement = (tag, properties = {}, children = []) => {
   const element = Object.assign(document.createElement(tag), properties);
@@ -93,9 +93,11 @@ const renderResult = ({ item, matches }) => {
   const indicesFor = (key) => matches.filter((match) => match.key === key).flatMap((match) => match.indices);
   const matched = (key) => matches.some((match) => match.key === key);
 
+  // The index holds full addresses, which are wrong when the site runs somewhere else.
+  const path = new URL(item.url, location.href).pathname;
   const result = createElement("li", {}, [
-    createElement("span", { className: "search-kind", textContent: pageKind(item.url) }),
-    createElement("h2", {}, [createElement("a", { href: item.url }, highlight(item.title, indicesFor("title")))]),
+    createElement("span", { className: "search-kind", textContent: pageKind(path) }),
+    createElement("h2", {}, [createElement("a", { href: path }, highlight(item.title, indicesFor("title")))]),
   ]);
   if (item.description) {
     result.append(createElement("p", {}, highlight(item.description, indicesFor("description"))));
