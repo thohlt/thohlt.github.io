@@ -42,3 +42,10 @@ test("site works from another address, such as a tunnel to a local server", asyn
   await expect(page).toHaveURL(/^http:\/\/127\.0\.0\.1:\d+\/blog\//);
   expect(elsewhere).toEqual([]);
 });
+
+test("footer of the search stays below the fold while results load", async ({ page }) => {
+  await page.route("**/search_index*", () => {});
+  await page.goto("/search/?q=email", { waitUntil: "domcontentloaded" });
+  const top = await page.locator(".site-footer").evaluate((footer) => footer.getBoundingClientRect().top);
+  expect(top).toBeGreaterThanOrEqual(await page.evaluate(() => innerHeight));
+});

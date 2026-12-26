@@ -1,4 +1,4 @@
-import { POST, animationsDone, box, expect, hiddenFocusFrame, scrollToEnd, skipWhereResizingHangs, test } from "../helpers.mjs";
+import { POST, animationsDone, box, deviceFor, expect, hiddenFocusFrame, scrollToEnd, test } from "../helpers.mjs";
 
 const SCREENS = {
   portrait: { width: 390, height: 700 },
@@ -19,7 +19,7 @@ const openContents = async (page) => {
 const headingFor = async (page, link) => page.locator(`[id="${decodeURIComponent((await link.getAttribute("href")).slice(1))}"]`);
 
 for (const width of [390, 744, 820, 1100]) {
-  test(`bar leaves no gap below the site header while scrolling (${width}px)`, async ({ page }) => {
+  test(`bar leaves no gap below the site header while scrolling (${width}px) ${deviceFor({ width })}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await page.goto(POST);
     await page.evaluate(() => scrollTo(0, 1500));
@@ -32,7 +32,7 @@ for (const width of [390, 744, 820, 1100]) {
 }
 
 for (const [name, viewport] of Object.entries(SCREENS)) {
-  test(`list ends on the screen (${name})`, async ({ page }) => {
+  test(`list ends on the screen (${name}) ${deviceFor(viewport)}`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.goto(POST);
     await openContents(page);
@@ -40,7 +40,7 @@ for (const [name, viewport] of Object.entries(SCREENS)) {
     await expect.poll(async () => (await box(scroller)).bottom).toBeLessThanOrEqual(viewport.height);
   });
 
-  test(`shows the whole focus frame of the title and the entries (${name})`, async ({ page }) => {
+  test(`shows the whole focus frame of the title and the entries (${name}) ${deviceFor(viewport)}`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.goto(POST);
     if (!(await openDetails(page).count())) await summary(page).press("Enter");
@@ -50,7 +50,7 @@ for (const [name, viewport] of Object.entries(SCREENS)) {
     expect(await hiddenFocusFrame(links(page).first())).toBe(0);
   });
 
-  test(`every entry leads to its section and is marked (${name})`, async ({ page }) => {
+  test(`every entry leads to its section and is marked (${name}) ${deviceFor(viewport)}`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.goto(POST);
     const count = await links(page).count();
@@ -68,7 +68,7 @@ for (const [name, viewport] of Object.entries(SCREENS)) {
     }
   });
 
-  test(`last section is current at the end of the page (${name})`, async ({ page }) => {
+  test(`last section is current at the end of the page (${name}) ${deviceFor(viewport)}`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.goto(POST);
     await scrollToEnd(page);
@@ -76,7 +76,7 @@ for (const [name, viewport] of Object.entries(SCREENS)) {
   });
 }
 
-test("bar shows the section being read", async ({ page }) => {
+test("bar shows the section being read @phone", async ({ page }) => {
   await page.setViewportSize(SCREENS.portrait);
   await page.goto(POST);
   const heading = await headingFor(page, links(page).nth(2));
@@ -84,7 +84,7 @@ test("bar shows the section being read", async ({ page }) => {
   await expect(page.locator(".toc-current")).toHaveText(await links(page).nth(2).textContent());
 });
 
-test("list is closed at first on phones and closes on pick, outside click and Escape", async ({ page }) => {
+test("list is closed at first on phones and closes on pick, outside click and Escape @phone", async ({ page }) => {
   await page.setViewportSize(SCREENS.portrait);
   await page.goto(POST);
   await expect(openDetails(page)).toHaveCount(0);
@@ -103,7 +103,7 @@ test("list is closed at first on phones and closes on pick, outside click and Es
   await expect(summary(page)).toBeFocused();
 });
 
-test("arrow keys move through the list from the current entry", async ({ page }) => {
+test("arrow keys move through the list from the current entry @phone", async ({ page }) => {
   await page.setViewportSize(SCREENS.portrait);
   await page.goto(POST);
   await openContents(page);
@@ -115,7 +115,7 @@ test("arrow keys move through the list from the current entry", async ({ page })
   await expect(links(page).last()).toBeFocused();
 });
 
-test("sidebar is open at first, beside the text, and can be collapsed", async ({ page }) => {
+test("sidebar is open at first, beside the text, and can be collapsed @desktop", async ({ page }) => {
   await page.setViewportSize(SCREENS.desktop);
   await page.goto(POST);
   await expect(openDetails(page)).toHaveCount(1);
@@ -124,7 +124,7 @@ test("sidebar is open at first, beside the text, and can be collapsed", async ({
   await expect(links(page).first()).toBeHidden();
 });
 
-test("sidebar keeps the current entry in view on short screens", async ({ page }) => {
+test("sidebar keeps the current entry in view on short screens @desktop", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 260 });
   await page.goto(POST);
   await scrollToEnd(page);
@@ -133,8 +133,7 @@ test("sidebar keeps the current entry in view on short screens", async ({ page }
   expect(last.bottom).toBeLessThanOrEqual(toc.bottom + 1);
 });
 
-test("layout switches when the window is resized", async ({ page, browser, browserName, isMobile }) => {
-  skipWhereResizingHangs({ browser, browserName, isMobile });
+test("layout switches when the window is resized @desktop", async ({ page }) => {
   const isOpen = () => page.locator(".toc details").evaluate(({ open }) => open);
   await page.setViewportSize(SCREENS.desktop);
   await page.goto(POST, { waitUntil: "networkidle" });

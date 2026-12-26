@@ -1,4 +1,4 @@
-import { POST, POST_WITH_IMAGES, animationsDone, box, expect, test } from "../helpers.mjs";
+import { POST, POST_WITH_IMAGES, animationsDone, box, deviceFor, expect, test } from "../helpers.mjs";
 
 const GALLERY = "/photography/";
 
@@ -253,7 +253,7 @@ for (const [button, menu] of [[".theme-button", "#theme-menu"], [".filter-button
   });
 }
 
-test("image zoomed while it opens stays on the screen", async ({ page }) => {
+test("image zoomed while it opens stays on the screen @phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await recordAnimations(page);
   await page.goto(POST_WITH_IMAGES);
@@ -265,7 +265,7 @@ test("image zoomed while it opens stays on the screen", async ({ page }) => {
   expect(bottom).toBeGreaterThan(0);
 });
 
-test("image grows from its old size when zoomed", async ({ page }) => {
+test("image grows from its old size when zoomed @phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto(POST_WITH_IMAGES);
   await page.locator(".post-image").first().click();
@@ -281,7 +281,7 @@ test("image grows from its old size when zoomed", async ({ page }) => {
   expect((await box(photo(page))).width).toBeGreaterThan(fitted.width * 1.1);
 });
 
-test("large image waits until the zoom has ended", async ({ page }) => {
+test("large image waits until the zoom has ended @phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto(POST_WITH_IMAGES);
   const link = page.locator(".post-image").first();
@@ -308,7 +308,7 @@ const SIDES = [[-1, 0], [1, 0]];
 const CORNERS = [[1, -1], [1, 1]];
 
 for (const [name, path, selector, edges] of [["recent photo", "/", ".recent-photos li", CORNERS], ["photo of the gallery", GALLERY, ".gallery li", CORNERS], ["link to the next post", POST, ".post-nav a", SIDES]]) {
-  test(`${name} does not flicker under a pointer at its edge`, async ({ page, hasTouch }) => {
+  test(`${name} does not flicker under a pointer at its edge @desktop`, async ({ page, hasTouch }) => {
     test.skip(hasTouch, "needs a pointer that hovers");
     await page.setViewportSize({ width: 1200, height: 900 });
     await page.goto(path);
@@ -374,7 +374,7 @@ test("menu icons tilt under the pointer without turning into a blurry bitmap", a
   await expect(icon).toHaveCSS("transform", /^matrix\(0\.99/);
 });
 
-test("icons shrink while pressed", async ({ page }) => {
+test("icons shrink while pressed @desktop", async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 800 });
   const pressed = async (button) => {
     await button.hover();
@@ -420,7 +420,7 @@ test("linked photo is there at once", async ({ page }) => {
   expect(await page.evaluate(() => [...window.fades, ...window.photoMoves])).toEqual([]);
 });
 
-test("table of contents unrolls and rolls up again, with its entries in place", async ({ page, browser, browserName }) => {
+test("table of contents unrolls and rolls up again, with its entries in place @phone", async ({ page, browser, browserName }) => {
   await page.setViewportSize({ width: 390, height: 700 });
   await page.goto(POST);
   const canUnroll = await page.evaluate(() => CSS.supports("selector(::details-content)") && CSS.supports("transition-behavior", "allow-discrete"));
@@ -448,7 +448,7 @@ test("table of contents unrolls and rolls up again, with its entries in place", 
 });
 
 for (const [name, width] of [["bar", 390], ["sidebar", 1440]]) {
-  test(`turning arrow of the table of contents brings up no scrollbar (${name})`, async ({ page }) => {
+  test(`turning arrow of the table of contents brings up no scrollbar (${name}) ${deviceFor({ width })}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await page.goto(POST);
     await page.addStyleTag({ content: ".toc-chevron { transition-duration: 60s !important }" });

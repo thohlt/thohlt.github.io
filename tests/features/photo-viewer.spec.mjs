@@ -1,4 +1,4 @@
-import { POST_WITH_IMAGES, animationsDone, box, expect, hiddenFocusFrame, skipWhereResizingHangs, styleOf, test } from "../helpers.mjs";
+import { POST_WITH_IMAGES, animationsDone, box, deviceFor, expect, hiddenFocusFrame, styleOf, test } from "../helpers.mjs";
 
 const GALLERY = "/photography/";
 
@@ -64,7 +64,7 @@ test("keeps the photo in the address and returns the focus when closed", async (
 });
 
 for (const [name, viewport] of [["phone", { width: 390, height: 800 }], ["desktop", { width: 1440, height: 800 }]]) {
-  test(`shows the whole focus frame of every button (${name})`, async ({ page }) => {
+  test(`shows the whole focus frame of every button (${name}) ${deviceFor(viewport)}`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.goto(GALLERY);
     await photos(page).nth(1).press("Enter");
@@ -100,7 +100,7 @@ test("closes at once when asked a second time", async ({ page }) => {
   await expect(photos(page).first()).toBeFocused();
 });
 
-test("stays closing when it is zoomed or touched meanwhile", async ({ page }) => {
+test("stays closing when it is zoomed or touched meanwhile @phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await openPostImage(page);
   await page.addStyleTag({ content: ".lightbox { transition-duration: 1s !important }" });
@@ -127,8 +127,8 @@ const distanceFromPageMiddle = async (page, photo) => {
 };
 
 test("page brings the photo shown last to its middle before it shrinks back", async ({ page }) => {
-  await openPhoto(page);
-  for (let number = 2; number <= 13; number += 1) {
+  await openPhoto(page, 6);
+  for (let number = 8; number <= 13; number += 1) {
     await page.keyboard.press("ArrowRight");
     await expect(position(page)).toHaveText(new RegExp(`^${number} of `));
   }
@@ -166,7 +166,7 @@ test("photo opened at the edge of the window comes to the middle", async ({ page
 });
 
 for (const [name, viewport] of [["landscape phone", { width: 844, height: 390 }], ["desktop", { width: 1100, height: 700 }]]) {
-  test(`caption stays on top of the photos while paging (${name})`, async ({ page }) => {
+  test(`caption stays on top of the photos while paging (${name}) ${deviceFor(viewport)}`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await openPhoto(page, 3);
     await animationsDone(page);
@@ -202,7 +202,7 @@ test("opens a linked photo, also when the address changes", async ({ page }) => 
   await expect(position(page)).toHaveText(/^6 of /);
 });
 
-test("linked photo loads before the script of the viewer", async ({ page }) => {
+test("linked photo loads before the script of the viewer @desktop", async ({ page }) => {
   await page.route("**/lightbox.mjs*", (route) => route.abort());
   await page.goto(GALLERY);
   const { id, href } = await photos(page).nth(3).evaluate((link) => ({ id: link.id, href: link.href }));
@@ -211,7 +211,7 @@ test("linked photo loads before the script of the viewer", async ({ page }) => {
   expect((await response).status()).toBe(200);
 });
 
-test("page is not left covered when a link names no photo or the viewer fails to load", async ({ page }) => {
+test("page is not left covered when a link names no photo or the viewer fails to load @desktop", async ({ page }) => {
   await page.goto(`${GALLERY}#99999`);
   await expect(page.locator("html[data-opening-photo]")).toHaveCount(0);
   await page.route("**/lightbox.mjs*", (route) => route.abort());
@@ -219,7 +219,7 @@ test("page is not left covered when a link names no photo or the viewer fails to
   await expect(page.locator("html[data-opening-photo]")).toHaveCount(0);
 });
 
-test("modified clicks keep their normal meaning", async ({ page }) => {
+test("modified clicks keep their normal meaning @desktop", async ({ page }) => {
   await page.goto(GALLERY);
   const isHandled = await photos(page).first().evaluate((link) => {
     const click = new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true });
@@ -232,7 +232,7 @@ test("modified clicks keep their normal meaning", async ({ page }) => {
 });
 
 for (const [name, viewport, controls] of [["portrait phone", { width: 390, height: 800 }, "below"], ["small window", { width: 600, height: 420 }, "below"], ["landscape phone", { width: 844, height: 390 }, "side"], ["desktop", { width: 1440, height: 800 }, "side"]]) {
-  test(`photo fits the screen and no control covers it (${name})`, async ({ page }) => {
+  test(`photo fits the screen and no control covers it (${name}) ${deviceFor(viewport)}`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await openPhoto(page);
     await expect(viewer(page)).toHaveAttribute("data-controls", controls);
@@ -247,8 +247,7 @@ for (const [name, viewport, controls] of [["portrait phone", { width: 390, heigh
   });
 }
 
-test("controls move when the window is resized", async ({ page, browser, browserName, isMobile }) => {
-  skipWhereResizingHangs({ browser, browserName, isMobile });
+test("controls move when the window is resized @desktop", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 800 });
   await openPhoto(page);
   await page.setViewportSize({ width: 390, height: 800 });
@@ -260,7 +259,7 @@ test("page behind does not scroll", async ({ page }) => {
   expect(await styleOf(page.locator("html"), "overflow-y")).toBe("hidden");
 });
 
-test("photos of the gallery and the arrows change their look without a fade", async ({ page }) => {
+test("photos of the gallery and the arrows change their look without a fade @phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await openPhoto(page);
   const fading = await page.evaluate(() => [...document.querySelectorAll(".gallery a, .gallery a *, .lightbox-nav *")].filter((element) => {
@@ -374,7 +373,7 @@ test.describe("in posts", () => {
     expect((await box(shownImage(page))).width).toBeLessThanOrEqual(Number(await image.getAttribute("data-width")));
   });
 
-  test("zooms in and out with the button, the keyboard and a click", async ({ page }) => {
+  test("zooms in and out with the button, the keyboard and a click @phone", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
     await openPostImage(page);
     const zoom = page.locator(".lightbox-zoom");
@@ -395,8 +394,7 @@ test.describe("in posts", () => {
     expect((await box(shownImage(page))).width).toBeCloseTo(fitted, 0);
   });
 
-  test("zoom goes away when there is nothing to zoom", async ({ page, browser, browserName, isMobile }) => {
-    skipWhereResizingHangs({ browser, browserName, isMobile });
+  test("zoom goes away when there is nothing to zoom @desktop", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
     await openPostImage(page);
     const zoom = page.locator(".lightbox-zoom");

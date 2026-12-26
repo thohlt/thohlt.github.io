@@ -47,7 +47,7 @@ test("menu is placed by JavaScript without CSS anchor positioning", async ({ pag
   await expectMenuBelowButton(page);
 });
 
-test("menu stays on the screen when its button is partly scrolled away", async ({ page }) => {
+test("menu stays on the screen when its button is partly scrolled away @phone", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/");
   await button(page).evaluate((element) => element.click());
@@ -81,7 +81,7 @@ test("menu works without the popover API", async ({ page }) => {
 });
 
 for (const [theme, color, scheme] of [["light", LIGHT, "dark"], ["dark", DARK, "light"]]) {
-  test(`${theme} theme wins over the system setting and survives a reload`, async ({ page }) => {
+  test(`${theme} theme wins over the system setting and survives a reload @desktop`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto("/");
     await choose(page, theme);
@@ -97,7 +97,7 @@ for (const [theme, color, scheme] of [["light", LIGHT, "dark"], ["dark", DARK, "
   });
 }
 
-test("system theme follows the device and stores nothing", async ({ page }) => {
+test("system theme follows the device and stores nothing @desktop", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/");
   await choose(page, "dark");
@@ -108,7 +108,7 @@ test("system theme follows the device and stores nothing", async ({ page }) => {
   await expect.poll(() => background(page)).toBe(DARK);
 });
 
-test("saved theme applies before the page is shown", async ({ page }) => {
+test("saved theme applies before the page is shown @desktop", async ({ page }) => {
   await page.route("**/*.mjs*", (route) => route.abort());
   await page.goto("/");
   await page.evaluate(() => localStorage.setItem("theme", "dark"));
@@ -116,7 +116,7 @@ test("saved theme applies before the page is shown", async ({ page }) => {
   expect(await background(page)).toBe(DARK);
 });
 
-test("browser bar color follows the chosen theme", async ({ page }) => {
+test("browser bar color follows the chosen theme @desktop", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/");
   await choose(page, "dark");
@@ -138,7 +138,7 @@ test("keyboard moves through the menu and Escape closes it", async ({ page }) =>
   await expect(button(page)).toBeFocused();
 });
 
-test("other open tabs follow the choice", async ({ page, context }) => {
+test("other open tabs follow the choice @desktop", async ({ page, context }) => {
   await page.goto("/");
   const otherTab = await context.newPage();
   await otherTab.goto("/blog/");
@@ -146,7 +146,7 @@ test("other open tabs follow the choice", async ({ page, context }) => {
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 });
 
-test("code blocks follow the chosen theme", async ({ page }) => {
+test("code blocks follow the chosen theme @desktop", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto(POST);
   const code = page.locator("article pre").first();
