@@ -1,6 +1,9 @@
 +++
 title = "Privacy policy"
 description = "What personal data this website processes, why, and which rights you have under the GDPR."
+
+[extra]
+doodle = "padlock"
 +++
 
 Last updated: December 22, 2026

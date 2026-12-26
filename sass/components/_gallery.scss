@@ -1,17 +1,51 @@
 @use "../abstracts/mixins" as *;
+@use "../abstracts/print" as *;
 
 .gallery-filter {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 1.5rem;
-  margin-block-end: 1rem;
+  margin-block-end: 2.25rem;
+}
 
-  label {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
+.filter {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.filter-button {
+  @include nav-item;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.5rem;
+  background: none;
+  border-block-start: none;
+  border-inline: none;
+  border-block-end-color: var(--color-border);
+  cursor: pointer;
+
+  .icon {
+    --tilt: 90deg;
+
+    inline-size: 1rem;
+    block-size: 1rem;
   }
+
+  &[data-active] .icon {
+    --tilt: -90deg;
+  }
+}
+
+// Without anchor positioning, gallery-filter.mjs sets the insets.
+.filter-menu {
+  inline-size: max-content;
+  border-start-start-radius: 0;
+  inset-block-start: anchor(bottom);
+  inset-inline-start: anchor(left);
 }
 
 .gallery-note {
@@ -29,15 +63,40 @@
 .gallery {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-  gap: 1rem;
+  gap: 1.75rem 1.5rem;
+
+  // Like a board of prints, taped to it.
+  > li {
+    @include askew;
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset-block-start: -0.75rem;
+      inset-inline-start: calc(50% - 2.5rem);
+      z-index: 1;
+      inline-size: 5rem;
+      block-size: 1.5rem;
+      background-color: var(--color-tape);
+      transform: rotate(-2deg);
+      pointer-events: none;
+    }
+
+    &:nth-child(4n + 2)::before {
+      transform: rotate(3deg);
+    }
+
+    &:nth-child(5n + 3)::before {
+      inset-inline-start: calc(50% - 4rem);
+      transform: rotate(-5deg);
+    }
+  }
 
   a {
     position: relative;
     display: block;
     block-size: 100%;
-    overflow: hidden;
-    border: var(--border);
-    border-radius: var(--radius);
+    @include print(0.5rem);
 
     &::before {
       // Not `content: url()`, which sits on the baseline, off centre.

@@ -30,3 +30,19 @@
     @include small-caps-label;
   }
 }
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .post-nav a {
+    @include hold-hover(0.5rem);
+
+    transition: background-color 0.15s, transform 0.15s ease-out;
+
+    &:hover {
+      transform: translateX(-0.25rem);
+    }
+
+    &[rel="next"]:hover {
+      transform: translateX(0.25rem);
+    }
+  }
+}

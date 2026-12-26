@@ -1,4 +1,5 @@
 import Fuse from "./fuse-7.5.0.min.mjs";
+import { animateListChange } from "./motion.mjs";
 
 const INDEX_URL = new URL("../search_index.en.json", import.meta.url);
 const EXCERPT_BEFORE = 60;
@@ -80,7 +81,7 @@ const excerpt = (body, fuzzyIndices) => {
   return [from > 0 ? "…" : "", ...highlight(text), to < body.length ? "…" : ""];
 };
 
-const pageKind = (url) => (/\/blog\/[^/]+\/?$/.test(new URL(url).pathname) ? "Blog post" : "Page");
+const pageKind = (path) => (/\/blog\/[^/]+\/?$/.test(path) ? "Blog post" : "Page");
 
 const createElement = (tag, properties = {}, children = []) => {
   const element = Object.assign(document.createElement(tag), properties);
@@ -92,9 +93,11 @@ const renderResult = ({ item, matches }) => {
   const indicesFor = (key) => matches.filter((match) => match.key === key).flatMap((match) => match.indices);
   const matched = (key) => matches.some((match) => match.key === key);
 
+  // The index holds full addresses, which are wrong when the site runs somewhere else.
+  const path = new URL(item.url, location.href).pathname;
   const result = createElement("li", {}, [
-    createElement("span", { className: "search-kind", textContent: pageKind(item.url) }),
-    createElement("h2", {}, [createElement("a", { href: item.url }, highlight(item.title, indicesFor("title")))]),
+    createElement("span", { className: "search-kind", textContent: pageKind(path) }),
+    createElement("h2", {}, [createElement("a", { href: path }, highlight(item.title, indicesFor("title")))]),
   ]);
   if (item.description) {
     result.append(createElement("p", {}, highlight(item.description, indicesFor("description"))));
@@ -137,7 +140,7 @@ input.form.addEventListener("submit", (event) => {
   event.preventDefault();
   resultList.querySelector("a")?.focus();
 });
-input.addEventListener("input", render);
+input.addEventListener("input", () => animateListChange(resultList, render, (result) => result.querySelector("a").href));
 // Keeps what was typed while this module was loading.
 input.value ||= new URLSearchParams(location.search).get("q") ?? "";
 render();

@@ -1,3 +1,6 @@
+@use "sass:list";
+@use "../abstracts/pen" as *;
+
 :where(.prose > * + *) {
   margin-block-start: 1rem;
 }
@@ -25,6 +28,32 @@
   from {
     background-color: var(--color-highlight);
     box-shadow: 0 0 0 0.5rem var(--color-highlight);
+  }
+}
+
+// Underlined by hand. Neighbors take from different lists, so no two alike follow each other.
+:is(.prose, .preview) > h2 {
+  position: relative;
+  padding-block-end: 0.8125rem;
+
+  > .zola-anchor::after {
+    @include pen;
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline-start: 0;
+    block-size: 0.6875rem;
+  }
+
+  @each $position, $underlines in (odd: $underlines-odd, even: $underlines-even) {
+    @for $index from 1 through list.length($underlines) {
+      &:nth-of-type(#{$position}) > [data-pen="#{$index - 1}"]::after {
+        $underline: list.nth($underlines, $index);
+
+        inline-size: list.nth($underline, 1) * 0.0625rem;
+        -webkit-mask-image: list.nth($underline, 2);
+        mask-image: list.nth($underline, 2);
+      }
+    }
   }
 }
 

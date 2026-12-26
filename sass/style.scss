@@ -3,6 +3,10 @@
 @use "base/tokens";
 @use "base/elements";
 @use "base/utilities";
+@use "base/feedback";
+@use "base/page-transition";
+
+@use "components/popover-menu";
 
 @use "layout/site-header";
 @use "layout/page";
@@ -18,6 +22,7 @@
 @use "components/post-nav";
 @use "components/table-of-contents";
 @use "components/search";
+@use "components/doodle";
 @use "components/home";
 @use "components/gallery";
 @use "components/lightbox";

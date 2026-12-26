@@ -42,3 +42,16 @@
     }
   }
 }
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .post-image {
+    &::after {
+      transform: scale(0.6);
+      transition: opacity 0.15s ease-out, transform 0.15s ease-out;
+    }
+
+    &:is(:hover, :focus-visible)::after {
+      transform: none;
+    }
+  }
+}

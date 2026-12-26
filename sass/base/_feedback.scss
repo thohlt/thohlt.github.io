@@ -1,0 +1,51 @@
+// How links and buttons answer to the pointer and to a tap.
+
+// Chrome moves a transitioned transform as a bitmap, which blurs thin lines.
+// With registered properties it draws the icon anew for each frame.
+@property --tilt {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@property --size {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+
+:where(a, button) > .icon {
+  transform: rotate(var(--tilt, 0deg)) scale(var(--size, 1));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  // Not the arrows of the photo viewer, whose look depends on where they are placed: they would fade as it opens.
+  :where(a, button, input):where(:not(.lightbox-nav *)) {
+    transition: background-color 0.15s, border-color 0.15s, text-decoration-color 0.15s;
+  }
+
+  :where(a, button) > .icon {
+    transition: --tilt 0.15s ease-out, --size 0.15s ease-out;
+  }
+
+  @media (hover: hover) {
+    .menu :is(a, button):hover:not(:active) > .icon {
+      --tilt: -8deg;
+    }
+
+    // The cursor of the logo blinks three times.
+    .home:hover .logo-cursor {
+      animation: blink 0.8s step-end 3;
+    }
+  }
+
+  :is(a, button):active > .icon {
+    --size: 0.8;
+  }
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}

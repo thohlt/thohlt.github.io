@@ -1,4 +1,5 @@
 const SWIPE_DISTANCE = 50;
+const PAGING_SHIFT = 64;
 const MAX_MAGNIFICATION = 2.5;
 const MIN_MAGNIFICATION = 1.15;
 
@@ -17,6 +18,7 @@ const nextButton = dialog.querySelector(".lightbox-next");
 let links = [];
 let currentIndex = -1;
 let latestRequest = 0;
+let swipeStart = null;
 
 const visibleLinks = () => [...document.querySelectorAll(".gallery > :not([hidden]) > a, .post-image")];
 
@@ -89,22 +91,143 @@ const resetZoom = () => {
   zoomButton.hidden = !canMagnify;
 };
 
-// Keeps the given point of the image where it is; without one, the centre.
-const toggleZoom = ({ x, y } = { x: dialog.clientWidth / 2, y: dialog.clientHeight / 2 }) => {
+const stopAnimations = (image) => image.getAnimations().forEach((animation) => animation.cancel());
+
+// Also waits for an animation that replaced the first one.
+const animationsEnd = async (image) => {
+  const animations = image.getAnimations();
+  if (!animations.length) return;
+  await Promise.allSettled(animations.map(({ finished }) => finished));
+  await animationsEnd(image);
+};
+
+const fittedTransform = (image) => getComputedStyle(image).transform;
+
+const transformOnto = (image, target) => {
+  const from = image.getBoundingClientRect();
+  const x = target.left + target.width / 2 - from.left - from.width / 2;
+  const y = target.top + target.height / 2 - from.top - from.height / 2;
+  const scale = Math.max(target.width / from.width, target.height / from.height);
+  return String(new DOMMatrix(fittedTransform(image)).translate(x, y).rotate(target.tilt ?? 0).scale(scale));
+};
+
+// The time comes from the CSS: 0 with reduced motion.
+const animationTime = () => parseFloat(getComputedStyle(dialog).transitionDuration) * 1000;
+
+const animatePhoto = (keyframesFrom) => {
   const image = figure.querySelector("img");
+  const duration = animationTime();
+  if (!duration || !image.clientWidth) return undefined;
+  stopAnimations(image);
+  return image.animate(keyframesFrom(image), { duration, easing: "ease-out" });
+};
+
+const growFrom = (box) => animatePhoto((image) => ({ transform: [transformOnto(image, box), fittedTransform(image)] }));
+const shrinkTo = (box) => animatePhoto((image) => ({ transform: [fittedTransform(image), transformOnto(image, box)] }));
+
+// The photos of the gallery hang askew, so their bounding boxes are larger than they are.
+const thumbnailBox = () => {
+  const thumbnail = links[currentIndex].querySelector("img");
+  const { left, top, width, height } = thumbnail.getBoundingClientRect();
+  const { offsetWidth, offsetHeight } = thumbnail;
+  const { a, b } = new DOMMatrix(getComputedStyle(links[currentIndex].parentElement).transform);
+  return {
+    left: left + (width - offsetWidth) / 2,
+    top: top + (height - offsetHeight) / 2,
+    width: offsetWidth,
+    height: offsetHeight,
+    tilt: (Math.atan2(b, a) * 180) / Math.PI,
+  };
+};
+
+const removeLeaving = () => {
+  for (const image of figure.querySelectorAll(".leaving")) {
+    stopAnimations(image);
+    image.classList.remove("leaving");
+    image.remove();
+  }
+};
+
+const dragBy = (distance) => {
+  if (distance) dialog.style.setProperty("--drag", `${distance}px`);
+  else dialog.style.removeProperty("--drag");
+};
+
+const slide = (image, from, to) => image.animate(
+  { transform: [from.transform, to.transform], opacity: [from.opacity, to.opacity] },
+  { duration: animationTime(), easing: "ease-out" },
+);
+
+// The old photo leaves from where the finger let go of it, while the next one comes in from the other side.
+const turnPage = (oldImage, start, direction) => {
+  const image = figure.querySelector("img");
+  dragBy(0);
+  const place = fittedTransform(image);
+  const shifted = (distance) => `translateX(${distance}px) ${place}`;
+  oldImage.classList.add("leaving");
+  oldImage.alt = "";
+  figure.append(oldImage);
+  slide(oldImage, start, { transform: shifted(-direction * PAGING_SHIFT * 2), opacity: 0 }).finished.then(removeLeaving, () => {});
+  slide(image, { transform: shifted(direction * PAGING_SHIFT), opacity: 0 }, { transform: place, opacity: 1 });
+};
+
+// Keeps the given point of the image where it is; without one, the center.
+const toggleZoom = ({ x, y } = { x: dialog.clientWidth / 2, y: dialog.clientHeight / 2 }) => {
+  if (isClosing()) return;
+  const image = figure.querySelector("img");
+  stopAnimations(image);
   const before = image.getBoundingClientRect();
   setMagnified(!isMagnified());
-  if (!isMagnified()) return;
-  const after = image.getBoundingClientRect();
-  figure.scrollBy(
-    after.left + ((x - before.left) / before.width) * after.width - x,
-    after.top + ((y - before.top) / before.height) * after.height - y,
-  );
+  if (isMagnified()) {
+    const after = image.getBoundingClientRect();
+    figure.scrollBy(
+      after.left + ((x - before.left) / before.width) * after.width - x,
+      after.top + ((y - before.top) / before.height) * after.height - y,
+    );
+  }
+  growFrom(before);
+};
+
+const letGo = () => {
+  swipeStart = null;
+  const box = figure.querySelector("img").getBoundingClientRect();
+  dragBy(0);
+  growFrom(box);
+};
+
+const openDialog = () => {
+  // The page is still covered then, and a fade would uncover it.
+  const isLinked = dialog.toggleAttribute("data-opened-by-link", root.hasAttribute("data-opening-photo"));
+  dialog.showModal();
+  root.dataset.lightboxOpen = "";
+  placeControls();
+  if (!isLinked) growFrom(thumbnailBox());
+  resetZoom();
+};
+
+const changePhoto = (image, link, direction) => {
+  removeLeaving();
+  const oldImage = figure.querySelector("img");
+  const { transform, opacity } = getComputedStyle(oldImage);
+  const canSlide = direction !== 0 && !isMagnified() && animationTime() > 0;
+  placeImage(image, link);
+  resetZoom();
+  if (canSlide) turnPage(oldImage, { transform, opacity }, direction);
+  else dragBy(0);
+};
+
+const isClosing = () => dialog.hasAttribute("data-closing");
+
+const showLargeWhenLoaded = async (large, link, request) => {
+  await large.ready;
+  // Replacing the photo while it moves would make it jump.
+  await animationsEnd(figure.querySelector("img"));
+  if (request === latestRequest) placeImage(large, link);
 };
 
 const show = async (index) => {
   const link = links[index];
-  if (!link) return;
+  if (!link || isClosing()) return;
 
   const request = ++latestRequest;
   const thumbnailElement = link.querySelector("img");
@@ -113,23 +236,16 @@ const show = async (index) => {
   const firstReady = await Promise.race([large.ready, thumbnail.ready]);
   if (request !== latestRequest) return;
 
+  const direction = Math.sign(index - currentIndex);
   currentIndex = index;
-  placeImage(firstReady, link);
+  if (dialog.open) changePhoto(firstReady, link, direction);
+  else placeImage(firstReady, link);
   updateDetails(index, link);
   if (link.id) history.replaceState(null, "", `${location.pathname}${location.search}#${link.id}`);
-  if (!dialog.open) {
-    dialog.showModal();
-    root.dataset.lightboxOpen = "";
-    placeControls();
-  }
-  resetZoom();
+  if (!dialog.open) openDialog();
   root.removeAttribute("data-opening-photo");
   preloadNeighbours(index, link, thumbnail);
-
-  if (firstReady !== large) {
-    await large.ready;
-    if (request === latestRequest) placeImage(large, link);
-  }
+  if (firstReady !== large) await showLargeWhenLoaded(large, link, request);
 };
 
 // Without @property (before Firefox 128) lengths come back as written, not in px.
@@ -150,6 +266,23 @@ const placeControls = () => {
   const room = (width - Math.min(width, height * widest, maxWidth)) / 2 - inset;
   dialog.style.setProperty("--widest", widest);
   dialog.dataset.controls = links.length === 1 || room >= lengthOf(style, "--control") ? "side" : "below";
+};
+
+// Closes the dialog once the photo is back on its thumbnail. A second call closes at once.
+const close = () => {
+  latestRequest += 1; // A photo that is still loading comes too late.
+  swipeStart = null;
+  removeLeaving();
+  // The focus returns to it later, which would move the page under the photo.
+  links[currentIndex].scrollIntoView({ block: "nearest" });
+  const shrinking = !isClosing() && shrinkTo(thumbnailBox());
+  if (!shrinking) {
+    dialog.close();
+    return;
+  }
+  dialog.dataset.closing = "";
+  const end = () => dialog.close();
+  shrinking.finished.then(end, end);
 };
 
 const open = (link) => {
@@ -177,7 +310,7 @@ document.addEventListener("click", (event) => {
 
 previousButton.addEventListener("click", () => show(currentIndex - 1));
 nextButton.addEventListener("click", () => show(currentIndex + 1));
-if (!("command" in HTMLButtonElement.prototype)) closeButton.addEventListener("click", () => dialog.close());
+closeButton.addEventListener("click", close);
 
 zoomButton?.addEventListener("click", () => toggleZoom());
 
@@ -208,28 +341,52 @@ dialog.addEventListener(
   { passive: false },
 );
 
-let swipeStart = null;
+const swipeDistance = (event) => {
+  if (!swipeStart) return 0;
+  const dx = event.clientX - swipeStart.x;
+  return Math.abs(dx) > Math.abs(event.clientY - swipeStart.y) ? dx : 0;
+};
+
 dialog.addEventListener("pointerdown", (event) => {
+  // A second finger ends the swipe and starts to zoom.
+  if (swipeStart) letGo();
   swipeStart = event.pointerType !== "mouse" && event.isPrimary && !isPannable() ? { x: event.clientX, y: event.clientY } : null;
 });
+dialog.addEventListener("pointermove", (event) => {
+  if (!swipeStart) return;
+  const distance = swipeDistance(event);
+  const hasNext = links[currentIndex + (distance < 0 ? 1 : -1)];
+  dragBy(hasNext ? distance : distance / 4);
+});
 dialog.addEventListener("pointercancel", () => {
-  swipeStart = null;
+  if (swipeStart) letGo();
 });
 dialog.addEventListener("pointerup", (event) => {
-  if (!swipeStart) return;
-  const dx = event.clientX - swipeStart.x;
-  const dy = event.clientY - swipeStart.y;
+  const distance = swipeDistance(event);
+  const next = currentIndex + (distance < 0 ? 1 : -1);
   swipeStart = null;
-  if (Math.abs(dx) > SWIPE_DISTANCE && Math.abs(dx) > Math.abs(dy)) show(currentIndex + (dx < 0 ? 1 : -1));
+  if (Math.abs(distance) > SWIPE_DISTANCE && links[next]) show(next);
+  else if (distance) letGo();
 });
 
 dialog.addEventListener("click", (event) => {
-  if (event.target === dialog || event.target === figure) dialog.close();
+  if (event.target === dialog || event.target === figure) close();
   else if (event.target.matches("img") && dialog.hasAttribute("data-can-magnify")) toggleZoom({ x: event.clientX, y: event.clientY });
 });
 
+// Escape and the back gesture on Android.
+dialog.addEventListener("cancel", (event) => {
+  event.preventDefault();
+  close();
+});
+
 dialog.addEventListener("close", () => {
+  latestRequest += 1;
   delete root.dataset.lightboxOpen;
+  delete dialog.dataset.closing;
+  stopAnimations(figure.querySelector("img"));
+  dragBy(0);
+  dialog.removeAttribute("data-opened-by-link");
   const link = links[currentIndex];
   if (link?.id && location.hash === `#${link.id}`) history.replaceState(null, "", location.pathname + location.search);
   if (zoomButton) setMagnified(false);

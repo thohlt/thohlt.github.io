@@ -18,6 +18,9 @@
   .site-footer,
   .toc,
   .copy-button,
+  .doodle,
+  .sketch,
+  .gallery > li::before,
   .post-nav,
   .post-image::after,
   .gallery-filter,
@@ -33,6 +36,15 @@
     * {
       color: #000 !important;
     }
+  }
+
+  // Browsers print borders, but no backgrounds.
+  blockquote {
+    border-inline-start: 3px solid var(--color-border);
+  }
+
+  blockquote::before {
+    display: none;
   }
 
   .prose a[href^="http"]:not(.post-image)::after {

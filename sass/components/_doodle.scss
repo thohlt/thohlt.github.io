@@ -1,0 +1,127 @@
+// Drawn on 200 x 90 units. The ground line, 18 units above the bottom,
+// continues the title bars, whose middle is 9px above the end of the header.
+.doodle,
+.sketch {
+  fill: none;
+  stroke: var(--color-text-muted);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+
+  .accent {
+    stroke: var(--color-link);
+  }
+}
+
+.doodle {
+  --unit: 0.0625rem;
+
+  position: absolute;
+  inset-block-end: calc(9px - 18 * var(--unit));
+  inset-inline-end: 0;
+  inline-size: calc(200 * var(--unit));
+  block-size: calc(90 * var(--unit));
+
+  @media not all and (min-width: 24em) {
+    --unit: 0.05rem;
+  }
+
+  // Next to the title there is no room left.
+  @media not all and (min-width: 22.5em) {
+    display: none;
+  }
+}
+
+// One stroke after the other, like a pen.
+@media (prefers-reduced-motion: no-preference) {
+  .doodle path {
+    animation: draw 0.25s ease-out backwards;
+
+    &:first-child {
+      animation: draw 0.5s ease-in 0.1s backwards;
+    }
+
+    @for $stroke from 2 through 18 {
+      &:nth-child(#{$stroke}) {
+        animation-delay: #{0.5 + 0.08 * ($stroke - 2)}s;
+      }
+    }
+  }
+}
+
+// Each path has pathLength="1".
+@keyframes draw {
+  from {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+
+  1% {
+    opacity: 1;
+  }
+
+  to {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+  }
+}
+
+// Stands on the line above the table, at the end of the heading that follows it.
+.sketch {
+  float: right;
+  inline-size: 4.5rem;
+  block-size: 3.15rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  // Drawn once the one in the header is complete.
+  .sketch path {
+    animation: draw 0.25s ease-out backwards;
+
+    @for $stroke from 1 through 12 {
+      &:nth-child(#{$stroke}) {
+        animation-delay: #{1.5 + 0.06 * ($stroke - 1)}s;
+      }
+    }
+  }
+
+  // Further down, the pen also follows the scrolling: the one that is behind decides.
+  @supports (animation-timeline: view()) {
+    @property --waiting {
+      syntax: "<number>";
+      inherits: false;
+      initial-value: 0;
+    }
+
+    @property --below {
+      syntax: "<number>";
+      inherits: false;
+      initial-value: 0;
+    }
+
+    .sketch path {
+      --missing: max(var(--waiting), var(--below));
+
+      stroke-dasharray: 1;
+      stroke-dashoffset: var(--missing);
+      opacity: calc(100 * (1 - var(--missing)));
+      animation: wait 0.25s ease-out backwards, scroll-into-view linear both;
+      animation-timeline: auto, view();
+      animation-range: normal, entry 50% cover 25%;
+    }
+
+    @keyframes wait {
+      from {
+        --waiting: 1;
+      }
+    }
+
+    @keyframes scroll-into-view {
+      from {
+        --below: 1;
+      }
+    }
+  }
+}

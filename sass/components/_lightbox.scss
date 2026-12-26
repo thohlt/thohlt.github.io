@@ -49,6 +49,7 @@ html[data-opening-photo] {
   color: inherit;
   background: none;
   border: none;
+  place-items: center;
 
   // Without container query units; the dialog covers the viewport.
   @supports not (width: 1cqw) {
@@ -63,7 +64,6 @@ html[data-opening-photo] {
 
   &[open] {
     display: grid;
-    place-items: center;
   }
 
   &::backdrop {
@@ -76,6 +76,9 @@ html[data-opening-photo] {
   }
 
   img {
+    grid-area: 1 / 1;
+    // Follows the finger while swiping.
+    transform: translate(var(--drag, 0), var(--lift, 0));
     inline-size: min(100%, var(--photo-height) * var(--ratio, 1.5), var(--max-width, 100%));
     aspect-ratio: var(--ratio, 1.5);
     block-size: auto;
@@ -221,9 +224,7 @@ html[data-opening-photo] {
     --bar-offset: calc(var(--safe-bottom) + var(--gap));
     --photo-height: calc(var(--dialog-height) - var(--bar-size) - var(--bar-offset));
 
-    img {
-      transform: translateY(calc((var(--bar-size) + var(--bar-offset)) / -2));
-    }
+    --lift: calc((var(--bar-size) + var(--bar-offset)) / -2);
 
     .lightbox-nav {
       position: absolute;
@@ -276,6 +277,40 @@ html[data-opening-photo] {
       margin: auto;
       transform: none;
       cursor: zoom-out;
+    }
+  }
+}
+
+// The page behind and the controls fade, while lightbox.mjs moves the photo
+// from and to its thumbnail in the same time. It closes the dialog afterward.
+@media (prefers-reduced-motion: no-preference) {
+  .lightbox {
+    // A bar fades as a whole: its arrows must not fade when paging dims them.
+    $controls: ".lightbox-close, .lightbox-zoom, figcaption, .lightbox-nav, .lightbox:not([data-controls='below']) .lightbox-nav > *";
+
+    transition: opacity 0.2s ease-out;
+
+    &::backdrop,
+    :is(#{$controls}) {
+      transition: opacity 0.2s ease-out;
+    }
+
+    &[data-closing] {
+      pointer-events: none;
+
+      &::backdrop,
+      :is(#{$controls}) {
+        opacity: 0;
+      }
+    }
+
+    &:not([data-opened-by-link]) {
+      @starting-style {
+        &[open]::backdrop,
+        &[open] :is(#{$controls}) {
+          opacity: 0;
+        }
+      }
     }
   }
 }
