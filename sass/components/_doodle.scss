@@ -105,7 +105,8 @@
       --missing: max(var(--waiting), var(--below));
 
       stroke-dasharray: 1;
-      stroke-dashoffset: var(--missing);
+      // As a length: Firefox ignores a number that comes from max().
+      stroke-dashoffset: calc(var(--missing) * 1px);
       opacity: calc(100 * (1 - var(--missing)));
       animation: wait 0.25s ease-out backwards, scroll-into-view linear both;
       animation-timeline: auto, view();

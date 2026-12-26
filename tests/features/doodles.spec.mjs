@@ -112,6 +112,9 @@ test("small drawings further down appear and disappear with the scrolling", asyn
   await page.locator(".sketch").last().evaluate((sketch) => sketch.scrollIntoView({ block: "center" }));
   await expect(stroke).toHaveCSS("opacity", "1");
   await expect(stroke).toHaveCSS("stroke-dashoffset", /^0(px|%)?$/);
+  // Half drawn on the way in, which Firefox once left out.
+  await page.locator(".sketch").last().evaluate((sketch) => scrollBy(0, sketch.getBoundingClientRect().bottom - innerHeight));
+  await expect(stroke).toHaveCSS("stroke-dashoffset", /^0\.\d+(px)?$/);
   await page.evaluate(() => scrollTo(0, 0));
   await expect(stroke).toHaveCSS("opacity", "0");
 });
