@@ -31,7 +31,8 @@ paths:
 - The current photo stays until the next one is decoded, so there is never an empty frame. Only the neighbors are preloaded.
 - `data-controls` is decided for the widest photo of the set, so the buttons stay put while paging: `side` if the arrows fit beside it, else `below` in a bar, and the photo shrinks by its height.
 - A photo grows from its thumbnail and shrinks back to it, for the time the CSS gives the dialog's fade (0 with reduced motion). Closing goes through `close()`, which closes the dialog only after that. A linked photo is there at once, because the page is covered until then.
-- While paging there are two images in the figure for a moment. The one on its way out has the class `leaving` and comes last, so `figure img` finds the current one.
+- While paging there are two images in the figure for a moment. The one on its way out has the class `leaving` and comes second, so `figure img` finds the current one and the caption stays on top.
+- Closing brings the photo to the middle of the page, except if it is the one that was opened and is in full view.
 - Swiping sets `--drag`, which moves the photo with the finger. The animations start from there.
 - The figure is `display: contents`, so a click beside the photo lands on the dialog and closes it.
 - Links to `#id`: a script in the head covers the page until the photo is ready, and uncovers it if the module did not load.

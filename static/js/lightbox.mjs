@@ -17,6 +17,7 @@ const nextButton = dialog.querySelector(".lightbox-next");
 
 let links = [];
 let currentIndex = -1;
+let openedLink = null;
 let latestRequest = 0;
 let swipeStart = null;
 
@@ -166,7 +167,8 @@ const turnPage = (oldImage, start, direction) => {
   const shifted = (distance) => `translateX(${distance}px) ${place}`;
   oldImage.classList.add("leaving");
   oldImage.alt = "";
-  figure.append(oldImage);
+  // Before the caption, which stays on top of both.
+  image.after(oldImage);
   slide(oldImage, start, { transform: shifted(-direction * PAGING_SHIFT * 2), opacity: 0 }).finished.then(removeLeaving, () => {});
   slide(image, { transform: shifted(direction * PAGING_SHIFT), opacity: 0 }, { transform: place, opacity: 1 });
 };
@@ -268,13 +270,20 @@ const placeControls = () => {
   dialog.dataset.controls = links.length === 1 || room >= lengthOf(style, "--control") ? "side" : "below";
 };
 
+// The focus returns to the photo later, which would move the page under it if it were not in view.
+const bringIntoView = (link) => {
+  const { top, bottom } = link.getBoundingClientRect();
+  const headerEnd = document.querySelector(".site-header").getBoundingClientRect().bottom;
+  const isWhereItWasOpened = link === openedLink && top >= headerEnd && bottom <= innerHeight;
+  if (!isWhereItWasOpened) link.scrollIntoView({ block: "center" });
+};
+
 // Closes the dialog once the photo is back on its thumbnail. A second call closes at once.
 const close = () => {
   latestRequest += 1; // A photo that is still loading comes too late.
   swipeStart = null;
   removeLeaving();
-  // The focus returns to it later, which would move the page under the photo.
-  links[currentIndex].scrollIntoView({ block: "nearest" });
+  bringIntoView(links[currentIndex]);
   const shrinking = !isClosing() && shrinkTo(thumbnailBox());
   if (!shrinking) {
     dialog.close();
@@ -286,6 +295,7 @@ const close = () => {
 };
 
 const open = (link) => {
+  openedLink = link;
   links = visibleLinks();
   // Room for the longest count, so the arrows next to it stay put.
   position.style.minInlineSize = `${`${links.length} of ${links.length}`.length}ch`;

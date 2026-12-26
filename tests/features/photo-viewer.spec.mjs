@@ -114,18 +114,70 @@ test("stays closing when it is zoomed or touched meanwhile", async ({ page }) =>
   await expect(page.locator("#lightbox[data-closing]")).toHaveCount(0);
 });
 
-test("page scrolls to the photo shown last before it shrinks back", async ({ page }) => {
-  await openPhoto(page);
-  await page.keyboard.press("End");
-  await expect(page.locator(".lightbox-next")).toBeDisabled();
+const startClosing = async (page) => {
   await page.addStyleTag({ content: ".lightbox { transition-duration: 60s !important }" });
   await page.keyboard.press("Escape");
   await expect(page.locator("#lightbox[data-closing]")).toHaveCount(1);
-  const thumbnail = await box(photos(page).last());
-  const height = await page.evaluate(() => innerHeight);
-  expect(thumbnail.bottom).toBeGreaterThan(0);
-  expect(thumbnail.top).toBeLessThan(height);
+};
+
+// 0 in the middle of the window, 0.5 at its top and bottom.
+const distanceFromPageMiddle = async (page, photo) => {
+  const { top, bottom } = await box(photo);
+  return Math.abs((top + bottom) / 2 / await page.evaluate(() => innerHeight) - 0.5);
+};
+
+test("page brings the photo shown last to its middle before it shrinks back", async ({ page }) => {
+  await openPhoto(page);
+  for (let number = 2; number <= 13; number += 1) {
+    await page.keyboard.press("ArrowRight");
+    await expect(position(page)).toHaveText(new RegExp(`^${number} of `));
+  }
+  await startClosing(page);
+  expect(await distanceFromPageMiddle(page, photos(page).nth(12))).toBeLessThan(0.05);
 });
+
+test("page stays where it is when only one photo in full view was looked at", async ({ page }) => {
+  await page.goto(GALLERY);
+  const photo = photos(page).nth(6);
+  await photo.evaluate((link) => link.scrollIntoView({ block: "end" }));
+  await page.evaluate(() => scrollBy(0, 20));
+  const before = await page.evaluate(() => scrollY);
+  await photo.click();
+  await expect(viewer(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(viewer(page)).toBeHidden();
+  expect(await page.evaluate(() => scrollY)).toBe(before);
+});
+
+test("photo opened at the edge of the window comes to the middle", async ({ page }) => {
+  await page.goto(GALLERY);
+  const photo = photos(page).nth(6);
+  await photo.evaluate((link) => scrollTo(0, link.getBoundingClientRect().top + scrollY - innerHeight + 60));
+  const { left, top } = await box(photo);
+  // click() would scroll the page first.
+  await page.mouse.click(left + 60, top + 30);
+  await expect(viewer(page)).toBeVisible();
+  await startClosing(page);
+  expect(await distanceFromPageMiddle(page, photo)).toBeLessThan(0.05);
+});
+
+for (const [name, viewport] of [["landscape phone", { width: 844, height: 390 }], ["desktop", { width: 1100, height: 700 }]]) {
+  test(`caption stays on top of the photos while paging (${name})`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await openPhoto(page, 3);
+    await animationsDone(page);
+    await page.addStyleTag({ content: ".lightbox { transition-duration: 60s !important }" });
+    for (const key of ["ArrowRight", "ArrowLeft"]) {
+      await page.keyboard.press(key);
+      await expect(page.locator("#lightbox .leaving")).toHaveCount(1);
+      const corner = await page.locator("#lightbox figcaption").evaluate((caption) => {
+        const { left, bottom } = caption.getBoundingClientRect();
+        return document.elementFromPoint(left + 4, bottom - 4) === caption;
+      });
+      expect(corner).toBe(true);
+    }
+  });
+}
 
 test("opens although the large photo cannot be loaded", async ({ page }) => {
   await page.route("**/photography/optimized/**", (route) => route.abort());
