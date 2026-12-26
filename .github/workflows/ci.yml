@@ -131,10 +131,11 @@ jobs:
         include:
           - { browser: Chrome 101, engine: chromium, image: v1.21.0-focal, shard: 1/1 }
           - { browser: Firefox 98, engine: firefox, image: v1.21.0-focal, shard: 1/1 }
-          - { browser: Safari 15.4, engine: webkit, image: v1.21.0-focal, shard: 1/4 }
-          - { browser: Safari 15.4, engine: webkit, image: v1.21.0-focal, shard: 2/4 }
-          - { browser: Safari 15.4, engine: webkit, image: v1.21.0-focal, shard: 3/4 }
-          - { browser: Safari 15.4, engine: webkit, image: v1.21.0-focal, shard: 4/4 }
+          - { browser: Safari 15.4, engine: webkit, image: v1.21.0-focal, shard: 1/5 }
+          - { browser: Safari 15.4, engine: webkit, image: v1.21.0-focal, shard: 2/5 }
+          - { browser: Safari 15.4, engine: webkit, image: v1.21.0-focal, shard: 3/5 }
+          - { browser: Safari 15.4, engine: webkit, image: v1.21.0-focal, shard: 4/5 }
+          - { browser: Safari 15.4, engine: webkit, image: v1.21.0-focal, shard: 5/5 }
           - { browser: Chrome 141, engine: chromium, image: v1.56.0-noble, shard: 1/1 }
           - { browser: Firefox 142, engine: firefox, image: v1.56.0-noble, shard: 1/1 }
           - { browser: Safari 26.0, engine: webkit, image: v1.56.0-noble, shard: 1/4 }
@@ -156,7 +157,8 @@ jobs:
 
   lighthouse:
     name: Valid HTML and Lighthouse
-    needs: build
+    # Queued after the browsers, which take longer: GitHub runs only 20 jobs at a time.
+    needs: [build, lint]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -181,6 +183,7 @@ jobs:
 
   screenshots:
     name: Compare screenshots
+    needs: [build, lint]
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20
