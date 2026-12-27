@@ -14,7 +14,7 @@ const centerOf = ({ left, top, width, height }) => ({ x: left + width / 2, y: to
 const startOf = (box, previousBox) => {
   if (!previousBox) return FROM_AFAR;
   const [from, to] = [centerOf(previousBox), centerOf(box)];
-  return { transform: `translate(${from.x - to.x}px, ${from.y - to.y}px)` };
+  return { transform: `translate(${from.x - to.x}px, ${from.y - to.y}px) scale(${previousBox.width / box.width})` };
 };
 
 // Runs a change of a list, then moves the entries from where they were and fades in the new ones.
