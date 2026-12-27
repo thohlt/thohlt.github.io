@@ -8,7 +8,6 @@
 <script>
   if (/^#\d+$/.test(location.hash)) {
     document.documentElement.dataset.openingPhoto = "";
-    new Image().src = `/photography/optimized/DSC${location.hash.slice(1)}.WEBP`;
     // Uncover the page if lightbox.mjs did not run.
     addEventListener("load", () => {
       if (!document.getElementById("lightbox")?.hasAttribute("data-ready")) delete document.documentElement.dataset.openingPhoto;
@@ -42,10 +41,13 @@
   {%- else %}
     {%- set large = resize_image(path="photography/" ~ photo.file, width=2560, op="fit_width", format="webp", quality=75) %}
   {%- endif %}
+  {%- set medium = resize_image(path=webp if meta else "photography/" ~ photo.file, width=1600, op="fit_width", format="webp", quality=75) %}
   {%- set label = photo.caption ~ ", " ~ photo.year %}
   <li data-country="{{ photo.caption | split(pat=', ') | last }}" data-year="{{ photo.year }}">
     <a id="{{ stem | replace(from='DSC', to='') }}" href="{{ large.url | safe }}"
       data-width="{{ large.width }}" data-height="{{ large.height }}"
+      data-srcset="{{ medium.url | safe }} {{ medium.width }}w, {{ large.url | safe }} {{ large.width }}w"
+      data-sizes="min(100vw, {{ (100 * large.width / large.height) | round(precision=1) }}vh)"
       data-caption="{{ label }}" data-original="{{ config.extra.originals_url ~ photo.file }}">
       {{<photo_image file={photo.file} alt={label} lazy={loop.index > 3} high_priority={loop.first}
         sizes="(min-width: 66rem) min(33vw, 30rem), (min-width: 43rem) 50vw, 100vw"/>}}
@@ -53,6 +55,13 @@
   </li>
   {%- endfor %}
 </ul>
+<script>
+  // Start loading a linked photo before lightbox.mjs runs.
+  if ("openingPhoto" in document.documentElement.dataset) {
+    const { srcset, sizes } = document.getElementById(location.hash.slice(1))?.dataset ?? {};
+    if (srcset) Object.assign(new Image(), { sizes, srcset });
+  }
+</script>
 
 {{<lightbox noun="photo" caption={true}/>}}
 {% endblock content %}
