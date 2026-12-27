@@ -18,6 +18,13 @@ const isDraft = (source: string): boolean => valueOf(source, "draft") === "true"
 const published = posts.filter(({ source }) => !isDraft(source));
 const drafts = posts.filter(({ source }) => isDraft(source));
 const pngWidth = (path: string): number => readFileSync(`${PUBLIC}/${path}`).readUInt32BE(16);
+// The size stands in the frame header, which begins with FF C0.
+const jpegSize = (path: string): string => {
+  const file = readFileSync(`${PUBLIC}/${path}`);
+  const start = file.indexOf(Buffer.from([0xFF, 0xC0]));
+  return `${file.readUInt16BE(start + 7)}x${file.readUInt16BE(start + 5)}`;
+};
+const readImage = (image: unknown): Record<"src" | "sizes", string> => ({ src: textIn(image, "src"), sizes: textIn(image, "sizes") });
 
 test.skip(() => test.info().project.name !== "chrome-desktop", "the files are the same in every browser");
 
@@ -52,11 +59,23 @@ test("manifest and icons exist in the sizes they claim", () => {
   const manifest: unknown = JSON.parse(read("site.webmanifest"));
   expect(textIn(manifest, "name")).toBe("Thilo Hohlt");
   expect(textIn(manifest, "start_url")).toBe("/");
-  const icons = listOf(valueIn(manifest, "icons"), (icon) => ({ src: textIn(icon, "src"), sizes: textIn(icon, "sizes") }));
-  expect(icons.length).toBeGreaterThan(0);
+  const shortcuts = listOf(valueIn(manifest, "shortcuts"), (shortcut) => ({ url: textIn(shortcut, "url"), icons: listOf(valueIn(shortcut, "icons"), readImage) }));
+  expect(shortcuts.length).toBeGreaterThan(0);
+  for (const { url } of shortcuts) expect(paths).toContain(url);
+  const icons = [...listOf(valueIn(manifest, "icons"), readImage), ...shortcuts.flatMap((shortcut) => shortcut.icons)];
   for (const { src, sizes } of icons) expect(`${pngWidth(src)}x${pngWidth(src)}`).toBe(sizes);
   expect(pngWidth("apple-touch-icon.png")).toBe(180);
   expect(existsSync(`${PUBLIC}/favicon.ico`) && existsSync(`${PUBLIC}/favicon.svg`)).toBe(true);
+});
+
+test("browsers can install the site and show what it looks like", () => {
+  const manifest: unknown = JSON.parse(read("site.webmanifest"));
+  expect(textIn(manifest, "display")).toBe("standalone");
+  // Without it, a browser would take the app for another one if the start page ever changed.
+  expect(textIn(manifest, "id")).toBe("/");
+  const screenshots = listOf(valueIn(manifest, "screenshots"), readImage);
+  expect(screenshots.length).toBeGreaterThan(0);
+  for (const { src, sizes } of screenshots) expect(jpegSize(src), src).toBe(sizes);
 });
 
 test("custom domain is kept", () => {

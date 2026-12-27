@@ -1,0 +1,9 @@
+{% extends "page.html" %}
+
+{% block styles %}{{<css file="app-page"/>}}{% endblock styles %}
+
+{% block modules %}
+{{ super() }}
+{{<module src="js/install.mjs"/>}}
+{{<module src="js/offline-photos.mjs" imports={["js/data.mjs"]}/>}}
+{% endblock modules %}

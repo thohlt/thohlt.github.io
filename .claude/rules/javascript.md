@@ -28,8 +28,21 @@ paths:
 
 ## Service worker
 
-- `ts/sw.ts` answers repeat visits from copies, and `offline.mts` starts it. Pages come from the network first and from a copy only without a connection, so a new version shows at once. Scripts with a hash, fonts and small images come from the copy and update in the background, so a photo replaced under the same name shows one visit later. Scripts update too, because GitHub ignores the hash: right after a deploy, an old page gets the new script under its old hash. The largest photos, files over `MAX_BYTES` and the search index are not stored. Neither is anything in `/photography/private/`: a missing file there ends an access, and a copy would keep it.
+- `ts/sw.ts` answers repeat visits from copies, and `offline.mts` starts it. Pages come from the network first and from a copy only without a connection, so a new version shows at once. Scripts with a hash, fonts and small images come from the copy and update in the background, so a photo replaced under the same name shows one visit later. Scripts update too, because GitHub ignores the hash: right after a deploy, an old page gets the new script under its old hash. The largest photos and files over `MAX_BYTES` are not stored. Neither is anything in `/photography/private/`: a missing file there ends an access, and a copy would keep it.
+- It has three caches. `site-1` is for visited pages, with a limit. `kept-1` has the page for when there is no connection, and in the installed app the whole site: every page of the app sends "keep site", and the worker loads all again when `version.txt` changed. `photos-1` exists only while the visitor of the app wants all photos, so it needs no storage key. A copy from a visit wins over a kept one, so renewing `kept-1` deletes it.
+- Without a connection, any stored size of a photo stands in for the others, found by its file name.
+- `filesOf` reads from the HTML what a page needs. A file that no `src` or `href` names, or a new file type, has to be added there. `offline.spec.ts` opens the pages without a server.
+- A local build has no `version.txt`, so the app keeps nothing there.
 - Browsers check `sw.js` itself on every visit, and a new version takes over at once. Change the number in `CACHE` to throw away all copies.
 - To remove the worker, do not delete `sw.js`: browsers would keep the old one. Replace its content for some months with `self.addEventListener("install", () => self.skipWaiting()); self.addEventListener("activate", (event) => event.waitUntil(Promise.all([self.registration.unregister(), caches.keys().then((names) => Promise.all(names.map((name) => caches.delete(name))))])));`, and delete `offline.mts`.
 - `helpers.ts` blocks the worker, so tests can replace requests. `offline.spec.ts` allows it (`usesServiceWorker`) and brings its own server.
 - What it stores is described in the privacy policy.
+
+## Installed app
+
+- The site is an app when its window has a `display-mode` other than `browser`. The link to `installed.css` has the media query. The script in the head reads it and sets `data-app` on `<html>`, and all styles and scripts for the app depend on that, because no test browser can have such a window: `asApp` in `helpers.ts` pretends it. In the HTML, `app-only` and `site-only` mark what only one of them shows.
+- `app.mts` has the back button, the tab bar and sharing. Tabs replace each other in the history, as in other apps, so "back" leads home from each.
+- A swipe back has its own animation on iPhones and in Chrome, and both skip the one of the page then.
+- iPhones ignore the shortcuts, the screenshots and the background color of the manifest. Without `apple-mobile-web-app-status-bar-style`, their status bar has the color of the header. The other values put white text on the light theme.
+- The app and the browser share storage on Android and computers, but not on iPhones.
+- Notifications would need a server, which GitHub Pages is not.
