@@ -8,15 +8,11 @@ if (document.prerendering === true) {
   document.documentElement.dataset.prerendering = "";
   document.addEventListener("prerenderingchange", () => { delete document.documentElement.dataset.prerendering; }, { once: true });
 }
-// Installed, the site has a window of its own. app.mts follows changes.
+// Installed, the site has a window of its own. A page can move there from the browser and back without loading again.
 const installedStyles = document.querySelector("#installed-styles");
-if (installedStyles instanceof HTMLLinkElement && matchMedia(installedStyles.media).matches) document.documentElement.dataset.app = "";
-// Tells the styles whether the way led from a tab to a page below it, or back.
-addEventListener("pagereveal", ({ viewTransition }) => {
-  if (!viewTransition || !("app" in document.documentElement.dataset) || !("navigation" in window)) return;
-  const previous = window.navigation.activation?.from?.url ?? "";
-  if (previous === "") return;
-  const isTab = (path: string): boolean => [...document.querySelectorAll(".tabs a")].some((tab) => tab.getAttribute("href") === path);
-  const [cameFromTab, isOnTab] = [isTab(new URL(previous).pathname), isTab(location.pathname)];
-  if (cameFromTab !== isOnTab) viewTransition.types.add(isOnTab ? "back" : "deeper");
-});
+if (installedStyles instanceof HTMLLinkElement) {
+  const appWindow = matchMedia(installedStyles.media);
+  const followWindow = (): void => { document.documentElement.toggleAttribute("data-app", appWindow.matches); };
+  followWindow();
+  appWindow.addEventListener("change", followWindow);
+}

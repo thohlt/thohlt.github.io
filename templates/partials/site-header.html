@@ -4,17 +4,11 @@
   {"target": get_page(path="uses/index.md"), "icon": "cog"},
   {"target": get_page(path="favorites/index.md"), "icon": "star"},
 ] -%}
-{%- set tab_paths = [item.target.path for item in menu_items] -%}
 <header class="site-header">
   <nav class="container" aria-label="Main">
-    {%- if path != "/" and path not in tab_paths %}
-    <a href="{{ get_url(path='@/blog/_index.md') if path is starting_with(pat="/blog/") else get_url(path='@/_index.md') }}" class="back app-only" aria-label="Back" title="Back">{{<icon name="arrow-left"/>}}</a>
-    {%- endif %}
     <a href="{{ get_url(path='@/_index.md') }}" class="home" aria-label="Home" title="Home"{% if path == "/" %} aria-current="page"{% endif %}>
       {{<logo/>}}
     </a>
-    {#- The heading says the same. #}
-    <span class="bar-title app-only" aria-hidden="true">{{ current_title }}</span>
     <div class="menu">
       <div class="tabs">
         <a href="{{ get_url(path='@/_index.md') }}" class="menu-item home-tab app-only"{% if path == "/" %} aria-current="page"{% endif %}>{{<icon name="home"/>}}<span class="menu-label">Home</span></a>
@@ -23,13 +17,11 @@
         {%- endfor %}
       </div>
       <a href="{{ get_url(path='@/search/index.md') }}" aria-label="Search" title="Search (/)" aria-keyshortcuts="/"{% if path is starting_with(pat="/search/") %} aria-current="page"{% endif %}>{{<icon name="search"/>}}</a>
-      <a href="{{ get_url(path='rss.xml') }}" class="site-only" aria-label="RSS feed" title="RSS feed">{{<icon name="rss"/>}}</a>
-      <button type="button" class="share-button app-only" aria-label="Share" title="Share">{{<icon name="share"/>}}{{<icon name="clipboard-check" class="link-copied-icon"/>}}</button>
+      <a href="{{ get_url(path='rss.xml') }}" aria-label="RSS feed" title="RSS feed">{{<icon name="rss"/>}}</a>
       <button type="button" class="theme-button requires-js" popovertarget="theme-menu" aria-label="Theme" title="Theme">
         {{<icon name="sun" class="theme-icon-light"/>}}{{<icon name="moon" class="theme-icon-dark"/>}}{{<icon name="computer-desktop" class="theme-icon-system"/>}}
       </button>
     </div>
-    <p class="share-status visually-hidden" role="status"></p>
     <div id="theme-menu" class="popover-menu theme-menu" popover role="group" aria-label="Theme">
       <button type="button" data-theme-choice="light" aria-pressed="false">{{<icon name="sun"/>}}Light</button>
       <button type="button" data-theme-choice="dark" aria-pressed="false">{{<icon name="moon"/>}}Dark</button>

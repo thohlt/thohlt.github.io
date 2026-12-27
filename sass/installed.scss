@@ -7,32 +7,21 @@
 
   .site-header {
     padding-block-start: var(--status-bar);
-    view-transition-name: top-bar;
-    // Controls of an app cannot be selected or dragged, and a tap answers with their own feedback.
+    // Controls of an app cannot be selected or dragged.
     -webkit-user-select: none;
     user-select: none;
     -webkit-touch-callout: none;
-    -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
-  }
-
-  .back {
-    margin-inline: calc(-1 * var(--nav-item-padding)) 0.25rem;
-  }
-
-  .share-button:not([data-copied]) .link-copied-icon,
-  .share-button[data-copied] .icon:not(.link-copied-icon) {
-    display: none;
   }
 }
 
 @media (min-width: $nav-labels) {
-  :root[data-app] :is(.home-tab, .bar-title) {
+  :root[data-app] .home-tab {
     display: none;
   }
 }
 
-// On phones, the menu is a bar within reach of the thumb.
+// On phones, the menu is a bar within reach of the thumb: the one of the header, mirrored.
 @media not all and (min-width: $nav-labels) {
   :root[data-app] {
     --tab-bar-size: calc(3.5rem + env(safe-area-inset-bottom, 0px));
@@ -47,29 +36,10 @@
       padding-block-end: 2.25rem;
     }
 
-    .back + .home {
-      display: none;
-    }
-
     // The first tab says where one is.
-    .home {
-      margin-inline-end: 0;
+    .home[aria-current]:not(:hover) {
       background: none;
       border-color: transparent;
-    }
-
-    .bar-title {
-      flex: 1;
-      overflow: hidden;
-      padding-inline: 0.5rem;
-      font-weight: bold;
-      white-space: nowrap;
-      text-overflow: ellipsis;
-    }
-
-    &:not([data-heading-passed]) .bar-title {
-      opacity: 0;
-      transform: translateY(0.5rem);
     }
 
     // Its mask would cut off the bar, too.
@@ -91,8 +61,6 @@
       padding-block-end: env(safe-area-inset-bottom, 0px);
       padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
       background-color: var(--color-bg);
-      border-block-start: 1px solid var(--color-line);
-      view-transition-name: tab-bar;
     }
 
     .menu-item {
@@ -102,84 +70,12 @@
       padding: 0;
       font-size: min(0.75rem, 3.25vw);
       line-height: 1.25;
-      background: none;
       border-block-end: none;
       border-block-start: var(--underline) solid transparent;
 
-      &[aria-current] {
-        color: var(--color-link);
-        border-color: currentColor;
+      &:is(:hover, [aria-current]) {
+        border-color: var(--color-link);
       }
     }
-  }
-}
-
-// On computers, the page can take the place of the title bar. What is left of it moves the window.
-@media (display-mode: window-controls-overlay) {
-  :root[data-app] dialog {
-    --safe-top: env(titlebar-area-height, 0px);
-
-    // Nothing in it moves the window, although the header lies behind it.
-    -webkit-app-region: no-drag;
-    app-region: no-drag;
-  }
-
-  :root[data-app] .site-header {
-    --controls-start: env(titlebar-area-x, 0px);
-    --controls-end: calc(100vw - var(--controls-start) - env(titlebar-area-width, 100vw));
-
-    -webkit-app-region: drag;
-    app-region: drag;
-
-    .container {
-      inline-size: auto;
-      margin-inline: max(var(--column-start), var(--controls-start) + var(--gutter)) max(var(--column-start), var(--controls-end) + var(--gutter));
-    }
-
-    :is(a, button) {
-      -webkit-app-region: no-drag;
-      app-region: no-drag;
-    }
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  :root[data-app] .bar-title {
-    transition: opacity 0.2s, transform 0.2s var(--ease-out);
-  }
-
-  // Pages below a tab come in from the right and leave to the right again.
-  :root:active-view-transition-type(deeper) {
-    --enter-from: 4rem;
-    --leave-to: -4rem;
-  }
-
-  :root:active-view-transition-type(back) {
-    --enter-from: -4rem;
-    --leave-to: 4rem;
-  }
-
-  :root:active-view-transition-type(deeper, back) {
-    &::view-transition-old(root) {
-      animation: page-leave 0.3s var(--ease-move) both;
-    }
-
-    &::view-transition-new(root) {
-      animation: page-enter 0.3s var(--ease-move) both;
-    }
-  }
-}
-
-@keyframes page-enter {
-  from {
-    opacity: 0;
-    transform: translateX(var(--enter-from));
-  }
-}
-
-@keyframes page-leave {
-  to {
-    opacity: 0;
-    transform: translateX(var(--leave-to));
   }
 }

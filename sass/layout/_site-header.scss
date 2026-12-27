@@ -17,13 +17,11 @@
   }
 
   a,
-  .share-button,
   .theme-button {
     @include nav-item;
     padding: var(--nav-item-padding) var(--nav-item-padding-inline, var(--nav-item-padding));
   }
 
-  .share-button,
   .theme-button {
     background: none;
     border-inline: none;
