@@ -4,22 +4,26 @@
   "type": "module",
   "scripts": {
     "test": "playwright test",
-    "coverage": "rm -rf coverage && COVERAGE=1 playwright test features/ pages.spec && node coverage.mjs",
+    "coverage": "rm -rf coverage && COVERAGE=1 playwright test features/ pages.spec && node coverage.ts",
     "test:files": "playwright test '^(?!.*/(features/|pages\\.spec))'",
     "compare": "./compare.sh",
     "html": "html-validate \"../public/**/*.html\"",
-    "lint": "cd .. && eslint -c tests/eslint.config.mjs static/js static/sw.js tests && stylelint -c tests/stylelint.config.mjs 'sass/**/*.scss'"
+    "types": "tsc -p .. && tsc -p ../ts && tsc -p ../ts/js && tsc -p .",
+    "lint": "npm run types && cd .. && eslint -c tests/eslint.config.ts ts tests build-scripts.mts && stylelint -c tests/stylelint.config.ts 'sass/**/*.scss'"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.10.0",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "1.66.1",
+    "@types/node": "^24.19.5",
     "eslint": "^10.17.0",
     "eslint-plugin-compat": "^7.0.2",
     "eslint-plugin-playwright": "^2.12.3",
-    "globals": "^17.15.1",
     "html-validate": "^11.0.0",
+    "jiti": "^2.7.0",
     "stylelint": "^18.3.0",
-    "stylelint-config-recommended-scss": "^18.0.0"
+    "stylelint-config-recommended-scss": "^18.0.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.77.0"
   }
 }
