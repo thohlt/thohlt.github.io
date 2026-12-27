@@ -4,12 +4,16 @@
 {% block modules %}
 {{<module src="js/gallery-filter.mjs" imports={["js/motion.mjs"]}/>}}
 {{<module src="js/lightbox.mjs"/>}}
-{{<module src="js/private-photos.mjs"/>}}
+{{<module src="js/private-photos.mjs" imports={["js/motion.mjs", "js/photo-key.mjs"]}/>}}
 {% endblock modules %}
 
 {% block container_class %} container-wide{% endblock container_class %}
 
 {% block head %}
+{%- if config.mode != "serve" %}
+{#- Makes it harder for code that got in here by mistake to send a photo or a key to another site. The live reload of `zola serve` needs one. #}
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'self'">
+{%- endif %}
 <script>
   if (/^#\d+$/.test(location.hash)) {
     document.documentElement.dataset.openingPhoto = "";
@@ -20,7 +24,7 @@
   }
   // Keep the photos hidden until the private ones are among them, so nothing moves.
   try {
-    if (location.hash.startsWith("#key=") || localStorage.getItem("photo-key")) {
+    if (location.hash.startsWith("#key=") || localStorage.getItem("private-photos")) {
       document.documentElement.dataset.unlocking = "";
       // Show them if private-photos.mjs did not run.
       addEventListener("load", () => {
@@ -40,8 +44,9 @@
 
 <form class="gallery-filter requires-js">
   {{<filter name="country" label="Country" all="All countries" choices={countries}/>}}
+  {{<filter name="visibility" label="Visibility" all="All photos" choices={[]} hidden={true}/>}}
   {{<filter name="year" label="Year" all="All years" choices={years} hidden={years | length == 1}/>}}
-  <button type="button" class="private-button" aria-label="Private photos" title="Private photos" aria-haspopup="dialog">{{<icon name="lock-closed"/>}}{{<icon name="lock-open"/>}}</button>
+  <button type="button" class="private-button" aria-label="Private photos" title="Private photos" aria-haspopup="dialog">{{<icon name="lock-closed"/>}}<span>Private photos</span></button>
   <p class="gallery-count" role="status"></p>
 </form>
 
@@ -57,7 +62,7 @@
   {%- endif %}
   {%- set medium = resize_image(path=webp if meta else "photography/" ~ photo.file, width=1600, op="fit_width", format="webp", quality=75) %}
   {%- set label = photo.caption ~ ", " ~ photo.year %}
-  <li data-country="{{ photo.caption | split(pat=', ') | last }}" data-year="{{ photo.year }}">
+  <li data-country="{{ photo.caption | split(pat=', ') | last }}" data-year="{{ photo.year }}" data-visibility="Public">
     <a id="{{ stem | replace(from='DSC', to='') }}" href="{{ large.url | safe }}"
       data-width="{{ large.width }}" data-height="{{ large.height }}"
       data-srcset="{{ medium.url | safe }} {{ medium.width }}w, {{ large.url | safe }} {{ large.width }}w"

@@ -4,7 +4,6 @@ static/processed_images
 .lighthouseci
 tests/node_modules
 private-photos/node_modules
-private-photos/source
 tests/results
 tests/report
 tests/comparison

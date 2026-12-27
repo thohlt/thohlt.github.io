@@ -1,66 +1,115 @@
 import { animateListChange } from "./motion.mjs";
+import { KEY_LENGTH, PREFIX, findKey, problemOf } from "./photo-key.mjs";
 
-const STORAGE_KEY = "photo-key";
-const KEY = /(?:^|=)([\w-]{22})$/;
 const FOLDER = "/photography/private/";
 const LONGEST_WAIT = 2000;
-const PROBLEMS = {
-  incomplete: "This key is not complete. It has 22 characters.",
-  unknown: "This key does not work, or not anymore. Ask me for a new one.",
-  failed: "The photos could not be loaded. Check your connection and try again.",
+// Tells the script in the head of the page that a key is saved. The key itself is in the database.
+const MARK = "private-photos";
+
+const HINTS = {
+  empty: () => "",
+  prefix: () => `A key starts with “${PREFIX}”.`,
+  characters: () => `After “${PREFIX}”, a key has only letters and digits.`,
+  short: (key) => `${key.length} of ${KEY_LENGTH} characters`,
+  long: (key) => `${key.length - KEY_LENGTH} too many: a key has ${KEY_LENGTH} characters.`,
+  typo: () => "A character is wrong or missing. Copy the whole key again.",
+  complete: () => "The key is complete.",
+  unknown: () => "This key does not work, or not anymore. Ask me for a new one.",
+  failed: () => "The photos could not be loaded. Check your connection and try again.",
 };
+const UNFINISHED = ["empty", "short", "complete"];
 
 const root = document.documentElement;
 const gallery = document.querySelector(".gallery");
 const openButton = document.querySelector(".private-button");
 const dialog = document.querySelector(".private-photos");
 const form = dialog.querySelector("form");
-const input = form.querySelector("input");
-const problemText = form.querySelector("[role=alert]");
-const forgetButton = dialog.querySelector(".private-forget");
+const input = form.querySelector("textarea");
+const hint = form.querySelector("[role=status]");
+const submitButton = form.querySelector("[type=submit]");
+
+const finished = (request) => new Promise((resolve, reject) => {
+  request.onsuccess = () => resolve(request.result);
+  request.onerror = () => reject(request.error);
+});
+
+const openStore = async (mode) => {
+  const opening = indexedDB.open("private-photos", 1);
+  opening.onupgradeneeded = () => opening.result.createObjectStore("keys");
+  return (await finished(opening)).transaction("keys", mode).objectStore("keys");
+};
+
+// The browser keeps the key in a form that no script can read, not even this one.
+const saveKey = async (key) => {
+  try {
+    await finished((await openStore("readwrite")).put(key, "own"));
+    localStorage.setItem(MARK, "saved");
+  } catch {}
+};
+
+const savedKey = async () => {
+  try {
+    if (localStorage.getItem(MARK)) return await finished((await openStore("readonly")).get("own"));
+  } catch {}
+  return undefined;
+};
+
+const deleteKey = async () => {
+  try {
+    localStorage.removeItem(MARK);
+    await finished((await openStore("readwrite")).delete("own"));
+  } catch {}
+};
 
 // The format of the files is in private-photos/seal.mjs.
-const fromBase64Url = (text) => {
-  const characters = atob(text.replace(/-/g, "+").replace(/_/g, "/"));
-  return Uint8Array.from(characters, (character) => character.charCodeAt(0));
+const toBytes = (text) => new TextEncoder().encode(text);
+const fromBase64 = (text) => Uint8Array.from(atob(text), (character) => character.charCodeAt(0));
+const toHex = (buffer) => [...new Uint8Array(buffer)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+
+const importKey = async (text) => crypto.subtle.importKey("raw", toBytes(text), "HKDF", false, ["deriveBits", "deriveKey"]);
+const derivation = (salt, purpose) => ({ name: "HKDF", hash: "SHA-512", salt, info: toBytes(purpose) });
+
+const split = (sealed, context) => ({
+  algorithm: { name: "AES-GCM", iv: sealed.subarray(0, 12), additionalData: toBytes(context) },
+  content: sealed.subarray(12),
+});
+
+const decrypt = (key, context, sealed) => {
+  const { algorithm, content } = split(sealed, context);
+  return crypto.subtle.decrypt(algorithm, key, content);
 };
 
-const toBase64Url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
-
-const derive = async (secret, purpose, length) => {
-  const info = new TextEncoder().encode(purpose);
-  const algorithm = { name: "HKDF", hash: "SHA-256", salt: new Uint8Array(), info };
-  return new Uint8Array(await crypto.subtle.deriveBits(algorithm, secret, length * 8));
-};
-
-const decryptionKey = (bytes) => crypto.subtle.importKey("raw", bytes, "AES-GCM", false, ["decrypt"]);
-
-const decrypt = async (response, key) => {
+const download = async (name, options) => {
+  const response = await fetch(FOLDER + name, options);
   if (!response.ok) throw new Error(`Status ${response.status}`);
-  const file = new Uint8Array(await response.arrayBuffer());
-  return crypto.subtle.decrypt({ name: "AES-GCM", iv: file.subarray(0, 12) }, key, file.subarray(12));
+  return response;
 };
 
-// The list of photos and the key of their files, or nothing if the person has no access.
-const loadIndex = async (personKey) => {
-  const secret = await crypto.subtle.importKey("raw", fromBase64Url(personKey), "HKDF", false, ["deriveBits"]);
-  const response = await fetch(FOLDER + toBase64Url(await derive(secret, "file name", 16)), { cache: "no-cache" });
-  if (response.status === 404) return undefined;
-  const index = await decrypt(response, await decryptionKey(await derive(secret, "encryption", 32)));
-  const { key, photos } = JSON.parse(new TextDecoder().decode(index));
-  return { photos, key: await decryptionKey(fromBase64Url(key)) };
+const loadImage = async ({ file, key, size }) => {
+  const sealed = new Uint8Array(await (await download(file)).arrayBuffer());
+  const imageKey = await crypto.subtle.importKey("raw", fromBase64(key), "AES-GCM", false, ["decrypt"]);
+  const image = (await decrypt(imageKey, file, sealed)).slice(0, size);
+  return URL.createObjectURL(new Blob([image], { type: "image/webp" }));
+};
+
+// The list of private photos, or nothing if this key has no access.
+const loadPhotos = async (key) => {
+  const index = await (await download("index.json", { cache: "no-cache" })).json();
+  const salt = fromBase64(index.salt);
+  const id = toHex(await crypto.subtle.deriveBits(derivation(salt, "id"), key, 128));
+  if (!Object.keys(index.access).includes(id)) return undefined;
+  const ownKey = await crypto.subtle.deriveKey(derivation(salt, "encryption"), key, { name: "AES-GCM", length: 256 }, false, ["unwrapKey"]);
+  const { algorithm, content } = split(fromBase64(index.access[id]), id);
+  const listKey = await crypto.subtle.unwrapKey("raw", content, ownKey, algorithm, "AES-GCM", false, ["decrypt"]);
+  return JSON.parse(new TextDecoder().decode(await decrypt(listKey, "photos", fromBase64(index.photos))));
 };
 
 // Returns the address of the photo in the browser's memory. A failed photo is tried again the next time.
-const photoLoader = (files, key) => {
+const photoLoader = (sizes) => {
   const addresses = new Map();
-  const load = async (name) => {
-    const photo = await decrypt(await fetch(FOLDER + name), key);
-    return URL.createObjectURL(new Blob([photo], { type: "image/webp" }));
-  };
   return (size) => {
     if (!addresses.has(size)) {
-      const address = load(files[size]);
+      const address = loadImage(sizes[size]);
       address.catch(() => addresses.delete(size));
       addresses.set(size, address);
     }
@@ -81,7 +130,7 @@ const thumbnailLoader = new IntersectionObserver((entries) => {
 
 const emptyImage = (width, height) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"/>`)}`;
 
-const createItem = ({ name, year, caption, width, height, thumbnail, large }, key) => {
+const createItem = ({ name, year, caption, width, height, thumbnail, large }) => {
   const label = `${caption}, ${year} (private)`;
   const image = Object.assign(new Image(width, height), { alt: label, src: emptyImage(width, height) });
   const link = document.createElement("a");
@@ -89,12 +138,12 @@ const createItem = ({ name, year, caption, width, height, thumbnail, large }, ke
   link.href = `#${link.id}`;
   Object.assign(link.dataset, { width, height, caption: label });
   // The viewer calls it too.
-  link.decryptPhoto = photoLoader({ thumbnail, large }, key);
+  link.decryptPhoto = photoLoader({ thumbnail, large });
   link.append(image);
   thumbnailLoader.observe(link);
 
   const item = document.createElement("li");
-  Object.assign(item.dataset, { country: caption.split(", ").pop(), year });
+  Object.assign(item.dataset, { country: caption.split(", ").pop(), year, visibility: "Private" });
   item.append(link);
   return item;
 };
@@ -106,107 +155,126 @@ const itemAfter = ({ caption, year }, publicItems) => (
   ?? null
 );
 
-const addPhotos = ({ photos, key }) => {
+const addPhotos = (photos) => {
   const publicItems = [...gallery.children];
-  for (const photo of photos) gallery.insertBefore(createItem(photo, key), itemAfter(photo, publicItems));
+  for (const photo of photos) gallery.insertBefore(createItem(photo), itemAfter(photo, publicItems));
+  // Its place is taken by the filter for public and private photos.
+  openButton.hidden = true;
   gallery.dispatchEvent(new Event("photoschange"));
   const isLinked = photos.some(({ name }) => location.hash === `#private-${encodeURIComponent(name)}`);
   if (isLinked) dispatchEvent(new HashChangeEvent("hashchange"));
 };
 
-const storedKey = () => {
-  try {
-    return localStorage.getItem(STORAGE_KEY);
-  } catch {
-    return null;
-  }
-};
-
-const isUnlocked = () => dialog.hasAttribute("data-unlocked");
+const isUnlocked = () => openButton.hidden;
 const uncoverGallery = () => root.removeAttribute("data-unlocking");
 
-const markUnlocked = (count) => {
-  openButton.dataset.unlocked = "";
-  dialog.dataset.unlocked = "";
-  dialog.querySelector(".private-count").textContent = count === 1 ? "1 private photo is" : `${count} private photos are`;
+const showPrivatePhotos = async (key) => {
+  const photos = await loadPhotos(key);
+  if (!photos) return "unknown";
+  // Another key was entered while this one was still being checked.
+  if (isUnlocked()) return undefined;
+  // Photos that arrive with the page are just there. Later ones move in.
+  if (root.hasAttribute("data-unlocking")) addPhotos(photos);
+  else animateListChange(gallery, () => addPhotos(photos));
+  await saveKey(key);
+  return undefined;
 };
 
 // Returns what went wrong, if anything did.
 const unlock = async (key) => {
-  const index = await loadIndex(key).catch(() => "failed");
-  if (index === "failed") return "failed";
-  if (!index) return "unknown";
-  // A key was entered while the saved one was still being checked.
-  if (isUnlocked()) return undefined;
   try {
-    localStorage.setItem(STORAGE_KEY, key);
-  } catch {}
-  // Photos that arrive with the page are just there. Later ones move in.
-  if (root.hasAttribute("data-unlocking")) addPhotos(index);
-  else animateListChange(gallery, () => addPhotos(index));
-  markUnlocked(index.photos.length);
-  return undefined;
+    return await showPrivatePhotos(await key);
+  } catch {
+    return "failed";
+  }
 };
 
-const showProblem = (problem) => {
-  problemText.textContent = problem ? PROBLEMS[problem] : "";
-  input.setAttribute("aria-invalid", String(Boolean(problem)));
+const showState = (state, key) => {
+  hint.textContent = HINTS[state](key);
+  hint.dataset.state = state;
+  input.setAttribute("aria-invalid", String(!UNFINISHED.includes(state)));
+  submitButton.disabled = !["complete", "failed"].includes(state);
+};
+
+const checkInput = () => {
+  const key = findKey(input.value);
+  showState(key ? problemOf(key) ?? "complete" : "empty", key);
 };
 
 const openDialog = () => {
-  forgetButton.hidden = !isUnlocked() && storedKey() === null;
+  root.dataset.askingForKey = "";
   dialog.showModal();
-};
-
-const answerClick = ({ target }) => {
-  if (target === dialog || target.closest(".private-close")) dialog.close();
-  if (!target.closest(".private-forget")) return;
-  try {
-    localStorage.removeItem(STORAGE_KEY);
-  } catch {}
-  location.reload();
 };
 
 const unlockFromForm = async (event) => {
   event.preventDefault();
   if (form.hasAttribute("aria-busy")) return;
-  showProblem();
-  const key = input.value.trim().match(KEY)?.[1];
+  const text = input.value;
   form.setAttribute("aria-busy", "true");
-  const problem = key ? await unlock(key) : "incomplete";
+  // The field is empty when the photos for the saved key could not be loaded.
+  const problem = await unlock(text ? importKey(findKey(text)) : savedKey());
   form.removeAttribute("aria-busy");
-  showProblem(problem);
-  if (problem) input.focus();
-  else dialog.close();
+  if (!problem) {
+    input.value = "";
+    dialog.close();
+    document.querySelector('[data-filter="visibility"] .filter-button').focus();
+  } else if (input.value === text) {
+    input.focus();
+    showState(problem);
+  }
 };
 
-const explainOldKey = (key, problem, isLinked) => {
+const answerKeys = (event) => {
+  // Safari 15.4 keeps the dialog open while the focus is in the text field.
+  if (event.key === "Escape") dialog.close();
+  if (event.key !== "Enter") return;
+  event.preventDefault();
+  submitButton.click();
+};
+
+const unlockWithSavedKey = async () => {
+  const key = await savedKey();
+  const problem = key && await unlock(key);
+  // Another key was entered and saved while this one was still being checked.
+  if (!problem || isUnlocked()) return;
+  if (problem === "unknown") await deleteKey();
+  if (!input.value) showState(problem);
+};
+
+const unlockWithLink = async (text) => {
+  const problem = problemOf(text) ? "incomplete" : await unlock(importKey(text));
+  // It may be an old link of someone who has a newer key.
+  if (problem) await unlockWithSavedKey();
   // Someone who is already entering another key is not interrupted.
   if (isUnlocked() || input.value) return;
-  input.value = key;
-  showProblem(problem);
-  if (isLinked && !dialog.open) openDialog();
+  input.value = text;
+  if (problem === "incomplete") checkInput();
+  else showState(problem);
+  if (!dialog.open) openDialog();
 };
 
 const unlockOnArrival = async () => {
-  const linkedKey = location.hash.startsWith("#key=") ? location.hash.slice("#key=".length) : undefined;
+  const linkedKey = location.hash.startsWith("#key=") ? findKey(location.hash) : undefined;
   // Out of the address, so nobody shares the key along with it.
   if (linkedKey !== undefined) history.replaceState(null, "", location.pathname + location.search);
-  const key = linkedKey ?? storedKey();
-  if (key === null) return;
   setTimeout(uncoverGallery, LONGEST_WAIT);
-  const problem = KEY.test(key) ? await unlock(key) : "incomplete";
+  await (linkedKey ? unlockWithLink(linkedKey) : unlockWithSavedKey());
   uncoverGallery();
-  if (problem) explainOldKey(key, problem, linkedKey !== undefined);
 };
 
 openButton.addEventListener("click", openDialog);
 form.addEventListener("submit", unlockFromForm);
-dialog.addEventListener("click", answerClick);
-// Safari 15.4 keeps the dialog open while the focus is in the input.
-input.addEventListener("keydown", ({ key }) => {
-  if (key === "Escape") dialog.close();
+input.addEventListener("input", checkInput);
+input.addEventListener("keydown", answerKeys);
+dialog.addEventListener("click", ({ target }) => {
+  if (target === dialog || target.closest(".private-close")) dialog.close();
 });
+// Safari 15 scrolls the page behind a dialog although its overflow is hidden.
+dialog.addEventListener("touchmove", (event) => {
+  const needsScrolling = event.target === input || dialog.scrollHeight > dialog.clientHeight;
+  if (event.touches.length === 1 && !needsScrolling) event.preventDefault();
+}, { passive: false });
+dialog.addEventListener("close", () => delete root.dataset.askingForKey);
 // A personal link opened while the page is already there.
 addEventListener("hashchange", () => {
   if (location.hash.startsWith("#key=")) location.reload();

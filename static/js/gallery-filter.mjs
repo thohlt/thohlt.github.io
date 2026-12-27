@@ -28,11 +28,15 @@ const select = (filter, value) => {
 
 const countText = (visible, total) => (visible === total ? `${total} photos` : `Showing ${visible} of ${total} photos`);
 
+// GitHub sees the address, but must not see the places and years that only private photos have.
+const isSecret = (items, name, value) => name !== "visibility" && items.every(({ dataset }) => dataset[name] !== value || dataset.visibility === "Private");
+
 const applyFilters = () => {
   const items = [...gallery.children];
   const query = new URLSearchParams(location.search);
   for (const filter of filters) {
-    if (valueOf(filter)) query.set(filter.name, valueOf(filter));
+    const value = valueOf(filter);
+    if (value && !isSecret(items, filter.name, value)) query.set(filter.name, value);
     else query.delete(filter.name);
   }
 
@@ -47,9 +51,16 @@ const applyFilters = () => {
 
 const setUpFilter = (filter) => {
   // Absolute, so the menu scrolls along with its button: from the page in the top layer, otherwise from the filter.
-  const closeMenu = setUpMenu(filter.button, filter.menu, ({ bottom, left }, inTopLayer) => {
+  const closeMenu = setUpMenu(filter.button, filter.menu, ({ bottom, left, right }, inTopLayer) => {
     const origin = (inTopLayer ? root : filter.element).getBoundingClientRect();
-    return { position: "absolute", insetBlockStart: `${bottom - origin.top}px`, insetInlineStart: `${left - origin.left}px` };
+    // Near the right edge of a phone, the menu would reach out of the screen.
+    const isOnTheRight = left > root.clientWidth / 2;
+    return {
+      position: "absolute",
+      insetBlockStart: `${bottom - origin.top}px`,
+      insetInlineStart: isOnTheRight ? "auto" : `${left - origin.left}px`,
+      insetInlineEnd: isOnTheRight ? `${origin.right - right}px` : "auto",
+    };
   });
   filter.menu.addEventListener("click", (event) => {
     const choice = event.target.closest("button");
@@ -82,6 +93,7 @@ const addMissingChoices = (filter) => {
     return choice;
   });
   filter.menu.append(...[...choices, ...added].sort(compareChoices(filter)));
+  // With one choice there is nothing to choose.
   filter.element.hidden = filter.menu.children.length <= 2;
 };
 

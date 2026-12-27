@@ -51,6 +51,8 @@
   border-start-start-radius: 0;
   inset-block-start: anchor(bottom);
   inset-inline-start: anchor(left);
+  // Near the right edge of a phone, the menu would reach out of the screen.
+  position-try-fallbacks: flip-inline;
 }
 
 .gallery-note {

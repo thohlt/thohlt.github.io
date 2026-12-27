@@ -1,19 +1,13 @@
 {% component private_photos() %}
 <dialog class="private-photos" aria-labelledby="private-title">
-  <div class="private-panel">
+  <form class="private-panel" novalidate>
     <h2 id="private-title">Private photos</h2>
-    <form class="private-locked" novalidate>
-      <p id="private-hint">Some photos are only for people I know. If I gave you a key, paste it here. It is saved in this browser.</p>
-      <label for="private-key">Key</label>
-      <input id="private-key" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="private-hint private-problem">
-      <p id="private-problem" class="private-problem" role="alert"></p>
-      <button type="submit">Show the photos</button>
-    </form>
-    <div class="private-unlocked">
-      <p><span class="private-count"></span> shown here, marked “private”. Please do not pass them on. The key is saved in this browser.</p>
-    </div>
-    <button type="button" class="private-forget">Remove the key</button>
+    <p id="private-hint">Some photos are only for people I know. If I gave you a key, paste it here. This browser remembers it.</p>
+    <label for="private-key">Key</label>
+    <textarea id="private-key" rows="5" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="private-hint private-state"></textarea>
+    <p id="private-state" class="private-state" role="status"></p>
+    <button type="submit" disabled>Show the photos</button>
     <button type="button" class="private-close" aria-label="Close" title="Close (Esc)">{{<icon name="close"/>}}</button>
-  </div>
+  </form>
 </dialog>
 {%- endcomponent private_photos %}
