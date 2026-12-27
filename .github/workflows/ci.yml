@@ -30,7 +30,7 @@ jobs:
           npm run lint --prefix tests
 
       - name: Shell scripts
-        run: shellcheck ./*.sh tests/*.sh .github/actions/*/*.sh
+        run: shellcheck ./*.sh private-photos/*.sh tests/*.sh .github/actions/*/*.sh
 
       - name: Workflows
         env:
@@ -118,7 +118,7 @@ jobs:
       - name: Test the files, which "npm run coverage" leaves out
         if: matrix.shard == 'files'
         run: |
-          npm ci --ignore-scripts --prefix private-photos
+          sudo apt-get install --yes imagemagick
           npm run test:files --prefix tests
 
       - name: Upload the test report

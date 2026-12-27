@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync } from "node:fs";
-import { createKey, sealImage, sealIndex } from "../../private-photos/seal.mjs";
+import { createKey, sealImage, sealIndex } from "../sealing.mjs";
 import { animationsDone, box, expect, hiddenFocusFrame, test } from "../helpers.mjs";
 import { PUBLIC } from "../site.mjs";
 
@@ -7,7 +7,6 @@ const GALLERY = "/photography/";
 const FOLDER = "/photography/private/";
 
 const [KEY, OTHER_KEY, REMOVED_KEY] = [createKey(), createKey(), createKey()];
-const LINK = `${GALLERY}#key=${KEY}`;
 
 const publicPhotos = `${PUBLIC}/photography/optimized/`;
 const [image] = readdirSync(publicPhotos);
@@ -17,7 +16,7 @@ const publish = () => {
   files.set(access.file, content);
   return access;
 };
-const photo = (name, year, caption) => ({ name, year, caption, width: 2560, height: 1707, thumbnail: publish(), large: publish() });
+const photo = (name, year, caption) => ({ name, year, caption, width: 2560, height: 1707, thumbnail: publish(), large: publish(), original: publish() });
 
 const PHOTOS = [
   photo("DSC90003", "2026", "Oslo, Norway"),
@@ -28,11 +27,13 @@ files.set("index.json", sealIndex([KEY, OTHER_KEY], PHOTOS));
 
 const gallery = (page) => page.locator(".gallery");
 const privatePhotos = (page) => page.locator('.gallery a[id^="private-"]');
-const openButton = (page) => page.locator(".private-button");
-const dialog = (page) => page.locator(".private-photos");
+const openButton = (page) => page.locator("#enter-key");
+const savedButton = (page) => page.locator("#saved-key");
+const dialog = (page) => page.locator('[aria-labelledby="private-title"]');
+const savedDialog = (page) => page.locator('[aria-labelledby="saved-title"]');
 const input = (page) => page.locator("#private-key");
 const state = (page) => page.locator("#private-state");
-const submitButton = (page) => page.locator(".private-photos [type=submit]");
+const submitButton = (page) => dialog(page).locator("[type=submit]");
 const count = (page) => page.locator(".gallery-count");
 const viewer = (page) => page.locator("#lightbox");
 const filterButton = (page, name) => page.locator(`[data-filter="${name}"] .filter-button`);
@@ -42,7 +43,7 @@ const choose = async (page, name, value) => {
   await page.locator(`#${name}-menu button[value="${value}"]`).click();
 };
 const visibility = (page) => filterButton(page, "visibility");
-const keySaved = (page) => expect.poll(() => page.evaluate(() => localStorage.getItem("private-photos"))).toBe("saved");
+const keySaved = (page) => expect.poll(() => page.evaluate(() => localStorage.getItem("private-photos"))).not.toBe(null);
 const isLoaded = (locator) => locator.evaluate(({ src, naturalWidth }) => src.startsWith("blob:") && naturalWidth > 0);
 
 const serve = (route) => {
@@ -52,10 +53,19 @@ const serve = (route) => {
 
 test.beforeEach(({ page }) => page.route(`**${FOLDER}**`, serve));
 
+const places = (page) => page.locator(".gallery-place");
+const originalLink = (page) => page.locator(".lightbox-original a");
 const submitKey = async (page, key) => {
   await openButton(page).click();
   await input(page).fill(key);
   await input(page).press("Enter");
+};
+const unlock = async (page, { address = GALLERY, key = KEY } = {}) => {
+  await page.goto(address);
+  await submitKey(page, key);
+  await expect(state(page)).toHaveText(/^The key works/);
+  await submitButton(page).click();
+  await expect(dialog(page)).toBeHidden();
 };
 
 test("without a key nothing private is requested, shown or mentioned in the address", async ({ page }) => {
@@ -68,15 +78,12 @@ test("without a key nothing private is requested, shown or mentioned in the addr
   expect(requests).toEqual([]);
 });
 
-test("personal link shows the private photos, leaves the address and works again without the key", async ({ page }) => {
+test("key shows the private photos and is remembered", async ({ page }) => {
   await page.goto(GALLERY);
   const total = await page.locator(".gallery > li").count();
-  await page.goto(`${GALLERY}?personal#key=${KEY}`);
+  await unlock(page);
   await expect(privatePhotos(page)).toHaveCount(PHOTOS.length);
   await expect(count(page)).toHaveText(`${total + PHOTOS.length} photos`);
-  await expect(gallery(page)).toBeVisible();
-  await expect(dialog(page)).toBeHidden();
-  expect(page.url()).not.toContain(KEY);
   await keySaved(page);
 
   await page.goto(GALLERY);
@@ -84,12 +91,12 @@ test("personal link shows the private photos, leaves the address and works again
 });
 
 test("everyone with access has a key of their own", async ({ page }) => {
-  await page.goto(`${GALLERY}#key=${OTHER_KEY}`);
+  await unlock(page, { key: OTHER_KEY });
   await expect(privatePhotos(page)).toHaveCount(PHOTOS.length);
 });
 
 test("saved key cannot be read again by any script", async ({ page }) => {
-  await page.goto(LINK);
+  await unlock(page);
   await keySaved(page);
   const saved = await page.evaluate(async () => {
     const result = (request) => new Promise((resolve, reject) => {
@@ -110,7 +117,7 @@ test("padlock makes way for a filter that shows all, only the private or only th
   await page.goto(GALLERY);
   const total = await page.locator(".gallery > li").count();
   await expect(visibility(page)).toBeHidden();
-  await page.goto(LINK);
+  await unlock(page);
   await expect(openButton(page)).toBeHidden();
   await expect(visibility(page)).toHaveText("All photos");
   const shown = page.locator(".gallery > li:not([hidden])");
@@ -122,7 +129,7 @@ test("padlock makes way for a filter that shows all, only the private or only th
 });
 
 test("menus of the filters stay on the screen, whatever is chosen", async ({ page }) => {
-  await page.goto(LINK);
+  await unlock(page);
   await expect(openButton(page)).toBeHidden();
   for (const choice of ["Public", "Private"]) {
     await choose(page, "visibility", choice);
@@ -140,7 +147,7 @@ test("menus of the filters stay on the screen, whatever is chosen", async ({ pag
 });
 
 test("visibility filter looks like the country filter and follows it", async ({ page }) => {
-  await page.goto(LINK);
+  await unlock(page);
   await expect(visibility(page)).toBeVisible();
   const look = (name) => page.locator(`[data-filter="${name}"] .filter-button`).evaluate((button) => {
     const { font, color, padding, borderBottom, background } = getComputedStyle(button);
@@ -153,29 +160,25 @@ test("visibility filter looks like the country filter and follows it", async ({ 
 test("address with only the private photos works with a key and shows all photos without one", async ({ page }) => {
   await page.goto(`${GALLERY}?visibility=Private`);
   await expect(page.locator(".gallery > li").first()).toBeVisible();
-  await page.goto(`${GALLERY}?visibility=Private#key=${KEY}`);
+  await unlock(page, { address: `${GALLERY}?visibility=Private` });
   await expect(page.locator(".gallery > li:not([hidden])")).toHaveCount(PHOTOS.length);
-});
-
-test("personal link works while the page is already open", async ({ page }) => {
-  await page.goto(GALLERY);
-  await expect(page.locator(".private-photos[data-ready]")).toHaveCount(1);
-  await page.evaluate((key) => { location.hash = `key=${key}`; }, KEY);
-  await expect(privatePhotos(page)).toHaveCount(PHOTOS.length);
-  expect(page.url()).not.toContain(KEY);
 });
 
 const PASTED = {
   "key with spaces": ` ${KEY} `,
-  "key in two lines": `${KEY.slice(0, 50)}\n${KEY.slice(50)}`,
-  "whole link": `https://thilohohlt.com${LINK}`,
+  "key in two parts": `${KEY.slice(0, 50)} ${KEY.slice(50)}`,
 };
 for (const [name, text] of Object.entries(PASTED)) {
-  test(`pasted ${name} shows the private photos and closes the dialog`, async ({ page }) => {
+  test(`pasted ${name} works, says so and shows the private photos`, async ({ page }) => {
     await page.goto(GALLERY);
     await submitKey(page, text);
+    await expect(state(page)).toHaveText("The key works. 3 private photos are now among the others.");
+    await expect(input(page)).toBeHidden();
+    await expect(submitButton(page)).toBeFocused();
+    await expect(submitButton(page)).toHaveText("See the photos");
+    await submitButton(page).click();
     await expect(dialog(page)).toBeHidden();
-    await expect(visibility(page)).toBeFocused();
+    await expect(savedButton(page)).toBeFocused();
     await expect(privatePhotos(page)).toHaveCount(PHOTOS.length);
   });
 }
@@ -204,7 +207,7 @@ test("key is checked while it is entered, and only a complete one can be submitt
     await input(page).press("Enter");
   }
   await input(page).fill(KEY);
-  await expect(state(page)).toHaveText("The key is complete.");
+  await expect(state(page)).toHaveText("Complete. Now check if it works.");
   expect(requests).toBe(0);
   await submitButton(page).click();
   await expect(privatePhotos(page)).toHaveCount(PHOTOS.length);
@@ -232,18 +235,67 @@ test("page is held still while the dialog is open", async ({ page }) => {
   const before = await overflow();
   await openButton(page).click();
   expect(await overflow()).toBe("hidden");
-  await page.locator(".private-close").click();
+  await dialog(page).locator(".private-close").click();
   await expect.poll(overflow).toBe(before);
 });
 
-test("padlock is large enough for a finger", async ({ page }) => {
+test("padlock and the button for the saved key have the same size and place, and are large enough for a finger", async ({ page }) => {
   await page.goto(GALLERY);
-  const { left, right, top, bottom } = await box(openButton(page));
-  expect(Math.min(right - left, bottom - top)).toBeGreaterThanOrEqual(44);
+  const size = async (button) => {
+    const { left, right, top, bottom, width, height } = await box(button);
+    const isHit = await button.evaluate((element, points) => points.every(([x, y]) => document.elementFromPoint(x, y) === element), [[left - 1.5, top + 9], [right + 1.5, top + 9], [left + 9, top - 1.5], [left + 9, bottom + 1.5]]);
+    expect(isHit).toBe(true);
+    return { left, width, height };
+  };
+  const before = await size(openButton(page));
+  expect(before.width + 4).toBeGreaterThanOrEqual(44);
+  await unlock(page);
+  expect(await size(savedButton(page))).toEqual(before);
+});
+
+test("key can be removed, which hides the private photos also on the next visit, and entered again", async ({ page }) => {
+  await page.goto(GALLERY);
+  const total = await page.locator(".gallery > li").count();
+  await unlock(page);
+  await keySaved(page);
+  await choose(page, "visibility", "Private");
+  await expect(openButton(page)).toBeHidden();
+  await savedButton(page).click();
+  await expect(savedDialog(page)).toBeVisible();
+  await savedDialog(page).locator(".private-close").click();
+  await expect(savedDialog(page)).toBeHidden();
+  await expect(privatePhotos(page)).toHaveCount(PHOTOS.length);
+
+  await savedButton(page).press("Enter");
+  await savedDialog(page).locator("[value=remove]").click();
+  await expect(privatePhotos(page)).toHaveCount(0);
+  await expect(page.locator(".gallery > li:not([hidden])")).toHaveCount(total);
+  await expect(visibility(page)).toBeHidden();
+  await expect(savedButton(page)).toBeHidden();
+  await expect(openButton(page)).toBeFocused();
+  const saved = await page.evaluate(() => new Promise((resolve) => {
+    const opening = indexedDB.open("private-photos");
+    opening.onsuccess = () => {
+      const request = opening.result.transaction("keys").objectStore("keys").count();
+      request.onsuccess = () => {
+        opening.result.close();
+        resolve({ keys: request.result, places: localStorage.getItem("private-photos") });
+      };
+    };
+  }));
+  expect(saved).toEqual({ keys: 0, places: null });
+
+  await submitKey(page, KEY);
+  await expect(state(page)).toHaveText(/^The key works/);
+  await expect(privatePhotos(page)).toHaveCount(PHOTOS.length);
+  await page.evaluate(() => localStorage.removeItem("private-photos"));
+  await page.goto(GALLERY);
+  await expect(openButton(page)).toBeVisible();
+  await expect(privatePhotos(page)).toHaveCount(0);
 });
 
 test("photos are decrypted when they come into view", async ({ page }) => {
-  await page.goto(LINK);
+  await unlock(page);
   for (const link of [privatePhotos(page).first(), privatePhotos(page).last()]) {
     await link.evaluate((element) => element.scrollIntoView());
     await expect.poll(() => isLoaded(link.locator("img"))).toBe(true);
@@ -252,7 +304,7 @@ test("photos are decrypted when they come into view", async ({ page }) => {
 });
 
 test("private photos stand with the public ones of the same place, and older ones at the end", async ({ page }) => {
-  await page.goto(LINK);
+  await unlock(page);
   await expect(privatePhotos(page)).toHaveCount(PHOTOS.length);
   const captions = await page.locator(".gallery a").evaluateAll((links) => links.map(({ dataset }) => dataset.caption));
   const cologne = captions.indexOf("Cologne, Germany, 2026 (private)");
@@ -265,7 +317,7 @@ test("private photos stand with the public ones of the same place, and older one
 test("filter offers the countries and years of the private photos, also from the address", async ({ page }) => {
   await page.goto(GALLERY);
   await expect(page.locator('[data-filter="year"]')).toBeHidden();
-  await page.goto(`${GALLERY}?country=Norway#key=${KEY}`);
+  await unlock(page, { address: `${GALLERY}?country=Norway` });
   await expect(page.locator(".gallery > li:not([hidden])")).toHaveCount(1);
   await expect(page.locator("#country-value")).toHaveText("Norway");
   const countries = await page.locator("#country-menu button").evaluateAll((all) => all.slice(1).map(({ value }) => value));
@@ -278,31 +330,41 @@ test("filter offers the countries and years of the private photos, also from the
   await expect(page.locator("#year-menu button").last()).toBeFocused();
 });
 
+test("accents work however the computer wrote them", async ({ page }) => {
+  const composed = "\u00D6sterreich";
+  const index = sealIndex([KEY], [photo("DSC90005", "2026", "Wien, O\u0308sterreich"), photo("DSC90006", "2026", `Linz, ${composed}`)]);
+  await page.route(`**${FOLDER}index.json`, (route) => route.fulfill({ body: index }));
+  await unlock(page);
+  await expect(page.locator(`#country-menu button[value="${composed}"]`)).toHaveCount(1);
+  await expect(page.locator(`.gallery > li[data-country="${composed}"]`)).toHaveCount(2);
+});
+
 test("filter that was cleared stays cleared when private photos arrive", async ({ page }) => {
   await page.goto(`${GALLERY}?country=Norway`);
   await expect(page).toHaveURL(new RegExp(`${GALLERY}$`));
   await choose(page, "country", "");
   await submitKey(page, KEY);
+  await submitButton(page).click();
   await expect(privatePhotos(page)).toHaveCount(PHOTOS.length);
   await expect(page.locator("#country-value")).toHaveText("All countries");
 });
 
-test("viewer shows a private photo, its address and no original, and pages on to a public one", async ({ page }) => {
-  await page.goto(LINK);
+test("viewer shows a private photo with its address and pages on to a public one", async ({ page }) => {
+  await unlock(page);
   await privatePhotos(page).first().click();
   await expect(viewer(page)).toBeVisible();
   const shown = page.locator("#lightbox figure img:first-child");
   await expect.poll(() => isLoaded(shown)).toBe(true);
   await expect(page.locator(".lightbox-caption")).toHaveText("Oslo, Norway, 2026 (private)");
-  await expect(page.locator(".lightbox-original")).toBeHidden();
   await expect(page).toHaveURL(/#private-DSC90003$/);
+  await expect(originalLink(page)).not.toHaveAttribute("rel", "external");
   await page.keyboard.press("ArrowRight");
-  await expect(page.locator(".lightbox-original")).toBeVisible();
+  await expect(originalLink(page)).toHaveAttribute("rel", "external");
   await expect(shown).toHaveAttribute("src", /\.WEBP$/i);
 });
 
 test("link to a private photo opens it for someone with access", async ({ page }) => {
-  await page.goto(LINK);
+  await unlock(page);
   await keySaved(page);
   await page.goto(`${GALLERY}?linked#private-DSC90002`);
   await expect(viewer(page)).toBeVisible();
@@ -320,24 +382,14 @@ test("key without access is explained and not saved", async ({ page }) => {
   expect(await page.evaluate(() => localStorage.getItem("private-photos"))).toBe(null);
 });
 
-for (const [name, key, message] of [["without access", REMOVED_KEY, /does not work/], ["that was cut off", KEY.slice(0, 80), "80 of 99 characters"]]) {
-  test(`personal link ${name} says so, and the public photos stay`, async ({ page }) => {
-    await page.goto(`${GALLERY}#key=${key}`);
-    await expect(dialog(page)).toBeVisible();
-    await expect(state(page)).toHaveText(message);
-    await expect(gallery(page)).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(page.locator("html[data-asking-for-key]")).toHaveCount(0);
-  });
-}
-
 test("saved key stays when the photos cannot be loaded, and the page does not interrupt", async ({ page }) => {
-  await page.goto(LINK);
+  await unlock(page);
   await keySaved(page);
   await page.route(`**${FOLDER}**`, (route) => route.abort());
   await page.goto(GALLERY);
-  await expect(page.locator("html[data-unlocking]")).toHaveCount(0);
+  await expect(places(page)).toHaveCount(0);
   await expect(dialog(page)).toBeHidden();
+  await expect(visibility(page)).toBeHidden();
   await openButton(page).click();
   await expect(state(page)).toHaveText(/could not be loaded/);
   await page.route(`**${FOLDER}**`, serve);
@@ -345,15 +397,43 @@ test("saved key stays when the photos cannot be loaded, and the page does not in
   await expect(privatePhotos(page)).toHaveCount(PHOTOS.length);
 });
 
+test("saved key can also be removed when the photos cannot be loaded", async ({ page }) => {
+  await unlock(page);
+  await keySaved(page);
+  await page.route(`**${FOLDER}**`, (route) => route.abort());
+  await page.goto(GALLERY);
+  await expect(openButton(page)).toBeVisible();
+  await savedButton(page).click();
+  await savedDialog(page).locator("[value=remove]").click();
+  await expect(savedButton(page)).toBeHidden();
+  expect(await page.evaluate(() => localStorage.getItem("private-photos"))).toBe(null);
+});
+
+test("key removed while it is still being checked stays removed", async ({ page }) => {
+  await unlock(page);
+  await keySaved(page);
+  const release = await holdBack(page, "index.json");
+  await page.goto(GALLERY);
+  await savedButton(page).click();
+  await savedDialog(page).locator("[value=remove]").click();
+  await expect(openButton(page)).toBeFocused();
+  release();
+  await page.waitForLoadState("networkidle");
+  await expect(openButton(page)).toBeVisible();
+  await expect(privatePhotos(page)).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem("private-photos"))).toBe(null);
+});
+
 test("removed person loses the photos and the saved key, and everyone else keeps theirs", async ({ page }) => {
-  await page.goto(`${GALLERY}#key=${OTHER_KEY}`);
+  await unlock(page, { key: OTHER_KEY });
   await keySaved(page);
   const changed = sealIndex([KEY], PHOTOS);
   await page.route(`**${FOLDER}index.json`, (route) => route.fulfill({ body: changed }));
   await page.goto(GALLERY);
   await expect.poll(() => page.evaluate(() => localStorage.getItem("private-photos"))).toBe(null);
   await expect(privatePhotos(page)).toHaveCount(0);
-  await expect(openButton(page)).toBeVisible();
+  await expect(places(page)).toHaveCount(0);
+  await expect(count(page)).toHaveText(/^\d+ photos$/);
   await submitKey(page, KEY);
   await expect(privatePhotos(page)).toHaveCount(PHOTOS.length);
 });
@@ -363,14 +443,15 @@ test("files that someone changed are not shown", async ({ page }) => {
   const list = Buffer.from(index.photos, "base64");
   list[20] ^= 1;
   await page.route(`**${FOLDER}index.json`, (route) => route.fulfill({ body: JSON.stringify({ ...index, photos: list.toString("base64") }) }));
-  await page.goto(LINK);
+  await page.goto(GALLERY);
+  await submitKey(page, KEY);
   await expect(state(page)).toHaveText(/could not be loaded/);
   await expect(privatePhotos(page)).toHaveCount(0);
 
   // One photo in the place of another.
   await page.route(`**${FOLDER}index.json`, serve);
   await page.route(`**${FOLDER}${PHOTOS[0].thumbnail.file}`, (route) => route.fulfill({ body: files.get(PHOTOS[1].thumbnail.file) }));
-  await page.goto(`${GALLERY}?again#key=${KEY}`);
+  await unlock(page);
   const [changed, unchanged] = [0, 1].map((position) => privatePhotos(page).nth(position));
   for (const link of [changed, unchanged]) await link.evaluate((element) => element.scrollIntoView());
   await expect.poll(() => isLoaded(unchanged.locator("img"))).toBe(true);
@@ -380,7 +461,7 @@ test("files that someone changed are not shown", async ({ page }) => {
 
 test("photos are shown without a place to save the key", async ({ page }) => {
   await page.addInitScript(() => { Object.defineProperty(window, "indexedDB", { get: () => { throw new Error("blocked"); } }); });
-  await page.goto(LINK);
+  await unlock(page);
   await expect(privatePhotos(page)).toHaveCount(PHOTOS.length);
   await page.goto(`${GALLERY}?again`);
   await expect(openButton(page)).toBeVisible();
@@ -397,7 +478,7 @@ test("photos are shown when the database for the key cannot be opened", async ({
     };
     opening.onerror = reject;
   }));
-  await page.goto(`${GALLERY}?again#key=${KEY}`);
+  await unlock(page);
   await expect(privatePhotos(page)).toHaveCount(PHOTOS.length);
   await page.waitForLoadState("networkidle");
   expect(await page.evaluate(() => localStorage.getItem("private-photos"))).toBe(null);
@@ -410,9 +491,11 @@ test("page cannot send anything to another site with a request, an image or a fo
     requests.push(route.request().url());
     return route.abort();
   });
+  // Through the console, because Playwright 1.21 sometimes gets no answer from a page that just blocked a form.
+  const blocked = new Set();
+  page.on("console", (message) => message.text().startsWith("blocked ") && blocked.add(message.text()));
   await page.evaluate(() => {
-    window.blocked = [];
-    document.addEventListener("securitypolicyviolation", ({ effectiveDirective }) => window.blocked.push(effectiveDirective));
+    document.addEventListener("securitypolicyviolation", ({ effectiveDirective }) => console.log(`blocked ${effectiveDirective}`));
     fetch("https://example.com/fetch", { mode: "no-cors" }).catch(() => {});
     new Image().src = "https://example.com/image";
     const form = Object.assign(document.createElement("form"), { action: "https://example.com/form", method: "post" });
@@ -421,20 +504,12 @@ test("page cannot send anything to another site with a request, an image or a fo
     setTimeout(() => form.submit());
   });
   // One for each way. Firefox 98 names another directive for the request.
-  await expect.poll(() => page.evaluate(() => new Set(window.blocked).size)).toBe(3);
+  await expect.poll(() => blocked.size).toBe(3);
   expect(requests).toEqual([]);
 });
 
-test("old link does not take away the photos from someone with a newer key", async ({ page }) => {
-  await page.goto(LINK);
-  await keySaved(page);
-  await page.goto(`${GALLERY}?old#key=${REMOVED_KEY}`);
-  await expect(privatePhotos(page)).toHaveCount(PHOTOS.length);
-  await expect(dialog(page)).toBeHidden();
-});
-
 test("places and years that only private photos have stay out of the address", async ({ page }) => {
-  await page.goto(LINK);
+  await unlock(page);
   await expect(openButton(page)).toBeHidden();
   const pick = async (name, value) => {
     await choose(page, name, value);
@@ -449,7 +524,7 @@ test("places and years that only private photos have stay out of the address", a
   expect(page.url()).not.toContain("2019");
 });
 
-test("dragging a finger on the dialog does not move the page, and the key can still be scrolled", async ({ page }) => {
+test("dragging a finger on the dialog does not move the page", async ({ page }) => {
   await page.goto(GALLERY);
   await openButton(page).click();
   const isStopped = (selector) => page.locator(selector).evaluate((element) => {
@@ -457,8 +532,7 @@ test("dragging a finger on the dialog does not move the page, and the key can st
     return !element.dispatchEvent(event);
   });
   expect(await isStopped("#private-hint")).toBe(true);
-  expect(await isStopped(".private-photos")).toBe(true);
-  expect(await isStopped("#private-key")).toBe(false);
+  expect(await isStopped("[aria-labelledby=private-title]")).toBe(true);
 });
 
 const holdBack = async (page, name) => {
@@ -471,36 +545,60 @@ const holdBack = async (page, name) => {
   return release;
 };
 
-test("key entered while the linked one is still being checked shows every photo once", async ({ page }) => {
+test("key entered while the saved one is still being checked shows every photo once", async ({ page }) => {
+  await unlock(page);
+  await keySaved(page);
+  // Saved before the page kept the places of the photos, so the padlock is still there.
+  await page.evaluate(() => localStorage.setItem("private-photos", "saved"));
   const release = await holdBack(page, "index.json");
-  await page.goto(LINK);
-  await expect(gallery(page)).toBeVisible();
-  await submitKey(page, KEY);
+  await page.goto(GALLERY);
+  await submitKey(page, OTHER_KEY);
+  await expect(state(page)).toHaveText("Checking the key…");
   release();
-  await expect(dialog(page)).toBeHidden();
-  await expect(privatePhotos(page)).toHaveCount(PHOTOS.length);
+  await expect(state(page)).toHaveText(/^The key works/);
   await page.waitForLoadState("networkidle");
   await expect(privatePhotos(page)).toHaveCount(PHOTOS.length);
 });
 
-test("key someone is typing is not replaced by the old one", async ({ page }) => {
-  const release = await holdBack(page, "index.json");
-  const answer = page.waitForResponse(`**${FOLDER}**`);
-  await page.goto(`${GALLERY}#key=${REMOVED_KEY}`);
-  await expect(gallery(page)).toBeVisible();
+test("key someone is typing is not replaced by the message about the saved one", async ({ page }) => {
+  await unlock(page);
+  await keySaved(page);
+  await page.evaluate(() => localStorage.setItem("private-photos", "saved"));
+  let refuse;
+  const refused = new Promise((resolve) => { refuse = resolve; });
+  await page.route(`**${FOLDER}index.json`, async (route) => {
+    await refused;
+    await route.fulfill({ status: 500, body: "" });
+  });
+  await page.goto(GALLERY);
   await openButton(page).click();
   await input(page).fill("photos_new");
-  release();
-  // By the end of a second request, the page has dealt with the first one.
-  await page.evaluate((url) => fetch(url).then(({ status }) => status), (await answer).url());
+  const answer = page.waitForResponse(`**${FOLDER}index.json`);
+  refuse();
+  await answer;
+  await page.waitForLoadState("networkidle");
   await expect(input(page)).toHaveValue("photos_new");
   await expect(state(page)).toHaveText("10 of 99 characters");
+});
+
+test("key in the address is ignored", async ({ page }) => {
+  await page.goto(`${GALLERY}#key=${KEY}`);
+  await page.waitForLoadState("networkidle");
+  await expect(openButton(page)).toBeVisible();
+  await expect(privatePhotos(page)).toHaveCount(0);
+});
+
+test("key is hidden while it is entered", async ({ page }) => {
+  await page.goto(GALLERY);
+  await openButton(page).click();
+  await input(page).fill(KEY);
+  await expect(input(page)).toHaveAttribute("type", "password");
 });
 
 test("photo that failed to load is loaded when it comes into view or is opened again", async ({ page }) => {
   let isOffline = true;
   await page.route((url) => url.pathname.startsWith(FOLDER) && !url.pathname.endsWith("index.json"), (route) => (isOffline ? route.abort() : serve(route)));
-  await page.goto(LINK);
+  await unlock(page);
   const first = privatePhotos(page).first();
   await first.click();
   await expect(viewer(page)).toBeVisible();
@@ -516,19 +614,151 @@ test("photo that failed to load is loaded when it comes into view or is opened a
   await expect.poll(() => isLoaded(page.locator("#lightbox figure img:first-child"))).toBe(true);
 });
 
-test("gallery does not stay hidden when the answer is slow or the script fails", async ({ page }) => {
-  await page.route(`**${FOLDER}**`, () => {});
-  await page.goto(LINK);
-  await expect(gallery(page)).toBeVisible();
-  await page.route("**/private-photos.mjs*", (route) => route.abort());
-  await page.goto(`${GALLERY}?blocked#key=${KEY}`);
-  await expect(gallery(page)).toBeVisible();
+test("public photos and the places of the private ones are there before the answer, and nothing moves", async ({ page }) => {
+  await unlock(page);
+  await keySaved(page);
+  const release = await holdBack(page, "index.json");
+  await page.goto(GALLERY);
+  await expect(places(page)).toHaveCount(PHOTOS.length);
+  await expect(gallery(page).locator("img").first()).toBeVisible();
+  await expect(openButton(page)).toBeHidden();
+  await expect(visibility(page)).toBeVisible();
+  const total = await page.locator(".gallery > li").count();
+  await expect(count(page)).toHaveText(`${total} photos`);
+  const boxes = () => page.locator(".gallery > li, .gallery-filter > *").evaluateAll((all) => all.map(({ offsetTop, offsetLeft, offsetWidth, offsetHeight }) => [offsetTop, offsetLeft, offsetWidth, offsetHeight]));
+  const before = await boxes();
+  release();
+  await expect(privatePhotos(page)).toHaveCount(PHOTOS.length);
+  await expect(places(page)).toHaveCount(0);
+  // Safari 15 rounds the height of a photo to whole pixels.
+  const moved = (await boxes()).flat().map((value, index) => Math.abs(value - before.flat()[index]));
+  expect(Math.max(...moved)).toBeLessThanOrEqual(PHOTOS.length);
 });
+
+test("empty place keeps its height under the pointer @desktop", async ({ page }) => {
+  // One photo in a row, so no other one holds the height.
+  await page.setViewportSize({ width: 600, height: 800 });
+  await unlock(page);
+  await keySaved(page);
+  await page.route(`**${FOLDER}**`, () => {});
+  await page.goto(GALLERY);
+  const place = places(page).first();
+  const height = () => place.evaluate(({ offsetHeight }) => offsetHeight);
+  const before = await height();
+  const { left, top } = await box(place);
+  await page.mouse.move(left + 50, top + 50);
+  await page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)); }));
+  expect(await height()).toBe(before);
+});
+
+test("photos published since the last visit are shown in the right places", async ({ page }) => {
+  await unlock(page);
+  await keySaved(page);
+  const changed = sealIndex([KEY], [photo("DSC90004", "2026", "Bergen, Norway"), ...PHOTOS.slice(1)]);
+  await page.route(`**${FOLDER}index.json`, (route) => route.fulfill({ body: changed }));
+  await page.goto(GALLERY);
+  await expect(privatePhotos(page).first()).toHaveAttribute("id", "private-DSC90004");
+  await expect(privatePhotos(page)).toHaveCount(PHOTOS.length);
+  await expect(places(page)).toHaveCount(0);
+});
+
+test("without the script for private photos, no empty places stay", async ({ page }) => {
+  await unlock(page);
+  await keySaved(page);
+  await page.route("**/private-photos.mjs*", (route) => route.abort());
+  await page.goto(GALLERY);
+  await expect(places(page)).toHaveCount(0);
+  await expect(gallery(page)).toBeVisible();
+  await expect(count(page)).toHaveText(`${await page.locator(".gallery > li").count()} photos`);
+});
+
+test("key works before there are any private photos", async ({ page }) => {
+  const empty = sealIndex([KEY], []);
+  await page.route(`**${FOLDER}index.json`, (route) => route.fulfill({ body: empty }));
+  await page.goto(GALLERY);
+  await submitKey(page, KEY);
+  await expect(state(page)).toHaveText("The key works. There are no private photos yet.");
+  await submitButton(page).click();
+  await expect(dialog(page)).toBeHidden();
+  await expect(savedButton(page)).toBeFocused();
+});
+
+test("focus goes to the button for the saved key when the dialog was closed before the answer", async ({ page }) => {
+  await page.goto(GALLERY);
+  const release = await holdBack(page, "index.json");
+  await submitKey(page, KEY);
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toBeHidden();
+  release();
+  await expect(privatePhotos(page)).toHaveCount(PHOTOS.length);
+  await expect(savedButton(page)).toBeFocused();
+});
+
+test("original of a private photo is decrypted and opened in full size, and Back returns to the photo", async ({ page }) => {
+  await unlock(page);
+  await keySaved(page);
+  await privatePhotos(page).first().click();
+  await expect(originalLink(page)).toHaveText("Original");
+  await originalLink(page).click();
+  await page.waitForURL(/^blob:/);
+  expect(await page.evaluate(() => document.images[0].naturalWidth)).toBeGreaterThan(2000);
+  await page.goBack();
+  await expect(viewer(page)).toBeVisible();
+  await expect(originalLink(page)).toHaveText("Original");
+});
+
+test("original shows its progress and stops when paging on", async ({ page }) => {
+  await unlock(page);
+  await privatePhotos(page).first().click();
+  const release = await holdBack(page, PHOTOS[0].original.file);
+  await originalLink(page).click();
+  await expect(originalLink(page)).toHaveText("Loading 0%");
+  await page.keyboard.press("ArrowRight");
+  await expect(originalLink(page)).toHaveText("Original");
+  release();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.locator(".lightbox-caption")).toHaveText("Oslo, Norway, 2026 (private)");
+  await expect(originalLink(page)).toHaveText("Original");
+});
+
+test("original that could not be loaded says so and can be tried again", async ({ page }) => {
+  await unlock(page);
+  await privatePhotos(page).first().click();
+  await page.route(`**${FOLDER}${PHOTOS[0].original.file}`, (route) => route.abort());
+  await originalLink(page).click();
+  await expect(originalLink(page)).toHaveText("Original (could not be loaded)");
+  await page.route(`**${FOLDER}${PHOTOS[0].original.file}`, serve);
+  await originalLink(page).click();
+  await page.waitForURL(/^blob:/);
+});
+
+test("photos published before there were originals have no link to one", async ({ page }) => {
+  const old = sealIndex([KEY], PHOTOS.map(({ original, ...others }) => (original ? others : undefined)));
+  await page.route(`**${FOLDER}index.json`, (route) => route.fulfill({ body: old }));
+  await unlock(page);
+  await privatePhotos(page).first().click();
+  await expect(page.locator(".lightbox-caption")).toHaveText("Oslo, Norway, 2026 (private)");
+  await expect(page.locator(".lightbox-original")).toBeHidden();
+});
+
+for (const width of [320, 390]) {
+  test(`filters stand side by side on a phone ${width}px wide, with their names above and the count below @phone`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await unlock(page);
+    await expect(visibility(page)).toBeVisible();
+    const [country, shown, label, text] = await Promise.all([filterButton(page, "country"), visibility(page), page.locator("#country-label"), count(page)].map(box));
+    expect(shown.top).toBe(country.top);
+    expect(Math.abs(shown.width - country.width)).toBeLessThan(1);
+    expect(label.bottom).toBeLessThanOrEqual(country.top);
+    expect(text.top).toBeGreaterThan(shown.bottom);
+    expect(country.height).toBeGreaterThanOrEqual(44);
+  });
+}
 
 test("dialog closes with its button, Escape and a click beside it, and fits the screen", async ({ page }) => {
   await page.goto(GALLERY);
   const closeWays = [
-    () => page.locator(".private-close").click(),
+    () => dialog(page).locator(".private-close").click(),
     () => page.keyboard.press("Escape"),
     () => page.mouse.click(5, 5),
   ];
@@ -549,7 +779,7 @@ test("focus frames in the dialog are not cut off", async ({ page }) => {
   await openButton(page).press("Enter");
   await expect(input(page)).toBeFocused();
   await input(page).fill(KEY);
-  for (const selector of ["#private-key", ".private-photos [type=submit]", ".private-close"]) {
+  for (const selector of ["#private-key", ".private-photos [type=submit]:not([value])", "[aria-labelledby=private-title] .private-close"]) {
     await page.keyboard.press("Tab");
     expect(await hiddenFocusFrame(page.locator(selector))).toBe(0);
   }

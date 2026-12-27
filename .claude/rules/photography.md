@@ -29,17 +29,20 @@ paths:
 
 ## Private photos (`private-photos/`, `private-photos.mjs`)
 
-- `private-photos/README.md` describes the use and what it protects against. Thilo's computer encrypts them (`manage.mjs`), so GitHub, the workflows and their logs never see a photo, name or key.
+- `private-photos/README.md` describes the use and what it protects against. Thilo's computer encrypts them (`manage.sh`), so GitHub, the workflows and their logs never see a photo, name or key.
 - The encrypted files are in one tar file in the release `private-photos`, never in Git: GitHub serves old commits forever, also those of a replaced branch, so a removed person could still open the photos from before. That is also why the deploy uses the Pages artifact and no `gh-pages` branch.
-- `seal.mjs` writes the format and `private-photos.mjs` reads it: change both together. Every publication has new random keys, IVs and file names, so there is nothing to keep track of.
+- `manage.sh` writes the format and `private-photos.mjs` reads it, and `tests/sealing.mjs` does both for the tests: change them together. After a change, nobody sees the private photos until Thilo publishes again. Every publication has new random secrets and file names, so there is nothing to keep track of.
 - There is no password hashing, because a key has 512 random bits. Never allow keys that people choose: anyone can download the files and guess. The checksum only finds typos.
-- `manage.mjs` waits until the new files are live, because a failed deploy would leave a removed person their access. Then it deletes the artifacts of the old deploys.
+- `manage.sh` waits until the new files are live, because a failed deploy would leave a removed person their access. Then it deletes the artifacts of the old deploys.
 - The filter leaves places and years out of the address that only private photos have, because GitHub sees the address.
 - No public-key methods, so there is nothing for ML-KEM to replace: AES-256 and SHA-512 already withstand quantum computers.
-- The browser saves the key as a `CryptoKey` that no script can read, in IndexedDB. `private-photos` in the local storage only says that there is one, because the script in the head cannot wait for a database.
-- The key in the address comes after `#`, so it is never sent to GitHub, and the script removes it from there at once. The history of the browser still has it.
+- The browser saves the key as a `CryptoKey` that no script can read, in IndexedDB. `private-photos` in the local storage says that there is one, and where the photos will stand.
+- The page never waits for the private photos. A script after the gallery puts empty places (`.gallery-place`) where they were on the last visit, before the first paint, and `private-photos.mjs` fills them. Only after a new publication do the photos move. A script in the head asks for `index.json` early (`window.privateIndex`).
+- The tool is a shell script by Thilo's wish. `openssl enc` cannot do AES-GCM, so it is AES-256-CBC, then HMAC-SHA-512. Secrets go to commands through pipes or the environment, never as options, which other users of the computer can see.
+- There are no personal links with the key, by Thilo's wish: an address is too easily shared.
+- The original is the unchanged file. It opens as a `blob:` address in the same tab, like the public ones. It cannot be in the release, because GitHub sends no CORS header for release files, nor in Git LFS, which keeps old versions. So it counts against the 1 GB of Pages (`MAX_BYTES`).
 - `lightbox.mjs` calls `decryptPhoto` on the links that have it. `gallery-filter.mjs` reads the photos again on `photoschange`, and shows the filter for public and private ones only then.
-- Safari deletes the saved key after seven days of use without a visit. The key or link works again.
+- Safari deletes the saved key after seven days of use without a visit. The key works again.
 
 ## Filter (`gallery-filter.mjs`)
 

@@ -1,27 +1,48 @@
-@use "../abstracts/mixins" as *;
+@use "../abstracts/breakpoints" as *;
 
-// Hidden, but in their place, until the private photos are among them.
-:root[data-unlocking] .gallery {
-  visibility: hidden;
+// Private photos fade in once they are decrypted.
+@media (prefers-reduced-motion: no-preference) {
+  .gallery a[id^="private-"] img {
+    transition: opacity 0.3s ease-out, filter 0s;
+
+    &[src^="data:"] {
+      opacity: 0;
+    }
+  }
 }
 
-:root[data-asking-for-key] {
+:root[data-private-dialog] {
   overflow: hidden;
   scrollbar-gutter: stable;
 }
 
-.private-button {
+.private-buttons {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  min-inline-size: 2.75rem;
-  min-block-size: 2.75rem;
-  padding: 0.25rem 0;
+  gap: 0.75rem;
+
+  @media not all and (min-width: $filter-row) {
+    justify-self: end;
+  }
+}
+
+.private-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  padding: 0;
   background: none;
   border: var(--border);
   border-radius: var(--radius);
   cursor: pointer;
+
+  // Larger for fingers than it looks.
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -0.25rem;
+  }
 
   &[hidden] {
     display: none;
@@ -31,17 +52,9 @@
     background-color: var(--color-bg-hover);
   }
 
-  // On a phone, only the icon fits into the line with the filter.
-  span {
-    display: none;
-  }
-
-  @media (min-width: 43rem) {
-    padding-inline: 0.75rem;
-
-    span {
-      display: inline;
-    }
+  .icon {
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
   }
 }
 
@@ -76,19 +89,22 @@
     margin-block: 1rem 0.25rem;
   }
 
-  textarea {
+  input {
     inline-size: 100%;
     padding: 0.5rem 0.75rem;
     font-family: var(--font-mono);
     color: inherit;
-    overflow-wrap: anywhere;
     background-color: var(--color-bg);
     border: var(--border);
-    resize: none;
 
     &[aria-invalid="true"] {
       border-color: var(--color-text);
     }
+  }
+
+  // With a key that works, only the message and the button stay.
+  &[data-done] :is(h2 + p, label, input) {
+    display: none;
   }
 
   [type="submit"] {
@@ -117,13 +133,18 @@
   margin-block-start: 0.5rem;
   font-size: 0.875rem;
 
-  &[data-state="complete"] {
+  &[data-state="works"] {
+    font-size: 1rem;
     font-weight: bold;
     color: var(--color-link);
 
     &::before {
       content: "✓ ";
     }
+  }
+
+  &:is([data-state="unknown"], [data-state="failed"]) {
+    font-weight: bold;
   }
 }
 

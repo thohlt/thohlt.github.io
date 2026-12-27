@@ -37,7 +37,6 @@ export default [
     },
   },
   { files: ["static/sw.js"], languageOptions: { globals: globals.serviceworker } },
-  { files: ["private-photos/**"], languageOptions: { globals: globals.node } },
   { files: ["tests/**"], languageOptions: { globals: { ...globals.node, ...globals.browser } } },
   {
     files: ["tests/**/*.spec.mjs"],

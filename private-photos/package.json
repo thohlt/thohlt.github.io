@@ -1,8 +1,0 @@
-{
-  "name": "private-photos",
-  "private": true,
-  "type": "module",
-  "dependencies": {
-    "sharp": "0.35.6"
-  }
-}
