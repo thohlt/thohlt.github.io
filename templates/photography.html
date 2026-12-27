@@ -91,6 +91,24 @@
     document.getElementById("saved-key").hidden = !isUnlocked;
     document.querySelector('[data-filter="visibility"]').hidden = !places.length;
   } catch {}
+  // Filter before the first paint. gallery-filter.mjs takes over from here.
+  {
+    const items = [...document.querySelectorAll(".gallery > li")];
+    const matches = ({ dataset }, values) => Object.entries(values).every(([name, value]) => dataset[name] === value);
+    const isKnown = ([name, value]) => document.getElementById(`${name}-value`) && items.some(({ dataset }) => dataset[name] === value);
+    let wanted = Object.fromEntries(new URLSearchParams(location.search));
+    try {
+      const saved = JSON.parse(localStorage.getItem("photo-filters"));
+      // An address with filters may come from someone else, and a linked photo must not be hidden.
+      const isOwnAddress = !location.search || location.search === saved?.address;
+      const linked = document.getElementById(location.hash.slice(1))?.parentElement;
+      if (saved && isOwnAddress && (!location.hash || (linked && matches(linked, saved.values)))) wanted = saved.values;
+    } catch {}
+    window.wantedFilters = wanted;
+    const values = Object.fromEntries(Object.entries(wanted).filter(isKnown));
+    for (const item of items) item.hidden = !matches(item, values);
+    for (const [name, value] of Object.entries(values)) document.getElementById(`${name}-value`).textContent = value;
+  }
   // Without private-photos.mjs, they would stay empty.
   addEventListener("load", () => {
     if (document.querySelector(".private-photos[data-ready]")) return;

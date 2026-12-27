@@ -4,7 +4,7 @@ import { setUpMenu } from "./popover-menu.mjs";
 const root = document.documentElement;
 const count = document.querySelector(".gallery-count");
 const gallery = document.querySelector(".gallery");
-const params = new URLSearchParams(location.search);
+const SAVED = "photo-filters";
 const filters = [...document.querySelectorAll(".filter")].map((element) => ({
   element,
   name: element.dataset.filter,
@@ -12,8 +12,8 @@ const filters = [...document.querySelectorAll(".filter")].map((element) => ({
   menu: element.querySelector(".filter-menu"),
 }));
 
-// Values from the address. A photo that has one may arrive later, because it is private.
-const wantedValues = new Map(filters.map((filter) => [filter, params.get(filter.name)]));
+// From the address or the last visit, see photography.html. A photo that has one may arrive later, because it is private.
+const wantedValues = new Map(filters.map((filter) => [filter, window.wantedFilters?.[filter.name]]));
 
 const choicesOf = ({ menu }) => [...menu.children];
 const pressedChoice = (filter) => choicesOf(filter).find((choice) => choice.getAttribute("aria-pressed") === "true");
@@ -50,6 +50,14 @@ const applyFilters = () => {
   history.replaceState(null, "", location.pathname + (String(query) ? `?${query}` : "") + location.hash);
 };
 
+const saveFilters = () => {
+  const values = Object.fromEntries(filters.map((filter) => [filter.name, valueOf(filter)]).filter(([, value]) => value));
+  try {
+    if (Object.keys(values).length) localStorage.setItem(SAVED, JSON.stringify({ address: location.search, values }));
+    else localStorage.removeItem(SAVED);
+  } catch {}
+};
+
 const setUpFilter = (filter) => {
   // Absolute, so the menu scrolls along with its button: from the page in the top layer, otherwise from the filter.
   const closeMenu = setUpMenu(filter.button, filter.menu, ({ bottom, left, right }, inTopLayer) => {
@@ -75,6 +83,7 @@ const setUpFilter = (filter) => {
       // The new text can wrap the line above the photos, which moves them too.
       select(filter, choice.value);
       applyFilters();
+      saveFilters();
     });
   });
 };
@@ -114,6 +123,20 @@ const update = () => {
   applyFilters();
 };
 
+const hasSavedKey = () => {
+  try {
+    return localStorage.getItem("private-photos") !== null;
+  } catch {
+    return false;
+  }
+};
+
 for (const filter of filters) setUpFilter(filter);
-gallery.addEventListener("photoschange", update);
+gallery.addEventListener("photoschange", () => {
+  update();
+  if (hasSavedKey()) return;
+  // Without a key, nothing about the private photos stays.
+  wantedValues.clear();
+  saveFilters();
+});
 update();
