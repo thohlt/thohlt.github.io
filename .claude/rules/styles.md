@@ -49,4 +49,5 @@ paths:
 
 - They are lossless WebP, because compression and repeated scaling blur the small text in screenshots.
 - From 1800px viewport width the column is 907px wide, and `image.html` and `_post-image.scss` give one image pixel per screen pixel at 100%, 125% and 150%. Change both together, also when the column width changes.
+- Smaller sizes for phones would be larger files: scaling blurs the flat areas that lossless compression needs.
 - Add no sizes just above the displayed width: browsers blur those more than clearly larger ones.
