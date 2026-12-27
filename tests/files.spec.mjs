@@ -74,6 +74,22 @@ test("links and images leave out the host, but addresses for search engines keep
   }
 });
 
+const importsOf = (name) => {
+  const direct = [...read(`js/${name}`).matchAll(/from\s*"\.\/([^"]+)"/g)].map(([, file]) => file);
+  return direct.flatMap((file) => [file, ...importsOf(file)]);
+};
+
+test("head names every script of the page, so nothing else delays them", () => {
+  for (const path of paths) {
+    const html = read(path.endsWith("/") ? `${path}index.html` : path);
+    const [head, body] = html.split("</head>");
+    expect(body, path).not.toContain('type="module"');
+    const modules = [...head.matchAll(/type="module" src="\/js\/([^"?]+)/g)].map(([, name]) => name);
+    expect(modules.length, path).toBeGreaterThan(0);
+    for (const file of modules.flatMap(importsOf)) expect(head, `${file} on ${path}`).toContain(`rel="modulepreload" href="/js/${file}"`);
+  }
+});
+
 test("pages stay small", () => {
   for (const path of paths) {
     const html = read(path.endsWith("/") ? `${path}index.html` : path);

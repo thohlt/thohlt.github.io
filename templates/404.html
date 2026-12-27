@@ -14,7 +14,7 @@
 </div>
 {% endblock content %}
 
-{% block body_scripts %}
+{% block body_end %}
 <script>
   document.getElementById("requested-path").textContent = location.pathname;
   const words = decodeURIComponent(location.pathname).split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 1 && !["blog", "html", "404"].includes(word));
@@ -24,4 +24,4 @@
     link.textContent = `search for “${words.join(" ")}”`;
   }
 </script>
-{% endblock body_scripts %}
+{% endblock body_end %}
