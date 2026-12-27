@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 
+{% block styles %}{{<css file="blog"/>}}{{<css file="home"/>}}{% endblock styles %}
+
 {% block content %}
 {%- set blog = get_section(path="blog/_index.md") %}
 {%- set gallery = get_page(path="photography/index.md") %}

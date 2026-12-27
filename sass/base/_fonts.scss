@@ -1,17 +1,18 @@
-@font-face {
-  font-family: "Atkinson Hyperlegible Next";
-  src: url("/fonts/atkinson-hyperlegible-next.woff2") format("woff2");
-  font-weight: 400 700;
-  font-style: normal;
-  font-display: swap;
-}
+// Browsers load the second file only for a page with one of its characters. Safari loads both where the ranges overlap.
+$basic: "U+0020-007E, U+00A0, U+00A7, U+00A9, U+00AB, U+00B0, U+00B7, U+00BB, U+00C4, U+00D6-00D7, U+00DC, U+00DF, U+00E4, U+00E9, U+00F6, U+00FC, U+2010, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2060, U+20AC, U+2190-2193";
+$more: "U+00A1-00A6, U+00A8, U+00AA, U+00AC-00AF, U+00B1-00B6, U+00B8-00BA, U+00BC-00C3, U+00C5-00D5, U+00D8-00DB, U+00DD-00DE, U+00E0-00E3, U+00E5-00E8, U+00EA-00F5, U+00F7-00FB, U+00FD-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-200F, U+2011-2012, U+2015-2017, U+201B, U+201F-2021, U+2023-2025, U+2027-205F, U+2061-206F, U+2122, U+2212, U+2248, U+FFFD";
 
-@font-face {
-  font-family: "Atkinson Hyperlegible Next";
-  src: url("/fonts/atkinson-hyperlegible-next-italic.woff2") format("woff2");
-  font-weight: 400 700;
-  font-style: italic;
-  font-display: swap;
+@each $style, $name in (normal: "atkinson-hyperlegible-next", italic: "atkinson-hyperlegible-next-italic") {
+  @each $part, $characters in ("basic": $basic, "more": $more) {
+    @font-face {
+      font-family: "Atkinson Hyperlegible Next";
+      src: url("/fonts/#{$name}-#{$part}.woff2") format("woff2");
+      font-weight: 400 700;
+      font-style: $style;
+      font-display: swap;
+      unicode-range: #{$characters};
+    }
+  }
 }
 
 @font-face {

@@ -1,4 +1,4 @@
-import { POST, POST_WITH_IMAGES, animationsDone, box, deviceFor, expect, styleOf, test } from "../helpers.mjs";
+import { POST, POST_WITH_IMAGES, animationsDone, box, deviceFor, expect, largeFiles, styleOf, test } from "../helpers.mjs";
 
 const GALLERY = "/photography/";
 
@@ -90,11 +90,12 @@ test("page behind the viewer comes back while the photo shrinks", async ({ page 
 test("photo closed before it is loaded still shrinks to its thumbnail", async ({ page }) => {
   let sendLarge;
   const isClosed = new Promise((resolve) => { sendLarge = resolve; });
-  await page.route("**/photography/optimized/**", async (route) => {
+  await page.goto(GALLERY);
+  const files = await largeFiles(page.locator(".gallery a").first());
+  await page.route((url) => files.includes(url.href), async (route) => {
     await isClosed;
     await route.continue().catch(() => {});
   });
-  await page.goto(GALLERY);
   await page.addStyleTag({ content: ".lightbox { transition-duration: 60s !important }" });
   await page.locator(".gallery a").first().click();
   await expect(page.locator("#lightbox")).toBeVisible();
@@ -102,11 +103,11 @@ test("photo closed before it is loaded still shrinks to its thumbnail", async ({
   await page.keyboard.press("Escape");
   await expect(page.locator("#lightbox[data-closing]")).toHaveCount(1);
 
-  const large = await page.locator(".gallery a").first().evaluate(({ href }) => href);
-  const loaded = page.waitForResponse(large);
+  const loaded = page.waitForResponse((response) => files.includes(response.url()));
   sendLarge();
-  await (await loaded).finished();
-  await page.evaluate((src) => Object.assign(new Image(), { src }).decode(), large);
+  const large = await loaded;
+  await large.finished();
+  await page.evaluate((src) => Object.assign(new Image(), { src }).decode(), large.url());
   await expect(photo(page)).toHaveAttribute("src", thumbnail);
 });
 
