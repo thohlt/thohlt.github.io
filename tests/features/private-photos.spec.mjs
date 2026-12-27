@@ -386,6 +386,23 @@ test("photos are shown without a place to save the key", async ({ page }) => {
   await expect(openButton(page)).toBeVisible();
 });
 
+test("photos are shown when the database for the key cannot be opened", async ({ page }) => {
+  await page.goto(GALLERY);
+  // The browser refuses to open an older version than the one it has.
+  await page.evaluate(() => new Promise((resolve, reject) => {
+    const opening = indexedDB.open("private-photos", 2);
+    opening.onsuccess = () => {
+      opening.result.close();
+      resolve();
+    };
+    opening.onerror = reject;
+  }));
+  await page.goto(`${GALLERY}?again#key=${KEY}`);
+  await expect(privatePhotos(page)).toHaveCount(PHOTOS.length);
+  await page.waitForLoadState("networkidle");
+  expect(await page.evaluate(() => localStorage.getItem("private-photos"))).toBe(null);
+});
+
 test("page cannot send anything to another site with a request, an image or a form @desktop", async ({ page }) => {
   await page.goto(GALLERY);
   const requests = [];
