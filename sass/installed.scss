@@ -13,6 +13,11 @@
     -webkit-touch-callout: none;
     touch-action: manipulation;
   }
+
+  .share-button:not([data-copied]) .link-copied-icon,
+  .share-button[data-copied] .icon:not(.link-copied-icon) {
+    display: none;
+  }
 }
 
 @media (min-width: $nav-labels) {

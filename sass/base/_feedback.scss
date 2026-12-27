@@ -34,7 +34,7 @@
   }
 
   @media (hover: hover) {
-    .menu :is(a, button):hover:not(:active) > .icon {
+    .menu :is(a, button):hover > .icon {
       --tilt: -8deg;
     }
 
@@ -44,7 +44,8 @@
     }
   }
 
-  :is(a, button):active > .icon {
+  // Not in the menu, by Thilo's wish: a page opens before the icon has its size back.
+  :is(a, button):where(:not(.menu *)):active > .icon {
     --size: 0.8;
 
     transition-duration: 0.1s;

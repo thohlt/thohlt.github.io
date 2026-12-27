@@ -41,7 +41,7 @@ paths:
 ## Installed app
 
 - The site is an app when its window has a `display-mode` other than `browser`. The link to `installed.css` has the media query. The script in the head reads it and sets `data-app` on `<html>`, and all styles and scripts for the app depend on that, because no test browser can have such a window: `asApp` in `helpers.ts` pretends it. In the HTML, `app-only` and `site-only` mark what only one of them shows.
-- The app looks like the website, by Thilo's wish. Only the menu is different on phones: it stands at the lower edge with names, without a border, and its highlight is mirrored. No share or back button and no animations of its own.
+- The app looks like the website, by Thilo's wish. Only the menu is different on phones: it stands at the lower edge with names, without a border, and its highlight is mirrored. The header has a share button in addition, because an app shows no address. No back button and no animations of its own.
 - `app.mts` has the behavior of that bar. Its entries replace each other in the history, as in other apps, so "back" leads home from each, and a tap on the current one scrolls to the top.
 - iPhones ignore the shortcuts, the screenshots and the background color of the manifest. Without `apple-mobile-web-app-status-bar-style`, their status bar has the color of the header. The other values put white text on the light theme.
 - The app and the browser share storage on Android and computers, but not on iPhones.

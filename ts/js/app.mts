@@ -1,5 +1,7 @@
-// The menu of the installed site at the lower edge of a phone works like the one of other apps.
+// What the installed site needs because it has no browser around it. All of it is hidden in a browser.
 import { find, findAll } from "./elements.mjs";
+
+const RESET_AFTER_MS = 2000;
 
 const tabs = find(HTMLElement, ".tabs");
 const home = find(HTMLAnchorElement, ".home-tab");
@@ -46,3 +48,39 @@ tabs.addEventListener("click", (event) => {
   event.preventDefault();
   openTab(tab);
 });
+
+const offerSharing = (button: HTMLButtonElement, status: HTMLElement): void => {
+  let resetTimer: number | undefined;
+  const report = (message: string): void => {
+    button.title = message;
+    status.textContent = message;
+    clearTimeout(resetTimer);
+    resetTimer = setTimeout(() => {
+      button.title = "Share";
+      button.removeAttribute("data-copied");
+      status.textContent = "";
+    }, RESET_AFTER_MS);
+  };
+
+  const copyAddress = async (): Promise<void> => {
+    try {
+      await navigator.clipboard.writeText(location.href);
+      button.toggleAttribute("data-copied", true);
+      report("Link copied");
+    } catch {
+      report("Copy failed");
+    }
+  };
+
+  button.addEventListener("click", () => {
+    // The error only says that the menu was closed.
+    if ("share" in navigator) navigator.share({ title: document.title, url: location.href }).catch(() => undefined);
+    // Firefox and Chrome on Linux have no such menu.
+    else void copyAddress();
+  });
+};
+
+// Right after a deploy, an old page without the button can get this script.
+const [shareButton] = findAll(HTMLButtonElement, ".share-button");
+const [shareStatus] = findAll(HTMLElement, ".share-status");
+if (shareButton && shareStatus) offerSharing(shareButton, shareStatus);
