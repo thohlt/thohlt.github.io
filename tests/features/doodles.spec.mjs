@@ -31,7 +31,7 @@ for (const path of paths) {
       await page.goto(path);
       await page.evaluate(() => document.fonts.ready);
       await expect(line(page)).toBeVisible();
-      await expect(drawing(page)).toBeVisible({ visible: width >= 360 });
+      await expect(page.locator(".page-header .doodle:visible")).toHaveCount(Number(width >= 360));
       const { points, texts, width: screen } = await measure(page);
       expect(screen).toBe(width);
       expect(points.length, `${width}px`).toBeGreaterThan(0);
