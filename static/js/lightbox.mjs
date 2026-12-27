@@ -9,6 +9,7 @@ const figure = dialog.querySelector("figure");
 const caption = dialog.querySelector(".lightbox-caption");
 const position = dialog.querySelector(".lightbox-position");
 const originalLink = dialog.querySelector("figcaption a");
+const original = dialog.querySelector(".lightbox-original");
 const closeButton = dialog.querySelector(".lightbox-close");
 const zoomButton = dialog.querySelector(".lightbox-zoom");
 const nav = dialog.querySelector(".lightbox-nav");
@@ -25,15 +26,33 @@ const visibleLinks = () => [...document.querySelectorAll(".gallery > :not([hidde
 
 const decodedImages = new Map();
 
-const loadImage = (url) => {
+const decode = async (image, address) => {
+  image.src = await address;
+  await image.decode();
+};
+
+const loadImage = (url, address = url) => {
   if (!decodedImages.has(url)) {
     const image = new Image();
-    image.src = url;
-    image.ready = image.decode().then(() => image, () => image);
+    image.ready = decode(image, address).then(() => image, () => {
+      // Try again the next time.
+      decodedImages.delete(url);
+      return image;
+    });
     decodedImages.set(url, image);
   }
   return decodedImages.get(url);
 };
+
+// private-photos.mjs gives its links a function that decrypts the photo.
+const loadLarge = (link) => loadImage(link.href, link.decryptPhoto?.("large"));
+
+const thumbnailUrl = (link) => {
+  const thumbnail = link.querySelector("img");
+  return link.decryptPhoto ? `${link.href}-thumbnail` : thumbnail.currentSrc || thumbnail.src;
+};
+
+const loadThumbnail = (link) => loadImage(thumbnailUrl(link), link.decryptPhoto?.("thumbnail"));
 
 const keepOnlyImages = (urls) => {
   for (const url of decodedImages.keys()) if (!urls.has(url)) decodedImages.delete(url);
@@ -53,7 +72,8 @@ const updateDetails = (index, link) => {
   position.textContent = `${index + 1} of ${links.length}`;
   if (caption) {
     caption.textContent = link.dataset.caption;
-    originalLink.href = link.dataset.original;
+    original.hidden = !link.dataset.original;
+    originalLink.href = link.dataset.original ?? "";
     // Set with the href: html-validate rejects rel on a link without one.
     originalLink.rel = "external";
   }
@@ -64,10 +84,10 @@ const updateDetails = (index, link) => {
   if (focused?.disabled) closeButton.focus();
 };
 
-const preloadNeighbours = (index, link, thumbnail) => {
+const preloadNeighbours = (index, link) => {
   const neighbours = [links[index - 1], links[index + 1]].filter(Boolean);
-  keepOnlyImages(new Set([link.href, thumbnail.src, ...neighbours.map((neighbour) => neighbour.href)]));
-  for (const neighbour of neighbours) loadImage(neighbour.href);
+  keepOnlyImages(new Set([link.href, thumbnailUrl(link), ...neighbours.map((neighbour) => neighbour.href)]));
+  for (const neighbour of neighbours) loadLarge(neighbour);
 };
 
 const isMagnified = () => dialog.hasAttribute("data-magnified");
@@ -232,9 +252,8 @@ const show = async (index) => {
   if (!link || isClosing()) return;
 
   const request = ++latestRequest;
-  const thumbnailElement = link.querySelector("img");
-  const large = loadImage(link.href);
-  const thumbnail = loadImage(thumbnailElement.currentSrc || thumbnailElement.src);
+  const large = loadLarge(link);
+  const thumbnail = loadThumbnail(link);
   const firstReady = await Promise.race([large.ready, thumbnail.ready]);
   if (request !== latestRequest) return;
 
@@ -246,7 +265,7 @@ const show = async (index) => {
   if (link.id) history.replaceState(null, "", `${location.pathname}${location.search}#${link.id}`);
   if (!dialog.open) openDialog();
   root.removeAttribute("data-opening-photo");
-  preloadNeighbours(index, link, thumbnail);
+  preloadNeighbours(index, link);
   if (firstReady !== large) await showLargeWhenLoaded(large, link, request);
 };
 

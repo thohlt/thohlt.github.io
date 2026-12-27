@@ -21,7 +21,8 @@ paths:
 - Workflows get `contents: read`, and a job that needs more asks for just that.
 - Pin actions to a full commit SHA with the version in a comment, and downloads to a checksum. Dependabot updates actions and test packages monthly, a week after their release.
 - Pass `${{ }}` values to scripts through `env`, never inside `run`. No `pull_request_target`.
-- No secrets in the repository or in logs. The site needs none.
+- No secrets in the repository or in logs. The only one is `PRIVATE_PHOTOS_KEY`, a read-only deploy key of the private repository `private-photos`, which only the deploy job gets.
+- The log, caches and artifacts of this repository are public: the private photos, their names and places never go there.
 
 ## Pitfalls
 

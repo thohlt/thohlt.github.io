@@ -11,6 +11,9 @@ paths:
   - "sass/components/_gallery.scss"
   - "sass/components/_lightbox.scss"
   - "optimize-images.sh"
+  - "private-photos/**"
+  - "static/js/private-photos.mjs"
+  - "templates/components/private_photos.html"
 ---
 
 # Photos and the viewer
@@ -20,6 +23,15 @@ paths:
 - Add a photo: copy the JPG to `static/photography/`, run `./optimize-images.sh`, append an `[[extra.photos]]` entry to `content/photography/index.md`. The last entry shows first. The extension stays uppercase `.JPG`.
 - Originals and WebPs are in Git LFS. The originals are not published (Pages allows 1 GB); the viewer links to them on `media.githubusercontent.com`, which shows them in the browser (raw links and release assets would download). That works once the commit is on `main`, and each view counts against 10 GiB of free LFS bandwidth a month.
 - Country is the part of `caption` after the last comma.
+
+## Private photos (`private-photos/`, `private-photos.mjs`)
+
+- They live in the private repository `thohlt/private-photos`, as `photos/<year>/<place>/<file>`, next to `people.md` with a link per person. Never add one to this repository, not even encrypted: its history is public and stays.
+- The deploy encrypts them into `public/photography/private/`: two sizes per photo, and one list per person, named after and encrypted with a key derived from theirs. A new or removed person changes the key of all photos. The same input gives the same files, so `gh-pages` does not grow with each deploy.
+- There is no password hashing, because the keys are 128 random bits. Never allow keys that people choose: anyone can download the files and guess.
+- The key in the address comes after `#`, so it is never sent to GitHub, and the script removes it from there at once.
+- `lightbox.mjs` calls `decryptPhoto` on the links that have it. `gallery-filter.mjs` reads the photos again on `photoschange`.
+- Safari deletes the saved key after seven days without a visit. The personal link works again.
 
 ## Filter (`gallery-filter.mjs`)
 

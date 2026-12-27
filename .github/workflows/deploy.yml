@@ -41,7 +41,7 @@ jobs:
   check:
     needs: passed
     # The yearly rebuild has the same files, but another date.
-    if: github.event_name != 'push' || needs.passed.outputs.count == '0'
+    if: github.event_name == 'schedule' || needs.passed.outputs.count == '0'
     uses: ./.github/workflows/ci.yml
 
   deploy:
@@ -54,6 +54,8 @@ jobs:
       contents: write
     outputs:
       version: ${{ steps.build.outputs.version }}
+    env:
+      HAS_PRIVATE_PHOTOS: ${{ secrets.PRIVATE_PHOTOS_KEY != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/pull-photos
@@ -66,6 +68,24 @@ jobs:
           version="$GITHUB_SHA $GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT"
           echo "$version" > public/version.txt
           echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # Read access to that one repository, for this job only. Forks get no secrets.
+      - name: Get the private photos
+        id: private
+        if: env.HAS_PRIVATE_PHOTOS == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository_owner }}/private-photos
+          ssh-key: ${{ secrets.PRIVATE_PHOTOS_KEY }}
+          path: private-photos/source
+          persist-credentials: false
+
+      # Never cache or upload the photos: anyone can read the caches and artifacts of a public repository.
+      - name: Add the private photos, encrypted
+        if: steps.private.outcome == 'success'
+        run: |
+          npm ci --ignore-scripts --prefix private-photos
+          node private-photos/encrypt.mjs private-photos/source public/photography/private
 
       - name: Share the list of pages with the next job
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

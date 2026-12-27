@@ -12,6 +12,16 @@
       if (!document.getElementById("lightbox")?.hasAttribute("data-ready")) delete document.documentElement.dataset.openingPhoto;
     });
   }
+  // Keep the photos hidden until the private ones are among them, so nothing moves.
+  try {
+    if (location.hash.startsWith("#key=") || localStorage.getItem("photo-key")) {
+      document.documentElement.dataset.unlocking = "";
+      // Show them if private-photos.mjs did not run.
+      addEventListener("load", () => {
+        if (!document.querySelector(".private-photos[data-ready]")) delete document.documentElement.dataset.unlocking;
+      });
+    }
+  } catch {}
 </script>
 {% endblock head %}
 
@@ -24,9 +34,8 @@
 
 <form class="gallery-filter requires-js">
   {{<filter name="country" label="Country" all="All countries" choices={countries}/>}}
-  {%- if years | length > 1 %}
-  {{<filter name="year" label="Year" all="All years" choices={years}/>}}
-  {%- endif %}
+  {{<filter name="year" label="Year" all="All years" choices={years} hidden={years | length == 1}/>}}
+  <button type="button" class="private-button" aria-label="Private photos" title="Private photos" aria-haspopup="dialog">{{<icon name="lock-closed"/>}}{{<icon name="lock-open"/>}}</button>
   <p class="gallery-count" role="status"></p>
 </form>
 
@@ -53,9 +62,11 @@
 </ul>
 
 {{<lightbox noun="photo" caption={true}/>}}
+{{<private_photos/>}}
 {% endblock content %}
 
 {% block body_scripts %}
 {{<module src="js/gallery-filter.mjs"/>}}
 {{<module src="js/lightbox.mjs"/>}}
+{{<module src="js/private-photos.mjs"/>}}
 {% endblock body_scripts %}

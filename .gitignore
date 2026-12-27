@@ -3,6 +3,8 @@ static/processed_images
 .lfs-assets-id
 .lighthouseci
 tests/node_modules
+private-photos/node_modules
+private-photos/source
 tests/results
 tests/report
 tests/comparison

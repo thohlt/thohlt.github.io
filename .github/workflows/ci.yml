@@ -117,7 +117,9 @@ jobs:
 
       - name: Test the files, which "npm run coverage" leaves out
         if: matrix.shard == 'files'
-        run: npm run test:files --prefix tests
+        run: |
+          npm ci --ignore-scripts --prefix private-photos
+          npm run test:files --prefix tests
 
       - name: Upload the test report
         if: failure()

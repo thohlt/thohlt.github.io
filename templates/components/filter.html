@@ -1,5 +1,5 @@
-{% component filter(name: string, label: string, all: string, choices: array) %}
-<div class="filter" data-filter="{{ name }}">
+{% component filter(name: string, label: string, all: string, choices: array, hidden: bool = false) %}
+<div class="filter" data-filter="{{ name }}"{% if hidden %} hidden{% endif %}>
   <span id="{{ name }}-label">{{ label }}</span>
   <button type="button" class="filter-button" popovertarget="{{ name }}-menu" aria-labelledby="{{ name }}-label {{ name }}-value" style="anchor-name: --{{ name }}-button"><span id="{{ name }}-value">{{ all }}</span>{{<icon name="chevron-right"/>}}</button>
   <div id="{{ name }}-menu" class="popover-menu filter-menu" popover role="group" aria-labelledby="{{ name }}-label" style="position-anchor: --{{ name }}-button">

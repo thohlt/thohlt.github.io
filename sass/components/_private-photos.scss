@@ -1,0 +1,146 @@
+@use "../abstracts/mixins" as *;
+
+// Hidden, but in their place, until the private photos are among them.
+:root[data-unlocking] .gallery {
+  visibility: hidden;
+}
+
+.private-button {
+  @include nav-item;
+  display: grid;
+  padding: 0.25rem 0.5rem;
+  background: none;
+  border-block-start: none;
+  border-inline: none;
+  cursor: pointer;
+
+  .icon {
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+  }
+
+  &[data-unlocked] .icon:first-child,
+  &:not([data-unlocked]) .icon:last-child {
+    display: none;
+  }
+}
+
+.private-photos {
+  inline-size: min(100% - 2 * var(--gutter), 26rem);
+  max-inline-size: none;
+  padding: 0;
+  color: inherit;
+  background-color: var(--color-bg);
+  border: var(--border);
+  border-radius: var(--radius);
+
+  &::backdrop {
+    background-color: var(--color-bg-backdrop);
+  }
+
+  &[data-unlocked] .private-locked,
+  &:not([data-unlocked]) .private-unlocked {
+    display: none;
+  }
+
+  h2 {
+    margin-inline-end: 2.5rem;
+    margin-block-end: 0.75rem;
+    font-size: 1.25rem;
+  }
+}
+
+.private-panel {
+  position: relative;
+  padding: 1.25rem;
+}
+
+.private-locked,
+.private-unlocked {
+  display: grid;
+  justify-items: start;
+
+}
+
+.private-locked :is(input, button),
+.private-forget {
+  padding: 0.5rem 1rem;
+  background-color: var(--color-bg);
+  border: var(--border);
+}
+
+.private-locked button,
+.private-forget {
+  margin-block-start: 1rem;
+  cursor: pointer;
+
+  &:hover {
+    background-color: var(--color-bg-hover);
+  }
+}
+
+.private-locked {
+  label {
+    margin-block: 1rem 0.25rem;
+  }
+
+  input {
+    inline-size: 100%;
+    font-family: var(--font-mono);
+
+    &[aria-invalid="true"] {
+      border-color: var(--color-text);
+    }
+  }
+}
+
+.private-problem:not(:empty) {
+  margin-block-start: 0.5rem;
+  font-weight: bold;
+}
+
+.private-close {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  display: grid;
+  place-items: center;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  padding: 0;
+  background: none;
+  border: none;
+  border-start-end-radius: var(--radius);
+  cursor: pointer;
+
+  &:hover {
+    background-color: var(--color-bg-hover);
+  }
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+// Firefox and Safari close it at once, because they have no `overlay`.
+@media (prefers-reduced-motion: no-preference) {
+  .private-photos {
+    &,
+    &::backdrop {
+      opacity: 0;
+      transition: opacity 0.2s ease-out, display 0.2s allow-discrete, overlay 0.2s allow-discrete;
+    }
+
+    &[open],
+    &[open]::backdrop {
+      opacity: 1;
+    }
+
+    @starting-style {
+      &[open],
+      &[open]::backdrop {
+        opacity: 0;
+      }
+    }
+  }
+}

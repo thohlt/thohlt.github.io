@@ -6,7 +6,7 @@ description = "What personal data this website processes, why, and which rights 
 doodle = "padlock"
 +++
 
-Last updated: December 22, 2026
+Last updated: December 27, 2026
 
 ## In short
 
@@ -14,6 +14,7 @@ This is a personal website without accounts, comments, newsletter, advertising, 
 
 - your browser loads a page and the host, GitHub, receives your IP address,
 - you choose a light or dark theme, which is saved in your browser,
+- you open the private photos with a key I gave you, which is saved in your browser,
 - you write me an email,
 - you are recognizable in one of my photos.
 
@@ -53,6 +54,12 @@ If you choose the light or dark theme, your browser saves that choice (`theme` w
 
 Saving and reading this setting is strictly necessary for a function you explicitly asked for, so it does not require consent (§ 25(2) no. 2 TDDDG). It stays until you choose "System" in the theme menu or delete the website data in your browser.
 
+## Key for private photos
+
+Some photos are only for people who got a personal key from me. If you open your personal link or enter the key on the photography page, your browser saves the key (`photo-key`) in its local storage, so you do not have to enter it again. The key itself is not sent to me or anyone else. Your browser uses it to decrypt the photos and to work out the address of an encrypted file that belongs to you. GitHub receives the request for that file along with the data described under "Hosting", but not your name. In a repository at GitHub that only I and the people and services I authorize can access, I keep a list of the names and keys I gave out.
+
+Saving and reading the key is strictly necessary for a function you explicitly asked for, so it does not require consent (§ 25(2) no. 2 TDDDG). The legal basis for the list is Art. 6(1)(f) GDPR. My legitimate interest is to show these photos only to people I chose. The key stays in your browser until you choose "Remove the key" or delete the website data. I delete your entry when I end your access.
+
 ## Search
 
 The search runs in your browser. What you type is not sent to a search service. It is added to the address of the page, so GitHub receives it if you reload or share that address.
@@ -71,7 +78,7 @@ I took the photos on this website myself. Some show public places, and people ma
 
 **Purpose and legal basis:** I publish the photos to show my photography. The legal basis is Art. 6(1)(f) GDPR. My legitimate interest is artistic expression, and I take the exceptions in § 23 of the German Art Copyright Act (<span lang="de">Kunsturhebergesetz</span>, KUG) into account.
 
-**Recipients and storage period:** The photos are stored at GitHub and can be seen by anyone worldwide. They stay online until I remove them. If you recognize yourself and do not want to be shown, write to me.
+**Recipients and storage period:** The photos are stored at GitHub and can be seen by anyone worldwide, except the private ones, which are published encrypted and can be seen only by people with a key. They stay online until I remove them. If you recognize yourself and do not want to be shown, write to me.
 
 ## Links to other websites
 

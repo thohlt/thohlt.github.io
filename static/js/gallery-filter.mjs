@@ -4,31 +4,36 @@ import { setUpMenu } from "./popover-menu.mjs";
 const root = document.documentElement;
 const count = document.querySelector(".gallery-count");
 const gallery = document.querySelector(".gallery");
-const items = [...gallery.children];
+const params = new URLSearchParams(location.search);
 const filters = [...document.querySelectorAll(".filter")].map((element) => ({
   element,
   name: element.dataset.filter,
   button: element.querySelector(".filter-button"),
   menu: element.querySelector(".filter-menu"),
-  choices: [...element.querySelectorAll("[value]")],
 }));
 
-const valueOf = ({ choices }) => choices.find((choice) => choice.getAttribute("aria-pressed") === "true").value;
+// Values from the address that no public photo has. A private one might.
+const unknownValues = new Map();
 
-const select = ({ button, choices }, value) => {
+const choicesOf = ({ menu }) => [...menu.children];
+const valueOf = (filter) => choicesOf(filter).find((choice) => choice.getAttribute("aria-pressed") === "true").value;
+
+const select = (filter, value) => {
+  const choices = choicesOf(filter);
   const picked = choices.find((choice) => choice.value === value);
   if (!picked) return;
   for (const choice of choices) choice.setAttribute("aria-pressed", String(choice === picked));
-  button.firstElementChild.textContent = picked.textContent;
+  filter.button.firstElementChild.textContent = picked.textContent;
 };
 
 const countText = (visible, total) => (visible === total ? `${total} photos` : `Showing ${visible} of ${total} photos`);
 
 const applyFilters = () => {
-  const params = new URLSearchParams(location.search);
+  const items = [...gallery.children];
+  const query = new URLSearchParams(location.search);
   for (const filter of filters) {
-    if (valueOf(filter)) params.set(filter.name, valueOf(filter));
-    else params.delete(filter.name);
+    if (valueOf(filter)) query.set(filter.name, valueOf(filter));
+    else query.delete(filter.name);
   }
 
   for (const item of items) {
@@ -37,8 +42,7 @@ const applyFilters = () => {
 
   const visible = items.filter((item) => !item.hidden).length;
   count.textContent = countText(visible, items.length);
-  const query = params.toString();
-  history.replaceState(null, "", location.pathname + (query ? `?${query}` : "") + location.hash);
+  history.replaceState(null, "", location.pathname + (String(query) ? `?${query}` : "") + location.hash);
 };
 
 const setUpFilter = (filter) => {
@@ -47,24 +51,53 @@ const setUpFilter = (filter) => {
     const origin = (inTopLayer ? root : filter.element).getBoundingClientRect();
     return { position: "absolute", insetBlockStart: `${bottom - origin.top}px`, insetInlineStart: `${left - origin.left}px` };
   });
-  for (const choice of filter.choices) {
-    choice.addEventListener("click", (event) => {
-      // Before this module runs, a choice submits the form and arrives in the address.
-      event.preventDefault();
-      closeMenu();
-      filter.button.focus();
-      animateListChange(gallery, () => {
-        // The new text can wrap the line above the photos, which moves them too.
-        select(filter, choice.value);
-        applyFilters();
-      });
+  filter.menu.addEventListener("click", (event) => {
+    const choice = event.target.closest("button");
+    if (!choice) return;
+    unknownValues.delete(filter);
+    // Before this module runs, a choice submits the form and arrives in the address.
+    event.preventDefault();
+    closeMenu();
+    filter.button.focus();
+    animateListChange(gallery, () => {
+      // The new text can wrap the line above the photos, which moves them too.
+      select(filter, choice.value);
+      applyFilters();
     });
-  }
+  });
 };
 
-const params = new URLSearchParams(location.search);
+// Countries from A to Z, years from the newest on, like the ones in the template.
+const compareChoices = ({ name }) => (a, b) => (name === "year" ? b.value - a.value : a.value.localeCompare(b.value, "en"));
+
+const addMissingChoices = (filter) => {
+  const [all, ...choices] = choicesOf(filter);
+  const values = new Set([...gallery.children].map((item) => item.dataset[filter.name]));
+  for (const { value } of choices) values.delete(value);
+  const added = [...values].map((value) => {
+    const choice = all.cloneNode();
+    choice.value = value;
+    choice.textContent = value;
+    choice.setAttribute("aria-pressed", "false");
+    return choice;
+  });
+  filter.menu.append(...[...choices, ...added].sort(compareChoices(filter)));
+  filter.element.hidden = filter.menu.children.length <= 2;
+};
+
+// Private photos were added.
+gallery.addEventListener("photoschange", () => {
+  for (const filter of filters) {
+    addMissingChoices(filter);
+    select(filter, unknownValues.get(filter));
+  }
+  applyFilters();
+});
+
 for (const filter of filters) {
   setUpFilter(filter);
-  select(filter, params.get(filter.name));
+  const value = params.get(filter.name);
+  select(filter, value);
+  if (value && valueOf(filter) !== value) unknownValues.set(filter, value);
 }
 applyFilters();
