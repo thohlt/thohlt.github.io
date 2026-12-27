@@ -59,6 +59,23 @@ test("a visited page works without a connection @desktop", async ({ page, site }
   await expect(page.locator("#theme-menu")).toBeVisible();
 });
 
+test("the first visit stores the images that were shown @desktop", async ({ page }) => {
+  await visit(page, "/photography/");
+  await expect.poll(async () => (await storedFiles(page)).some((file) => file.startsWith("/processed_images/"))).toBe(true);
+});
+
+test("large photos are not stored @desktop", async ({ page }) => {
+  await visit(page, "/photography/");
+  await page.reload();
+  await page.locator(".gallery a").first().click();
+  const image = page.locator("#lightbox figure img:first-child");
+  await expect(image).toHaveAttribute("src", /optimized/);
+  await expect(image).toHaveJSProperty("complete", true);
+  await page.goto("/uses/");
+  await expect.poll(() => storedFiles(page)).toContain("/uses/");
+  expect((await storedFiles(page)).join()).not.toContain("/optimized/");
+});
+
 test("a page that was not visited fails without a connection @desktop", async ({ page, site }) => {
   await visit(page, "/");
   site.isDown = true;
