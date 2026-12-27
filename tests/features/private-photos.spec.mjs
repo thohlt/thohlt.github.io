@@ -666,10 +666,10 @@ test("photos published before there were originals have no link to one", async (
   await expect(page.locator(".lightbox-original")).toBeHidden();
 });
 
-test("filters stand side by side on a phone, with their names above and the count below @phone", async ({ page }) => {
-  for (const width of [320, 390]) {
+for (const width of [320, 390]) {
+  test(`filters stand side by side on a phone ${width}px wide, with their names above and the count below @phone`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
-    await page.goto(`${LINK.replace("#", `?${width}#`)}`);
+    await page.goto(LINK);
     await expect(visibility(page)).toBeVisible();
     const [country, shown, label, text] = await Promise.all([filterButton(page, "country"), visibility(page), page.locator("#country-label"), count(page)].map(box));
     expect(shown.top).toBe(country.top);
@@ -677,8 +677,8 @@ test("filters stand side by side on a phone, with their names above and the coun
     expect(label.bottom).toBeLessThanOrEqual(country.top);
     expect(text.top).toBeGreaterThan(shown.bottom);
     expect(country.height).toBeGreaterThanOrEqual(44);
-  }
-});
+  });
+}
 
 test("dialog closes with its button, Escape and a click beside it, and fits the screen", async ({ page }) => {
   await page.goto(GALLERY);

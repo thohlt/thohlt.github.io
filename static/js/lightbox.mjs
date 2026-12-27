@@ -389,9 +389,10 @@ document.addEventListener("click", (event) => {
 previousButton.addEventListener("click", () => show(currentIndex - 1));
 nextButton.addEventListener("click", () => show(currentIndex + 1));
 closeButton.addEventListener("click", close);
-originalLink?.addEventListener("click", (event) => {
+// Not on the link itself: Lighthouse reports links with a listener but no address as not crawlable.
+original?.addEventListener("click", (event) => {
   const link = links[currentIndex];
-  if (!link.decryptPhoto || hasModifier(event)) return;
+  if (event.target !== originalLink || !link.decryptPhoto || hasModifier(event)) return;
   event.preventDefault();
   openPrivateOriginal(link);
 });
