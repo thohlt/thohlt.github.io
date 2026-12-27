@@ -24,6 +24,25 @@ for (const path of paths) {
   });
 }
 
+// Without the basic file, or with a character that is not in it, a page would load a second file for its text.
+for (const path of paths) {
+  test(`${path} needs only the basic font files @desktop`, async ({ page }) => {
+    const fonts = [];
+    page.on("request", (request) => request.url().endsWith(".woff2") && fonts.push(new URL(request.url()).pathname));
+    await page.goto(path);
+    await page.evaluate(() => document.fonts.ready.then(() => {}));
+    expect(fonts).toContain("/fonts/atkinson-hyperlegible-next-basic.woff2");
+    expect(fonts.filter((font) => font.includes("-more"))).toEqual([]);
+  });
+}
+
+test("accented letters outside the basic font file still have the font of the site @desktop", async ({ page }) => {
+  await page.goto("/");
+  const loaded = page.waitForResponse(/atkinson-hyperlegible-next-more\.woff2$/);
+  await page.locator("h1").evaluate((heading) => { heading.textContent = "Çalışkan Ångström"; });
+  expect((await loaded).status()).toBe(200);
+});
+
 test("site works from another address, such as a tunnel to a local server", async ({ page, baseURL }) => {
   test.skip(!baseURL.includes("localhost"), "needs a second address of the same server");
   const tunnel = baseURL.replace("localhost", "127.0.0.1");
