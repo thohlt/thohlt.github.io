@@ -127,16 +127,22 @@ test("the list of stored pages stays if the visitor stops the missing page from 
   await expect.poll(() => storedFiles(page)).toContain("/offline/");
   site.isDown = true;
   await page.goto(POST);
+  await expect(page.locator("h1")).toHaveText("No connection");
   await expect(page.locator("#stored-pages a")).toHaveText(["Uses"]);
   site.isDown = false;
   site.unanswered = POST;
-  // At once, because Playwright waits for the page that never comes.
-  const list = await page.locator("#stored-pages ul").evaluate((element) => {
-    dispatchEvent(new Event("online"));
-    stop();
-    return element.isConnected ? element.textContent : "";
+  // By message and from a timer, because Playwright gets no answer from Safari 15.4 once a page starts to load.
+  const message = page.waitForEvent("console", { predicate: (entry) => entry.text().startsWith("list: ") });
+  await page.evaluate(() => {
+    setTimeout(() => {
+      dispatchEvent(new Event("online"));
+      setTimeout(() => {
+        stop();
+        console.log(`list: ${document.querySelector("#stored-pages ul")?.textContent ?? ""}`);
+      }, 200);
+    }, 0);
   });
-  expect(list).toBe("Uses");
+  expect((await message).text()).toBe("list: Uses");
 });
 
 test("a new version of a page shows at once @desktop", async ({ page, site }) => {

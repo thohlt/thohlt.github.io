@@ -70,6 +70,12 @@ const unlock = async (page: Page, { address = GALLERY, key = KEY } = {}): Promis
   await expect(dialog(page)).toBeHidden();
 };
 
+const removeKey = async (page: Page): Promise<void> => {
+  await savedButton(page).press("Enter");
+  await savedDialog(page).locator("[value=remove]").click();
+  await expect(privatePhotos(page)).toHaveCount(0);
+};
+
 test("without a key nothing private is requested, shown or mentioned in the address", async ({ page }) => {
   const requests: string[] = [];
   page.on("request", (request) => request.url().includes(FOLDER) && requests.push(request.url()));
@@ -280,7 +286,7 @@ test("padlock and the button for the saved key have the same size and place, and
   expect(await size(savedButton(page))).toEqual(before);
 });
 
-test("key can be removed, which hides the private photos also on the next visit, and entered again", async ({ page }) => {
+test("key can be removed, which hides the private photos and forgets their places", async ({ page }) => {
   await page.goto(GALLERY);
   const total = await page.locator(".gallery > li").count();
   await unlock(page);
@@ -293,9 +299,7 @@ test("key can be removed, which hides the private photos also on the next visit,
   await expect(savedDialog(page)).toBeHidden();
   await expect(privatePhotos(page)).toHaveCount(PHOTOS.length);
 
-  await savedButton(page).press("Enter");
-  await savedDialog(page).locator("[value=remove]").click();
-  await expect(privatePhotos(page)).toHaveCount(0);
+  await removeKey(page);
   await expect(page.locator(".gallery > li:not([hidden])")).toHaveCount(total);
   await expect(visibility(page)).toBeHidden();
   await expect(savedButton(page)).toBeHidden();
@@ -311,7 +315,12 @@ test("key can be removed, which hides the private photos also on the next visit,
     };
   }));
   expect(saved).toEqual({ keys: 0, places: null });
+});
 
+test("removed key can be entered again, and shows nothing once its places are gone", async ({ page }) => {
+  await unlock(page);
+  await keySaved(page);
+  await removeKey(page);
   await submitKey(page, KEY);
   await expect(state(page)).toHaveText(/^The key works/u);
   await expect(privatePhotos(page)).toHaveCount(PHOTOS.length);
