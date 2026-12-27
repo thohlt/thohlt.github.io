@@ -31,6 +31,11 @@ export const box = (locator) => locator.evaluate((element) => {
   return { top, right, bottom, left, width, height };
 });
 
+// The addresses the viewer picks from for a photo of the gallery, the smaller file first.
+export const largeFiles = (photo) => photo.evaluate(({ dataset }) => (
+  dataset.srcset.split(", ").map((file) => new URL(file.split(" ")[0], location.href).href)
+));
+
 // How far the focus frame reaches past the window or a scrolling parent, which cut it off.
 // Browsers show the frame on focus from a script only if the page was last used with the keyboard.
 export const hiddenFocusFrame = (locator) => locator.evaluate((element) => {

@@ -1,4 +1,4 @@
-import { POST_WITH_IMAGES, animationsDone, box, deviceFor, expect, hiddenFocusFrame, styleOf, test } from "../helpers.mjs";
+import { POST_WITH_IMAGES, animationsDone, box, deviceFor, expect, hiddenFocusFrame, largeFiles, styleOf, test } from "../helpers.mjs";
 
 const GALLERY = "/photography/";
 
@@ -183,8 +183,32 @@ for (const [name, viewport] of [["landscape phone", { width: 844, height: 390 }]
   });
 }
 
+const shownFile = (page) => shownImage(page).evaluate(({ currentSrc }) => currentSrc);
+
+for (const [name, viewport, index] of [["phone", { width: 390, height: 800 }, 0], ["very large screen", { width: 2560, height: 1700 }, 1]]) {
+  test(`loads the photo only as large as it is shown (${name}) ${deviceFor(viewport)}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await openPhoto(page);
+    const files = await largeFiles(photos(page).first());
+    await expect.poll(() => shownFile(page)).toBe(files[index]);
+  });
+}
+
+test("loads the largest file when the photo is zoomed with two fingers @phone", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "only Chromium can pinch in a test");
+  await openPhoto(page);
+  const files = await largeFiles(photos(page).first());
+  await expect.poll(() => shownFile(page)).toBe(files[0]);
+  await animationsDone(page);
+  const client = await page.context().newCDPSession(page);
+  await client.send("Input.synthesizePinchGesture", { x: 200, y: 400, scaleFactor: 2 });
+  await expect.poll(() => shownFile(page)).toBe(files[1]);
+});
+
 test("opens although the large photo cannot be loaded", async ({ page }) => {
-  await page.route("**/photography/optimized/**", (route) => route.abort());
+  await page.goto(GALLERY);
+  const files = await largeFiles(photos(page).first());
+  await page.route((url) => files.includes(url.href), (route) => route.abort());
   await openPhoto(page);
   await expect(page.locator(".lightbox-caption")).not.toHaveText("");
   await page.keyboard.press("Escape");
@@ -205,8 +229,9 @@ test("opens a linked photo, also when the address changes", async ({ page }) => 
 test("linked photo loads before the script of the viewer @desktop", async ({ page }) => {
   await page.route("**/lightbox.mjs*", (route) => route.abort());
   await page.goto(GALLERY);
-  const { id, href } = await photos(page).nth(3).evaluate((link) => ({ id: link.id, href: link.href }));
-  const response = page.waitForResponse(href);
+  const id = await photos(page).nth(3).getAttribute("id");
+  const files = await largeFiles(photos(page).nth(3));
+  const response = page.waitForResponse((candidate) => files.includes(candidate.url()));
   await page.goto(`${GALLERY}?linked#${id}`);
   expect((await response).status()).toBe(200);
 });

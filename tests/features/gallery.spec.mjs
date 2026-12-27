@@ -34,6 +34,18 @@ test("shows every photo once, with a description and reserved space", async ({ p
   await expect(count(page)).toHaveText(`${ids.length} photos`);
 });
 
+test("photos come as AVIF, or as WebP where the browser does not know it", async ({ page }) => {
+  await page.goto(GALLERY);
+  const photo = page.locator(".gallery img").first();
+  await expect.poll(() => photo.evaluate(({ complete, naturalWidth }) => complete && naturalWidth)).toBeGreaterThan(0);
+  const knowsAvif = await page.locator(".gallery source").first().evaluate(async (source) => {
+    const image = new Image();
+    image.src = source.srcset.split(" ")[0];
+    return image.decode().then(() => true, () => false);
+  });
+  expect(await photo.evaluate(({ currentSrc }) => currentSrc)).toMatch(knowsAvif ? /\.avif$/ : /\.webp$/);
+});
+
 test("country filter shows only that country and keeps it in the address", async ({ page }) => {
   await page.goto(GALLERY);
   const total = await items(page).count();
