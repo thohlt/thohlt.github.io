@@ -21,7 +21,7 @@
 }
 
 :is(.prose, .preview) :target {
-  animation: target-highlight 2s ease-out;
+  animation: target-highlight 2s ease-in-out;
 }
 
 @keyframes target-highlight {

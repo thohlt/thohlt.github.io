@@ -50,14 +50,16 @@
 // One stroke after the other, like a pen.
 @media (prefers-reduced-motion: no-preference) {
   .title-line {
-    animation: uncover 0.35s ease-in 0.05s backwards;
+    animation: uncover 0.35s cubic-bezier(0.45, 0, 0.75, 0.75) 0.05s backwards;
   }
 
   .doodle path {
-    animation: draw 0.25s ease-out backwards;
+    animation: draw 0.25s var(--ease-pen) backwards;
 
+    // Goes on from the title line without a stop.
     &:first-child {
       animation-delay: 0.4s;
+      animation-timing-function: ease-out;
     }
 
     @for $stroke from 2 through 18 {
@@ -107,7 +109,7 @@
 @media (prefers-reduced-motion: no-preference) {
   // Drawn once the one in the header is complete.
   .sketch path {
-    animation: draw 0.25s ease-out backwards;
+    animation: draw 0.25s var(--ease-pen) backwards;
 
     @for $stroke from 1 through 12 {
       &:nth-child(#{$stroke}) {
@@ -137,7 +139,7 @@
       // As a length: Firefox ignores a number that comes from max().
       stroke-dashoffset: calc(var(--missing) * 1px);
       opacity: calc(100 * (1 - var(--missing)));
-      animation: wait 0.25s ease-out backwards, scroll-into-view linear both;
+      animation: wait 0.25s var(--ease-pen) backwards, scroll-into-view linear both;
       animation-timeline: auto, view();
       animation-range: normal, entry 50% cover 25%;
     }
