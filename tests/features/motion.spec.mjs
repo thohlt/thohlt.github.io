@@ -281,8 +281,9 @@ test("image grows from its old size when zoomed @phone", async ({ page }) => {
   expect((await box(photo(page))).width).toBeGreaterThan(fitted.width * 1.1);
 });
 
-test("large image waits until the zoom has ended @phone", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 800 });
+test("large image waits until the zoom has ended @desktop", async ({ page }) => {
+  // Only screens this wide show a smaller version in the post.
+  await page.setViewportSize({ width: 1900, height: 800 });
   await page.goto(POST_WITH_IMAGES);
   const link = page.locator(".post-image").first();
   const large = await link.evaluate(({ href }) => href);
