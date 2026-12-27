@@ -60,7 +60,5 @@ export const styleOf = (locator, property, pseudoElement) => locator.evaluate(
   [property, pseudoElement],
 );
 
-// Resizing a loaded page on an emulated phone hangs WebKit 15.4. safari-desktop runs these tests there.
-export const skipWhereResizingHangs = ({ browser, browserName, isMobile }) => {
-  test.skip(browserName === "webkit" && isMobile && browser.version().startsWith("15."), "resizing hangs this browser");
-};
+// The tag of a test with this window size, see playwright.config.mjs.
+export const deviceFor = ({ width, height = 800 }) => (Math.min(width, height) < 500 && Math.max(width, height) < 1000 ? "@phone" : "@desktop");

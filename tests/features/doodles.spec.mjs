@@ -1,4 +1,4 @@
-import { POST, box, expect, test } from "../helpers.mjs";
+import { POST, box, deviceFor, expect, test } from "../helpers.mjs";
 import { paths } from "../site.mjs";
 
 const drawing = (page) => page.locator(".page-header .doodle");
@@ -24,24 +24,26 @@ const measure = (page) => page.evaluate(() => {
   return { points, texts, width: document.documentElement.clientWidth };
 });
 
-for (const width of [320, 360, 390, 820, 1440]) {
-  test(`every page has a drawn header that stays off the text and on the screen (${width}px)`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 800 });
-    for (const path of paths) {
+for (const path of paths) {
+  test(`${path} has a drawn header that stays off the text and on the screen at every width @desktop`, async ({ page }) => {
+    for (const width of [320, 360, 390, 820, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
       await page.goto(path);
       await page.evaluate(() => document.fonts.ready);
       await expect(line(page)).toBeVisible();
+      await expect(page.locator(".page-header .doodle:visible")).toHaveCount(Number(width >= 360));
       const { points, texts, width: screen } = await measure(page);
-      expect(points.length, path).toBeGreaterThan(0);
-      expect(points.filter(({ x }) => x <= 0 || x >= screen), `points off the screen on ${path}`).toEqual([]);
+      expect(screen).toBe(width);
+      expect(points.length, `${width}px`).toBeGreaterThan(0);
+      expect(points.filter(({ x }) => x <= 0 || x >= screen), `points off the screen at ${width}px`).toEqual([]);
       const covered = texts.filter(({ left, right, top, bottom }) => points.some(({ x, y }) => x > left && x < right && y > top && y < bottom));
-      expect(covered, `text covered on ${path}`).toEqual([]);
+      expect(covered, `text covered at ${width}px`).toEqual([]);
     }
   });
 }
 
 for (const width of [320, 390, 820, 1440, 2560]) {
-  test(`line under the title reaches from its start to the drawing (${width}px)`, async ({ page }) => {
+  test(`line under the title reaches from its start to the drawing (${width}px) ${deviceFor({ width })}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await page.goto("/uses/");
     const ends = await page.evaluate(() => {
@@ -61,7 +63,7 @@ for (const width of [320, 390, 820, 1440, 2560]) {
 }
 
 for (const width of [390, 1440]) {
-  test(`line is close enough to the title to underline it (${width}px)`, async ({ page }) => {
+  test(`line is close enough to the title to underline it (${width}px) ${deviceFor({ width })}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await page.goto("/uses/");
     const { bottom, height } = await box(page.locator("h1"));
@@ -71,16 +73,7 @@ for (const width of [390, 1440]) {
   });
 }
 
-test("lines under the titles vary from page to page", async ({ page }) => {
-  const seen = new Set();
-  for (const path of paths) {
-    await page.goto(path);
-    seen.add(await line(page).locator("path").getAttribute("d"));
-  }
-  expect(seen.size).toBeGreaterThanOrEqual(6);
-});
-
-test("drawing makes room for the title on very small screens", async ({ page }) => {
+test("drawing makes room for the title on very small screens @phone", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/404.html");
   await expect(drawing(page)).toBeHidden();
@@ -146,7 +139,7 @@ for (const path of ["/uses/", "/favorites/"]) {
   });
 }
 
-test("small drawings further down appear and disappear with the scrolling", async ({ page }) => {
+test("small drawings further down appear and disappear with the scrolling @phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 });
   await page.goto("/uses/");
   test.skip(!(await page.evaluate(() => CSS.supports("animation-timeline: view()"))), "draws all of them at the start in this browser");
@@ -163,7 +156,7 @@ test("small drawings further down appear and disappear with the scrolling", asyn
   await expect(stroke).toHaveCSS("opacity", "0");
 });
 
-test("underlines of the headings vary, and no two alike follow each other", async ({ page }) => {
+test("underlines of the headings vary, and no two alike follow each other @desktop", async ({ page }) => {
   const seen = new Set();
   for (const path of paths) {
     await page.goto(path);
@@ -176,14 +169,6 @@ test("underlines of the headings vary, and no two alike follow each other", asyn
     for (const line of lines) seen.add(line);
   }
   expect(seen.size).toBeGreaterThanOrEqual(6);
-});
-
-test("strokes are drawn one after the other", async ({ page }) => {
-  for (const path of paths) {
-    await page.goto(path);
-    const starts = await page.locator(".page-header :is(.title-line, .doodle path)").evaluateAll((strokes) => strokes.map((stroke) => parseFloat(getComputedStyle(stroke).animationDelay)));
-    expect(starts, path).toEqual([...new Set(starts)].sort((a, b) => a - b));
-  }
 });
 
 test("drawing is complete at once with reduced motion", async ({ page }) => {

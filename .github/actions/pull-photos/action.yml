@@ -1,5 +1,5 @@
 name: Pull the photos
-description: Pulls the WebP photos from Git LFS, plus the JPG of any photo without a WebP yet
+description: Pulls the WebP photos from Git LFS, plus the JPG of any photo without a WebP yet, and restores their thumbnails
 
 runs:
   using: composite
@@ -9,7 +9,7 @@ runs:
       run: |
         include=$("$GITHUB_ACTION_PATH/list.sh")
         echo "LFS_INCLUDE=$include" >> "$GITHUB_ENV"
-        git lfs ls-files --long --include="$include" | cut -d ' ' -f1 | sort > .lfs-assets-id
+        git lfs ls-files --long --include="$include" | cut -d ' ' -f1,3 | sort > .lfs-assets-id
     # LFS bandwidth is metered.
     - name: Restore LFS cache
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -20,3 +20,17 @@ runs:
     - name: Pull LFS objects
       shell: bash
       run: git lfs pull --include="$LFS_INCLUDE"
+
+    # The list has names too, so photos that trade places get new thumbnails.
+    # No restore-keys: thumbnails of other photos or sizes would be published too.
+    - name: Restore the thumbnails
+      id: thumbnails
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: static/processed_images
+        key: thumbnails-${{ hashFiles('.lfs-assets-id', 'content/**', 'templates/**', '.github/actions/setup-zola/action.yml') }}
+    # Zola makes thumbnails again that are older than their photo, and a checkout makes every photo new.
+    - name: Mark the thumbnails as current
+      if: steps.thumbnails.outputs.cache-hit == 'true'
+      shell: bash
+      run: touch static/processed_images/*

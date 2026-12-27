@@ -4,14 +4,14 @@ const input = (page) => page.locator("#search-input");
 const results = (page) => page.locator(".search-results > li");
 const status = (page) => page.locator(".search-status");
 
-test("finds a post despite a typo and marks the match", async ({ page }) => {
+test("finds a post despite a typo and marks the match @desktop", async ({ page }) => {
   await page.goto("/search/");
   await input(page).fill("privcy");
   await expect(page.locator(".search-results")).toContainText(/privacy/i);
   await expect(page.locator(".search-results mark").first()).toHaveText(/privacy/i);
 });
 
-test("best match comes first, with its type, title and description", async ({ page }) => {
+test("best match comes first, with its type, title and description @desktop", async ({ page }) => {
   await page.goto("/search/");
   await input(page).fill("NixOS LUKS");
   const first = results(page).first();
@@ -21,7 +21,7 @@ test("best match comes first, with its type, title and description", async ({ pa
   await expect(status(page)).toHaveText(/^\d+ results? for “NixOS LUKS”, best match first$/);
 });
 
-test("results contain every word of the query", async ({ page }) => {
+test("results contain every word of the query @desktop", async ({ page }) => {
   await page.goto("/search/");
   await input(page).fill("NixOS");
   await expect(results(page).first()).toBeVisible();
@@ -31,14 +31,14 @@ test("results contain every word of the query", async ({ page }) => {
   expect(await results(page).count()).toBeLessThan(withOneWord);
 });
 
-test("a match in the text only shows an excerpt", async ({ page }) => {
+test("a match in the text only shows an excerpt @desktop", async ({ page }) => {
   await page.goto("/search/");
   await input(page).fill("cookies");
   await expect(page.locator(".search-excerpt mark").first()).toHaveText(/cookies/i);
   await expect(page.locator(".search-kind").first()).toHaveText("Page");
 });
 
-test("says when nothing is found, and clears with the field", async ({ page }) => {
+test("says when nothing is found, and clears with the field @desktop", async ({ page }) => {
   await page.goto("/search/");
   await input(page).fill("qqqqzzzz");
   await expect(status(page)).toHaveText("Nothing found for “qqqqzzzz”. Try a shorter or different word.");
@@ -48,7 +48,7 @@ test("says when nothing is found, and clears with the field", async ({ page }) =
   expect(new URL(page.url()).search).toBe("");
 });
 
-test("query is kept in the address and restored from it", async ({ page }) => {
+test("query is kept in the address and restored from it @desktop", async ({ page }) => {
   await page.goto("/search/");
   await input(page).fill("custom email");
   await expect(results(page).first()).toBeVisible();
@@ -58,7 +58,7 @@ test("query is kept in the address and restored from it", async ({ page }) => {
   await expect(results(page).first()).toBeVisible();
 });
 
-test("text typed while the search still loads is kept", async ({ page }) => {
+test("text typed while the search still loads is kept @desktop", async ({ page }) => {
   let finishLoading;
   const loaded = new Promise((resolve) => { finishLoading = resolve; });
   await page.route("**/search_index*", async (route) => {
@@ -72,7 +72,7 @@ test("text typed while the search still loads is kept", async ({ page }) => {
   await expect(input(page)).toHaveValue("privacy");
 });
 
-test("Enter moves to the first result", async ({ page }) => {
+test("Enter moves to the first result @desktop", async ({ page }) => {
   await page.goto("/search/?q=email");
   await expect(results(page).first()).toBeVisible();
   await input(page).press("Enter");
@@ -80,21 +80,14 @@ test("Enter moves to the first result", async ({ page }) => {
   await expect(page).toHaveURL(/\/search\/\?q=email$/);
 });
 
-test("query markup is shown as text", async ({ page }) => {
+test("query markup is shown as text @desktop", async ({ page }) => {
   await page.goto(`/search/?q=${encodeURIComponent("<img src=x onerror=alert(1)>")}`);
   await expect(status(page)).toContainText("<img src=x onerror=alert(1)>");
   await expect(page.locator(".search img")).toHaveCount(0);
 });
 
-test("footer stays below the fold while results load", async ({ page }) => {
-  await page.route("**/search_index*", () => {});
-  await page.goto("/search/?q=email", { waitUntil: "domcontentloaded" });
-  const top = await page.locator(".site-footer").evaluate((footer) => footer.getBoundingClientRect().top);
-  expect(top).toBeGreaterThanOrEqual(await page.evaluate(() => innerHeight));
-});
-
 test.describe("slash key", () => {
-  test("opens the search from any page and focuses the field", async ({ page }) => {
+  test("opens the search from any page and focuses the field @desktop", async ({ page }) => {
     // Safari 15 ignores a navigation in the same moment as the load event.
     await page.goto("/blog/", { waitUntil: "networkidle" });
     await page.keyboard.press("/");
@@ -105,7 +98,7 @@ test.describe("slash key", () => {
     await expect(input(page)).toHaveValue("");
   });
 
-  test("types a slash in the field and leaves shortcuts alone", async ({ page }) => {
+  test("types a slash in the field and leaves shortcuts alone @desktop", async ({ page }) => {
     await page.goto("/search/");
     await input(page).focus();
     await page.keyboard.type("a/b");

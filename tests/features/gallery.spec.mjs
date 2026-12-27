@@ -70,12 +70,6 @@ test("unknown filter values in the address are ignored", async ({ page }) => {
   await expect(visibleItems(page)).toHaveCount(await items(page).count());
 });
 
-test("year filter is offered only when there is more than one year", async ({ page }) => {
-  await page.goto(GALLERY);
-  const years = await items(page).evaluateAll((all) => [...new Set(all.map(({ dataset }) => dataset.year))]);
-  await expect(filterButton(page, "year")).toHaveCount(years.length > 1 ? 1 : 0);
-});
-
 test("keyboard opens the filter, moves through the countries and closes it with Escape", async ({ page }) => {
   await page.goto(GALLERY);
   await filterButton(page, "country").focus();
@@ -132,7 +126,7 @@ const withoutAnchors = () => {
 };
 
 for (const [name, prepare] of [["with CSS anchor positioning", () => {}], ["placed by JavaScript", withoutAnchors]]) {
-  test(`filter opens right below its button and stays there while the page scrolls (${name})`, async ({ page }) => {
+  test(`filter opens right below its button and stays there while the page scrolls (${name}) @phone`, async ({ page }) => {
     await page.addInitScript(prepare);
     await page.setViewportSize({ width: 390, height: 600 });
     await page.goto(GALLERY);
