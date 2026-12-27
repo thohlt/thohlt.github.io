@@ -16,7 +16,8 @@ zola build --base-url http://localhost:8080
 npm ci --prefix tests
 npm run lint --prefix tests
 npm run html --prefix tests
-npm run coverage --prefix tests   # all tests, and whether they call every function in static/js
+npm run coverage --prefix tests   # tests that use the scripts, and whether they call every function in static/js
+npm run test:files --prefix tests # all other tests
 ```
 
 - `ENGINES=chromium npm test --prefix tests` runs one engine (`chromium`, `firefox`, `webkit`; comma-separated). Add `-- theme` to run one file, or `-- -g "part of a name"` to run one test.

@@ -83,8 +83,10 @@ jobs:
       matrix:
         # Every engine needs all its shards, or tests are missing without an error.
         include:
-          - { engine: chromium, shard: 1/1 }
-          - { engine: firefox, shard: 1/1 }
+          - { engine: chromium, shard: features }
+          - { engine: chromium, shard: files }
+          - { engine: firefox, shard: 1/2 }
+          - { engine: firefox, shard: 2/2 }
           - { engine: webkit, shard: 1/3 }
           - { engine: webkit, shard: 2/3 }
           - { engine: webkit, shard: 3/3 }
@@ -108,10 +110,14 @@ jobs:
         if: matrix.engine != 'chromium'
         run: npm test --prefix tests -- --shard="$SHARD"
 
-      # Only Chromium records coverage, and only a run of all its tests can be judged.
+      # Only Chromium records coverage, and only a run of all tests that use the scripts can be judged.
       - name: Test, and check that the tests call every function
-        if: matrix.engine == 'chromium'
+        if: matrix.shard == 'features'
         run: npm run coverage --prefix tests
+
+      - name: Test the files, which "npm run coverage" leaves out
+        if: matrix.shard == 'files'
+        run: npm run test:files --prefix tests
 
       - name: Upload the test report
         if: failure()
@@ -131,17 +137,15 @@ jobs:
         include:
           - { browser: Chrome 101, engine: chromium, image: v1.21.0-focal, shard: 1/1 }
           - { browser: Firefox 98, engine: firefox, image: v1.21.0-focal, shard: 1/1 }
-          - { browser: Safari 15.4, engine: webkit, image: v1.21.0-focal, shard: 1/5 }
-          - { browser: Safari 15.4, engine: webkit, image: v1.21.0-focal, shard: 2/5 }
-          - { browser: Safari 15.4, engine: webkit, image: v1.21.0-focal, shard: 3/5 }
-          - { browser: Safari 15.4, engine: webkit, image: v1.21.0-focal, shard: 4/5 }
-          - { browser: Safari 15.4, engine: webkit, image: v1.21.0-focal, shard: 5/5 }
+          - { browser: Safari 15.4, engine: webkit, image: v1.21.0-focal, shard: 1/4 }
+          - { browser: Safari 15.4, engine: webkit, image: v1.21.0-focal, shard: 2/4 }
+          - { browser: Safari 15.4, engine: webkit, image: v1.21.0-focal, shard: 3/4 }
+          - { browser: Safari 15.4, engine: webkit, image: v1.21.0-focal, shard: 4/4 }
           - { browser: Chrome 141, engine: chromium, image: v1.56.0-noble, shard: 1/1 }
           - { browser: Firefox 142, engine: firefox, image: v1.56.0-noble, shard: 1/1 }
-          - { browser: Safari 26.0, engine: webkit, image: v1.56.0-noble, shard: 1/4 }
-          - { browser: Safari 26.0, engine: webkit, image: v1.56.0-noble, shard: 2/4 }
-          - { browser: Safari 26.0, engine: webkit, image: v1.56.0-noble, shard: 3/4 }
-          - { browser: Safari 26.0, engine: webkit, image: v1.56.0-noble, shard: 4/4 }
+          - { browser: Safari 26.0, engine: webkit, image: v1.56.0-noble, shard: 1/3 }
+          - { browser: Safari 26.0, engine: webkit, image: v1.56.0-noble, shard: 2/3 }
+          - { browser: Safari 26.0, engine: webkit, image: v1.56.0-noble, shard: 3/3 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
