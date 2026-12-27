@@ -28,6 +28,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     });
 
     test("photo viewer", async ({ page }) => {
+      // The old address, because the version before may not have the new one.
       await page.goto("/photography/");
       await page.locator(".gallery a").first().click();
       await loadAllImages(page);

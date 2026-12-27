@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { POST_WITH_IMAGES, animationsDone, attributeOf, box, defined, deviceFor, expect, hiddenFocusFrame, largeFiles, styleOf, test } from "../helpers.ts";
 
-const GALLERY = "/photography/";
+const GALLERY = "/photos/";
 
 const photos = (page: Page): Locator => page.locator(".gallery a");
 const viewer = (page: Page): Locator => page.locator("#lightbox");
@@ -61,7 +61,7 @@ test("keeps the photo in the address and returns the focus when closed", async (
   await page.keyboard.press("Escape");
   await expect(viewer(page)).toBeHidden();
   await expect(photos(page).nth(1)).toBeFocused();
-  await expect(page).toHaveURL(/\/photography\/$/u);
+  await expect(page).toHaveURL(/\/photos\/$/u);
 });
 
 for (const [name, viewport] of [["phone", { width: 390, height: 800 }], ["desktop", { width: 1440, height: 800 }]] as const) {

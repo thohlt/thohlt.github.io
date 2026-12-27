@@ -45,9 +45,9 @@ interface HTMLAnchorElement {
 }
 
 interface Window {
-  // inline/photography-head.ts asks for it, and private-photos.mts reads it.
+  // inline/photos-head.ts asks for it, and private-photos.mts reads it.
   privateIndex?: Promise<Response>;
-  // From the address or the last visit. inline/photography-gallery.ts sets it, and gallery-filter.mts calls it.
+  // From the address or the last visit. inline/photos-gallery.ts sets it, and gallery-filter.mts calls it.
   wantedFilters?: () => WantedFilters;
 }
 

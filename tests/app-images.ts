@@ -7,11 +7,11 @@ const SITE = "http://localhost:8080";
 const FOLDER = new URL("../static/app/", import.meta.url).pathname;
 const SCREENS = [
   { name: "home", path: "/", width: 390, height: 844 },
-  { name: "photography", path: "/photography/", width: 390, height: 844 },
+  { name: "photos", path: "/photos/", width: 390, height: 844 },
   { name: "blog", path: "/blog/", width: 390, height: 844 },
   { name: "computer", path: "/", width: 1280, height: 800 },
 ];
-const SHORTCUTS = { blog: "/blog/", photography: "/photography/", search: "/search/" };
+const SHORTCUTS = { blog: "/blog/", photos: "/photos/", search: "/search/" };
 
 const takeScreenshots = async (browser: Browser): Promise<void> => {
   for (const { name, path, width, height } of SCREENS) {

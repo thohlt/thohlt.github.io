@@ -1,6 +1,6 @@
 {% component offline_photos() %}
 {#- Zola renders this page before it knows the gallery. #}
-{%- set gallery = load_data(path="content/photography/index.md", format="plain") %}
+{%- set gallery = load_data(path="content/photos/index.md", format="plain") %}
 {%- set count = (gallery | split(pat="[[extra.photos]]") | length) - 1 %}
 <p class="site-only">The app can also keep all photos on your device. Once it is installed, open this page there.</p>
 <div id="offline-photos" class="offline-photos app-only">

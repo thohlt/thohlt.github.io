@@ -102,7 +102,7 @@ test("drawing is decoration, hidden from screen readers and never in the way of 
 
 test("sections have different drawings, in the color that marks their menu entry", async ({ page }) => {
   const seen = new Set();
-  const sections = ["/blog/", "/photography/", "/uses/", "/favorites/"];
+  const sections = ["/blog/", "/photos/", "/uses/", "/favorites/"];
   for (const path of sections) {
     await page.goto(path);
     const mark = await styleOf(page.locator('.menu [aria-current="page"]'), "border-bottom-color");

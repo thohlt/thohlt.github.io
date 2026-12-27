@@ -6,10 +6,10 @@ test.skip(() => test.info().project.name !== "chrome-desktop", "the HTML is the 
 test("header links lead to the sections of the site", async ({ page }) => {
   await page.goto("/");
   const links = await page.locator(".site-header a:visible").evaluateAll((all: HTMLAnchorElement[]) => all.map(({ pathname }) => pathname));
-  expect(links).toEqual(["/", "/blog/", "/photography/", "/uses/", "/favorites/", "/search/", "/rss.xml"]);
+  expect(links).toEqual(["/", "/blog/", "/photos/", "/uses/", "/favorites/", "/search/", "/rss.xml"]);
 });
 
-for (const [path, label, current] of [["/", "Home", "page"], ["/blog/", "Blog", "page"], [POST, "Blog", "true"], ["/photography/", "Photography", "page"], ["/uses/", "Uses", "page"], ["/favorites/", "Favorites", "page"], ["/search/", "Search", "page"]] as const) {
+for (const [path, label, current] of [["/", "Home", "page"], ["/blog/", "Blog", "page"], [POST, "Blog", "true"], ["/photos/", "Photos", "page"], ["/uses/", "Uses", "page"], ["/favorites/", "Favorites", "page"], ["/search/", "Search", "page"]] as const) {
   test(`header marks ${label} as current on ${path}`, async ({ page }) => {
     await page.goto(path);
     const link = page.locator(".site-header [aria-current]:visible");
@@ -36,7 +36,7 @@ test("footer has the year, the legal pages and the contact links", async ({ page
 });
 
 test("year filter is offered only when there is more than one year", async ({ page }) => {
-  await page.goto("/photography/");
+  await page.goto("/photos/");
   const years = await page.locator(".gallery > li").evaluateAll((all) => [...new Set(all.map(({ dataset }) => dataset.year))]);
   await expect(page.locator('[data-filter="year"]')).toBeVisible({ visible: years.length > 1 });
 });
@@ -50,13 +50,22 @@ test("home page shows the newest post", async ({ page }) => {
 });
 
 test("home page links to all posts and all photos, with their number", async ({ page }) => {
-  await page.goto("/photography/");
+  await page.goto("/photos/");
   const count = await page.locator(".gallery a").count();
   await page.goto("/");
   const more = page.locator(".preview-more");
   await expect(more.first()).toHaveAttribute("href", /\/blog\/$/u);
-  await expect(more.last()).toHaveAttribute("href", /\/photography\/$/u);
+  await expect(more.last()).toHaveAttribute("href", /\/photos\/$/u);
   await expect(more.last()).toHaveText(`All ${count} photos`);
+});
+
+test("the old address of the photos leads to the new one and keeps the filter and the photo", async ({ page, request }) => {
+  await page.goto("/photography/?country=Spain#00943");
+  await expect(page).toHaveURL(/\/photos\/\?country=Spain#00943$/u);
+  await expect(page.locator("h1")).toHaveText("Photos");
+  const html = await (await request.get("/photography/")).text();
+  expect(html).toMatch(/<link rel="canonical" href="https?:\/\/[^"]+\/photos\/">/u);
+  expect(html).toContain('<meta http-equiv="refresh" content="0; url=/photos/">');
 });
 
 test("blog lists every post once, newest first, across its pages", async ({ page }) => {

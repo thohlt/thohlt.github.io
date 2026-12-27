@@ -55,7 +55,7 @@ test.describe("as an app", () => {
     test(`the menu is a bar with names at the lower edge of a phone (${viewport.width}px) @phone`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await page.goto("/uses/");
-      await expect(tabs(page)).toHaveText(["Home", "Blog", "Photography", "Uses", "Favorites"]);
+      await expect(tabs(page)).toHaveText(["Home", "Blog", "Photos", "Uses", "Favorites"]);
       await expect(tab(page, "/uses/")).toHaveAttribute("aria-current", "page");
       const height = await page.evaluate(() => innerHeight);
       for (const item of await tabs(page).elementHandles()) {

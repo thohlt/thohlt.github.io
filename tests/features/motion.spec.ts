@@ -6,7 +6,7 @@ interface Point {
   y: number;
 }
 
-const GALLERY = "/photography/";
+const GALLERY = "/photos/";
 
 // Everything else makes the browser lay out or paint large parts of the page again for every frame.
 const CHEAP = ["transform", "opacity", "display", "overlay", "contentVisibility"];

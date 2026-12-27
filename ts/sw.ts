@@ -10,7 +10,9 @@ const KEPT = "kept-1";
 const PHOTOS = "photos-1";
 const NEWEST_FIRST = [CACHE, KEPT, PHOTOS];
 const OFFLINE_PAGE = "/offline/";
-const GALLERY = "/photography/";
+const GALLERY = "/photos/";
+// Its address until December 2026. Also answered here, so old links and shortcuts work without a connection.
+const OLD_GALLERY = "/photography/";
 const VERSION = "/version.txt";
 const PARALLEL_DOWNLOADS = 4;
 const MAX_FILES = 150;
@@ -77,6 +79,12 @@ const cacheThenUpdate: Strategy = async (event, key) => {
   return (await stored(key)) ?? update;
 };
 
+// A page like templates/internal/alias.html, because Safari 15.4 loses the part after the # in a redirect from here.
+const toGallery: Strategy = () => Promise.resolve(new Response(
+  `<!doctype html><title>This page has moved</title><script>location.replace("${GALLERY}" + location.search + location.hash);</script>`,
+  { headers: { "content-type": "text/html; charset=utf-8" } },
+));
+
 const networkOnly: Strategy = (event) => fetch(event.request);
 
 const pathsIn = async (cache: Cache): Promise<string[]> => (await cache.keys()).map(({ url }) => keyOf(new URL(url)));
@@ -106,6 +114,7 @@ const orOtherSize = (strategy: Strategy): Strategy => async (event, key) => {
 
 const strategyFor = ({ origin, pathname, searchParams }: URL): Strategy | null => {
   if (origin !== location.origin) return null;
+  if (pathname === OLD_GALLERY) return toGallery;
   if (pathname.endsWith("/")) return networkFirst;
   // Also updated, because GitHub answers an old hash with the new file.
   if (searchParams.has("h")) return cacheThenUpdate;
@@ -247,6 +256,14 @@ const keepPhotosFor = async (page: MessagePort | undefined): Promise<void> => {
   }
 };
 
+// Until the new page is stored, its old copy stands in for it.
+const moveGallery = async (): Promise<void> => {
+  const copy = await stored(OLD_GALLERY);
+  if (copy && !await stored(GALLERY)) await store(GALLERY, copy);
+  // The page without a connection would list it next to the new one.
+  await (await caches.open(CACHE)).delete(OLD_GALLERY);
+};
+
 self.addEventListener("install", (event) => {
   void self.skipWaiting();
   event.waitUntil(keepPages([OFFLINE_PAGE]).catch(() => undefined));
@@ -255,7 +272,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   const enablePreload = "navigationPreload" in self.registration ? self.registration.navigationPreload.enable() : undefined;
   const deleteOldCaches = caches.keys().then((names) => Promise.all(names.filter((name) => !NEWEST_FIRST.includes(name)).map((name) => caches.delete(name))));
-  event.waitUntil(Promise.all([enablePreload, deleteOldCaches]));
+  event.waitUntil(Promise.all([enablePreload, deleteOldCaches, moveGallery()]));
 });
 
 self.addEventListener("fetch", (event) => {

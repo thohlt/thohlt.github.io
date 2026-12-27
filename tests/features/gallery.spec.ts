@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { type Box, animationsDone, attributeOf, box, createSignal, deviceFor, expect, nextFrame, styleOf, test, withoutAnchors } from "../helpers.ts";
 
-const GALLERY = "/photography/";
+const GALLERY = "/photos/";
 
 const items = (page: Page): Locator => page.locator(".gallery > li");
 const visibleItems = (page: Page): Locator => page.locator(".gallery > li:not([hidden])");
@@ -89,7 +89,7 @@ test("chosen country is still chosen after visiting another page, until all are 
   await expect.poll(() => savedFilters(page)).not.toBe(null);
 
   await page.goto("/blog/");
-  await page.locator('nav a[href$="/photography/"]').first().click();
+  await page.locator('nav a[href$="/photos/"]').first().click();
   await expect(filterButton(page, "country")).toHaveText(country);
   await expect(pressed(page)).toHaveText(country);
   await expect(visibleItems(page)).toHaveCount(shown);

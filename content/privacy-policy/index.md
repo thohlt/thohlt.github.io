@@ -65,15 +65,15 @@ Saving and reading this setting is strictly necessary for a function you explici
 
 ## Photo filters
 
-If you choose a country, a year or which photos to show on the photography page, your browser saves that choice (`photo-filters`) in its local storage and applies it on your next visit. It contains no identifier and is not sent to me or anyone else. It is also added to the address of the page, except for countries and years that only private photos have, so GitHub receives it if you reload or share that address.
+If you choose a country, a year or which photos to show on the photos page, your browser saves that choice (`photo-filters`) in its local storage and applies it on your next visit. It contains no identifier and is not sent to me or anyone else. It is also added to the address of the page, except for countries and years that only private photos have, so GitHub receives it if you reload or share that address.
 
 Saving and reading this choice is strictly necessary for a function you explicitly asked for, so it does not require consent (§ 25(2) no. 2 TDDDG). It stays until you choose all photos again or delete the website data in your browser.
 
 ## Key for private photos
 
-Some photos are only for people who got a personal key from me. If you enter the key on the photography page, your browser saves the key in its database (IndexedDB, `private-photos`) in a form that cannot be read out by scripts, and a note in its local storage (`private-photos`) with the country, year, shape and position of the private photos. That way you do not have to enter the key again, and the page can keep the places of the photos free while they load. The key is not sent to me or anyone else. Your browser uses it to decrypt the photos. GitHub receives the requests for the encrypted files along with the data described under "Hosting", but learns neither your key nor your name. I keep a list of the names and keys I gave out on my own computer.
+Some photos are only for people who got a personal key from me. If you enter the key on the photos page, your browser saves the key in its database (IndexedDB, `private-photos`) in a form that cannot be read out by scripts, and a note in its local storage (`private-photos`) with the country, year, shape and position of the private photos. That way you do not have to enter the key again, and the page can keep the places of the photos free while they load. The key is not sent to me or anyone else. Your browser uses it to decrypt the photos. GitHub receives the requests for the encrypted files along with the data described under "Hosting", but learns neither your key nor your name. I keep a list of the names and keys I gave out on my own computer.
 
-Saving and reading the key is strictly necessary for a function you explicitly asked for, so it does not require consent (§ 25(2) no. 2 TDDDG). The legal basis for the list is Art. 6(1)(f) GDPR. My legitimate interest is to show these photos only to people I chose. The key stays in your browser until you remove it on the photography page or delete the website data, or until you visit the page after I ended your access. I delete your entry in the list when I end your access.
+Saving and reading the key is strictly necessary for a function you explicitly asked for, so it does not require consent (§ 25(2) no. 2 TDDDG). The legal basis for the list is Art. 6(1)(f) GDPR. My legitimate interest is to show these photos only to people I chose. The key stays in your browser until you remove it on the photos page or delete the website data, or until you visit the page after I ended your access. I delete your entry in the list when I end your access.
 
 ## Search
 

@@ -4,7 +4,7 @@ import { animateListChange } from "./motion.mjs";
 import { type Photo, type SealedFile, accessFor, photosFrom } from "./photo-index.mjs";
 import { KEY_LENGTH, PREFIX, cleanKey, problemOf } from "./photo-key.mjs";
 
-// Where a private photo stood on the last visit, for inline/photography-gallery.ts.
+// Where a private photo stood on the last visit, for inline/photos-gallery.ts.
 interface Place {
   before: string | undefined;
   ratio: number;

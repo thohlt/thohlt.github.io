@@ -5,7 +5,7 @@ import { createKey, readIndex, sealImage, sealIndex } from "../sealing.ts";
 import { type Box, animationsDone, box, createSignal, defined, expect, hiddenFocusFrame, nextFrame, test } from "../helpers.ts";
 import { PUBLIC } from "../site.ts";
 
-const GALLERY = "/photography/";
+const GALLERY = "/photos/";
 const FOLDER = "/photography/private/";
 
 const [KEY, OTHER_KEY, REMOVED_KEY] = [createKey(), createKey(), createKey()];

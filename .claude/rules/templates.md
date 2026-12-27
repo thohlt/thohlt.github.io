@@ -11,7 +11,7 @@ paths:
 - `%+` is no date format here. ISO 8601 is `%Y-%m-%dT%H:%M:%S%:z`.
 - `css.html` inlines a CSS file with `load_data` and strips the byte order mark grass puts in front of it.
 - `minify_html` stays off: it rewrites the CSS into range media queries, which break before Safari 16.4 and Chrome 104, and drops `border-image: none` and `type="submit"`.
-- Inline scripts (`ts/js/inline/`, component `inline_script`) only do what must happen before the first paint: theme, `data-js` and `data-prerendering` (`head.html`), open contents on wide screens (`blog-post.html`), space for results (`search.html`), cover for photo links (`photography.html`).
+- Inline scripts (`ts/js/inline/`, component `inline_script`) only do what must happen before the first paint: theme, `data-js` and `data-prerendering` (`head.html`), open contents on wide screens (`blog-post.html`), space for results (`search.html`), cover for photo links (`photos.html`).
 - Controls that need JavaScript are in the HTML from the start with the class `requires-js`, so nothing shifts. `no-js` marks their fallbacks.
 - `base.html` cuts the host out of all links and images (`own_host`), so `zola serve` also works through a tunnel or in the local network. Canonical, Open Graph and JSON-LD addresses keep it. In scripts, use the path only.
 - Every page has a one-line drawing in its header: `extra.doodle` names it, `doodle.html` has the paths; those with the class `accent` get the link color. `sketch.html` has the small ones beside headings, called in Markdown right before the heading. Paths need `pathLength="1"` to be drawn in, and end at the ground line. `doodles.spec.ts` checks that no drawing touches the title.

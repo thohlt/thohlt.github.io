@@ -72,6 +72,18 @@ const visit = async (page: Page, path: string): Promise<void> => {
   await expect.poll(async () => (await storedFiles(page)).some((file) => file.startsWith("/fonts/"))).toBe(true);
 };
 
+// The site before the photos moved from /photography/ to /photos/.
+const showOldSite = async (site: Site): Promise<void> => {
+  const read = (path: string): Promise<string> => readFile(PUBLIC + path, "utf8");
+  site.replaced.set("/photography/", await read("/photos/index.html"));
+  site.replaced.set("/sitemap.xml", (await read("/sitemap.xml")).replace("/photos/", "/photography/"));
+  site.replaced.set("/sw.js", (await read("/sw.js")).replace('GALLERY = "/photos/"', 'GALLERY = "/photography/"').replace('OLD_GALLERY = "/photography/"', 'OLD_GALLERY = "/photos/"'));
+};
+
+const showNewSite = (site: Site): void => {
+  for (const path of ["/photography/", "/sitemap.xml", "/sw.js"]) site.replaced.delete(path);
+};
+
 test("a visited page works without a connection @desktop", async ({ page, site }) => {
   await visit(page, POST);
   await site.goDown();
@@ -82,7 +94,7 @@ test("a visited page works without a connection @desktop", async ({ page, site }
 });
 
 test("the first visit stores the images that were shown @desktop", async ({ page }) => {
-  await visit(page, "/photography/");
+  await visit(page, "/photos/");
   await expect.poll(async () => (await storedFiles(page)).some((file) => file.startsWith("/processed_images/"))).toBe(true);
 });
 
@@ -96,6 +108,17 @@ test("large files are not stored @desktop", async ({ page, site }) => {
   });
   await expect.poll(() => storedFiles(page)).toContain("/processed_images/small.webp");
   expect(await storedFiles(page)).not.toContain("/processed_images/large.webp");
+});
+
+test("a stored page of photos moves to its new address @desktop", async ({ page, site }) => {
+  await showOldSite(site);
+  await visit(page, "/photography/");
+  showNewSite(site);
+  await page.goto("/uses/");
+  await expect.poll(() => storedFiles(page), { timeout: 15_000 }).not.toContain("/photography/");
+  await site.goDown();
+  await page.goto("/photos/");
+  await expect(page.locator("h1")).toHaveText("Photos");
 });
 
 test("private photos are never stored, so an ended access stays ended @desktop", async ({ page, site }) => {
@@ -252,11 +275,37 @@ test.describe("as an app", () => {
     const image = page.locator(".post-image img").first();
     await image.scrollIntoViewIfNeeded();
     await expect.poll(() => widthOf(image)).toBeGreaterThan(0);
-    await page.goto("/photography/");
+    await page.goto("/photos/");
     await expect.poll(() => widthOf(page.locator(".gallery img").first())).toBeGreaterThan(0);
     await page.goto("/search/?q=nixos");
     await expect(page.locator(".search-results a").first()).toBeVisible();
     expect(errors).toEqual([]);
+  });
+
+  test("the old address of the photos works without a connection, too @desktop", async ({ page, site }) => {
+    await openApp(page);
+    await site.goDown();
+    await page.goto("/photography/?country=Spain#00943");
+    await expect(page).toHaveURL(`${site.url}/photos/?country=Spain#00943`);
+    await expect(page.locator("#lightbox")).toBeVisible();
+  });
+
+  test("photos on the device stay there when their page moves @desktop", async ({ page, site }) => {
+    await showOldSite(site);
+    await openApp(page, "/app/");
+    await photoButton(page).click();
+    await expect(photoStatus(page)).toHaveText(/^All/u, { timeout: 30_000 });
+    const status = await photoStatus(page).innerText();
+    showNewSite(site);
+    site.replaced.set("/version.txt", "2");
+    // Photos that were deleted could not come back.
+    site.unanswered = "/photography/optimized/";
+    await page.goto("/");
+    await expect.poll(() => page.evaluate(async () => (await caches.match("/version.txt"))?.text()), { timeout: 30_000 }).toBe("2");
+    // In another tab, because the coverage only has the functions called on the last page of this one.
+    const appPage = await page.context().newPage();
+    await appPage.goto("/app/");
+    await expect(photoStatus(appPage)).toHaveText(status);
   });
 
   test("a new version of the site replaces what is stored @desktop", async ({ page, site }) => {
@@ -287,7 +336,7 @@ test.describe("as an app", () => {
     await expect(photoStatus(page)).toHaveText(/^All/u);
 
     await site.goDown();
-    await page.goto("/photography/");
+    await page.goto("/photos/");
     const large = page.locator(".gallery a").first();
     // Large screens ask for a larger one, which is not stored.
     expect(await large.evaluate(async ({ href }: HTMLAnchorElement) => (await createImageBitmap(await (await fetch(href)).blob())).width)).toBe(1600);
@@ -313,7 +362,7 @@ test.describe("as an app", () => {
   });
 
   test("browsers without AVIF get photos they can show @desktop", async ({ page, site }) => {
-    for (const path of ["/", "/photography/"]) {
+    for (const path of ["/", "/photos/"]) {
       const [, avif = ""] = /(\/processed_images\/\S+) 480w/u.exec(await readFile(`${PUBLIC}${path}index.html`, "utf8")) ?? [];
       site.replaced.set(avif, "not an image");
     }

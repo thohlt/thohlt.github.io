@@ -5,7 +5,7 @@ import { POST, defined, deviceFor, expect, styleOf, test, textOf } from "../help
 const photos = (page: Page): Locator => page.locator(".recent-photos a");
 
 test("shows the three newest photos with their place", async ({ page }) => {
-  await page.goto("/photography/");
+  await page.goto("/photos/");
   const newest = await page.locator(".gallery a").evaluateAll((all) => all.slice(0, 3).map(({ id }) => `#${id}`));
   await page.goto("/");
   expect(await photos(page).evaluateAll((all: HTMLAnchorElement[]) => all.map(({ hash }) => hash))).toEqual(newest);
@@ -17,7 +17,7 @@ test("a photo opens large in the gallery", async ({ page }) => {
   await page.goto("/");
   const place = (await textOf(photos(page).first())).trim();
   await photos(page).first().click();
-  await expect(page).toHaveURL(/\/photography\/#\d+$/u);
+  await expect(page).toHaveURL(/\/photos\/#\d+$/u);
   await expect(page.locator("#lightbox")).toBeVisible();
   await expect(page.locator("#lightbox figcaption")).toContainText(place);
 });

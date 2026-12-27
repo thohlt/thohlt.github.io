@@ -65,7 +65,7 @@ jobs:
           status=0
           while read -r file; do
             [ -f "static/photography/$file" ] || { echo "::error::Missing static/photography/$file"; status=1; }
-          done < <(grep -oP '^file = "\K[^"]+' content/photography/index.md)
+          done < <(grep -oP '^file = "\K[^"]+' content/photos/index.md)
           exit $status
 
       - name: Share the built site with the other jobs

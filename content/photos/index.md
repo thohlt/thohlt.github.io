@@ -1,7 +1,8 @@
 +++
-title = "Photography"
+title = "Photos"
 description = "Hobby photos taken with my Sony Alpha 6000 camera."
-template = "photography.html"
+template = "photos.html"
+aliases = ["photography"]
 
 [extra]
 doodle = "mountains"
