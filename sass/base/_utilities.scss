@@ -39,6 +39,6 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .skip-link {
-    transition: transform 0.15s ease-out;
+    transition: transform 0.2s var(--ease-out);
   }
 }

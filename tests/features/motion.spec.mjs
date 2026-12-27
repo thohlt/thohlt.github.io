@@ -1,4 +1,4 @@
-import { POST, POST_WITH_IMAGES, animationsDone, box, deviceFor, expect, largeFiles, test } from "../helpers.mjs";
+import { POST, POST_WITH_IMAGES, animationsDone, box, deviceFor, expect, largeFiles, styleOf, test } from "../helpers.mjs";
 
 const GALLERY = "/photography/";
 
@@ -132,6 +132,70 @@ test("next photo slides in from the side it comes from, while the old one leaves
   }
 });
 
+// With the time set too, because pause() alone takes effect only a moment later.
+const pauseAt = (image, time) => image.evaluate((element, currentTime) => {
+  for (const animation of element.getAnimations()) {
+    animation.pause();
+    animation.currentTime = currentTime;
+  }
+}, time);
+
+const touch = (page, type, clientX) => page.locator("#lightbox").evaluate((dialog, [name, x]) => {
+  dialog.dispatchEvent(new PointerEvent(name, { pointerType: "touch", isPrimary: true, bubbles: true, clientX: x, clientY: 100 }));
+}, [type, clientX]);
+
+test("swiped photo leaves in the direction of the finger, also after a long way", async ({ page }) => {
+  await page.goto(GALLERY);
+  await page.locator(".gallery a").first().click();
+  await expect(page.locator("#lightbox")).toBeVisible();
+  await animationsDone(page);
+  await page.addStyleTag({ content: ".lightbox { transition-duration: 60s !important }" });
+  await touch(page, "pointerdown", 350);
+  await touch(page, "pointermove", 50);
+  await touch(page, "pointerup", 50);
+  const leaving = page.locator("#lightbox .leaving");
+  await expect(leaving).toHaveCount(1);
+  await leaving.evaluate((image) => image.getAnimations().forEach((animation) => { animation.currentTime = 59_000; }));
+  expect(await centerOf(leaving)).toBeLessThan(-350);
+});
+
+test("photo caught on its way stays under the finger", async ({ page }) => {
+  await page.goto(GALLERY);
+  await page.locator(".gallery a").first().click();
+  await expect(page.locator("#lightbox")).toBeVisible();
+  await animationsDone(page);
+  await page.addStyleTag({ content: ".lightbox { transition-duration: 60s !important }" });
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator("#lightbox .leaving")).toHaveCount(1);
+  await pauseAt(photo(page), 2000);
+  const caughtAt = await centerOf(photo(page));
+  expect(caughtAt).toBeGreaterThan(20);
+  await touch(page, "pointerdown", 200);
+  await touch(page, "pointermove", 190);
+  expect(await centerOf(photo(page))).toBeCloseTo(caughtAt - 10, 0);
+  await touch(page, "pointermove", 180);
+  expect(await centerOf(photo(page))).toBeCloseTo(caughtAt - 20, 0);
+  expect(Number(await styleOf(photo(page), "opacity"))).toBeLessThan(0.5);
+
+  // Back where the finger started, the photo still has to return to its place.
+  await touch(page, "pointermove", 200);
+  await touch(page, "pointerup", 200);
+  await page.evaluate(() => document.querySelectorAll("#lightbox img").forEach((image) => image.getAnimations().forEach((animation) => animation.finish())));
+  expect(Math.abs(await centerOf(photo(page)))).toBeLessThan(1);
+});
+
+test("photo touched while it grows does not jump to its full size", async ({ page }) => {
+  await page.goto(GALLERY);
+  await page.addStyleTag({ content: ".lightbox { transition-duration: 60s !important }" });
+  await page.locator(".gallery a").first().click();
+  await expect(page.locator("#lightbox")).toBeVisible();
+  await pauseAt(photo(page), 2000);
+  const { width } = await box(photo(page));
+  await touch(page, "pointerdown", 200);
+  await touch(page, "pointermove", 190);
+  expect((await box(photo(page))).width).toBeCloseTo(width, 0);
+});
+
 test("paging fast leaves one photo, in its place", async ({ page }) => {
   await page.goto(GALLERY);
   await page.locator(".gallery a").first().click();
@@ -204,6 +268,18 @@ test("photos filtered again on their way go on from there", async ({ page }) => 
   await choose("");
   expect(distance(await middleOf(second), onTheWay)).toBeLessThan(2);
   expect(await second.evaluate((item) => item.getAnimations().length)).toBe(1);
+});
+
+test("photo that is still fading in goes on from there when filtered again", async ({ page }) => {
+  const { first, choose, countries } = await openTwoCountries(page);
+  await choose(countries[1]);
+  await choose("");
+  await first.evaluate((item) => item.getAnimations().forEach((animation) => { animation.currentTime = 40; }));
+  const opacity = Number(await styleOf(first, "opacity"));
+  expect(opacity).toBeGreaterThan(0);
+  expect(opacity).toBeLessThan(1);
+  await choose(countries[0]);
+  expect(Number(await styleOf(first, "opacity"))).toBeCloseTo(opacity, 1);
 });
 
 test("search results that stay move to their new place, and new ones fade in", async ({ page }) => {

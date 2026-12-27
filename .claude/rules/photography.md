@@ -33,10 +33,10 @@ paths:
 - The current photo stays until the next one is decoded, so there is never an empty frame. Only the neighbors are preloaded.
 - The link has both sizes for the viewer in `data-srcset`, and the browser takes one by `data-sizes`. Zooming with two fingers raises `sizes`, which loads the larger file. They are WebP, because with AVIF the first build would take three minutes more for 17% smaller files.
 - `data-controls` is decided for the widest photo of the set, so the buttons stay put while paging: `side` if the arrows fit beside it, else `below` in a bar, and the photo shrinks by its height.
-- A photo grows from its thumbnail and shrinks back to it, for the time the CSS gives the dialog's fade (0 with reduced motion). Closing goes through `close()`, which closes the dialog only after that. A linked photo is there at once, because the page is covered until then.
+- A photo grows from its thumbnail and shrinks back to it, with the time and the curve the CSS gives the dialog's fade (0 with reduced motion). Closing goes through `close()`, which closes the dialog only after that. A linked photo is there at once, because the page is covered until then.
 - While paging there are two images in the figure for a moment. The one on its way out has the class `leaving` and comes second, so `figure img` finds the current one and the caption stays on top.
 - Closing brings the photo to the middle of the page, except if it is the one that was opened and is in full view.
-- Swiping sets `--drag`, which moves the photo with the finger. The animations start from there.
+- Swiping sets `--drag`, which moves the photo with the finger. The animations start from there. A photo caught while it still slides goes on from where it is (`catchPhoto`), and its fade goes on.
 - The figure is `display: contents`, so a click beside the photo lands on the dialog and closes it.
 - Links to `#id`: a script in the head covers the page until the photo is ready, and uncovers it if the module did not load.
 - In posts there is no caption and no address change, and images are never shown larger than their own pixels, except with the zoom button.

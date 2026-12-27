@@ -54,6 +54,12 @@ $colors: (
   --column-start: calc((100% - var(--column-width)) / 2);
   --gallery-max: 1440px;
   --viewport-height: 100vh;
+
+  // Off at once, with a long and soft landing: they may take longer than "ease-out" and still feel faster.
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-move: cubic-bezier(0.32, 0.72, 0, 1); // Large things and long ways.
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1); // Swings a little past its end.
+  --ease-pen: cubic-bezier(0.4, 0, 0.3, 1);
 }
 
 @supports (height: 1dvh) {

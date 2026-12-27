@@ -33,6 +33,6 @@ $tilts: -1.4deg, 1.1deg, -0.6deg, 1.5deg, -1.1deg, 0.7deg, -1.7deg;
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    transition: transform 0.2s ease-out;
+    transition: transform 0.4s var(--ease-out);
   }
 }

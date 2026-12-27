@@ -35,7 +35,7 @@
   .post-nav a {
     @include hold-hover(0.5rem);
 
-    transition: background-color 0.15s, transform 0.15s ease-out;
+    transition: background-color 0.15s, transform 0.3s var(--ease-out);
 
     &:hover {
       transform: translateX(-0.25rem);

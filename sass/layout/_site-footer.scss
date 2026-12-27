@@ -51,6 +51,6 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .site-footer .social a {
-    transition: color 0.3s, transform 0.3s;
+    transition: color 0.25s, transform 0.3s var(--ease-out);
   }
 }

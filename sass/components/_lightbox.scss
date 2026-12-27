@@ -288,19 +288,20 @@ html[data-opening-photo] {
     // A bar fades as a whole: its arrows must not fade when paging dims them.
     $controls: ".lightbox-close, .lightbox-zoom, figcaption, .lightbox-nav, .lightbox:not([data-controls='below']) .lightbox-nav > *";
 
-    transition: opacity 0.2s ease-out;
-
+    &,
     &::backdrop,
     :is(#{$controls}) {
-      transition: opacity 0.2s ease-out;
+      transition: opacity 0.3s var(--ease-move, ease-out);
     }
 
     &[data-closing] {
       pointer-events: none;
+      transition-duration: 0.25s;
 
       &::backdrop,
       :is(#{$controls}) {
         opacity: 0;
+        transition-duration: 0.25s;
       }
     }
 

@@ -33,6 +33,7 @@
 
     inline-size: 1rem;
     block-size: 1rem;
+    transition-timing-function: var(--ease-out);
   }
 
   &[data-active] .icon {
