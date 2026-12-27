@@ -51,6 +51,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
+      actions: write
       contents: read
       pages: write
       id-token: write
@@ -94,6 +95,15 @@ jobs:
           name: sitemap
           path: public/sitemap.xml
           retention-days: 1
+
+      # Otherwise "Publish" finds two packages and stops. The name has to stay, because manage.sh deletes old packages by it.
+      - name: Delete the package of an earlier attempt
+        if: github.run_attempt > 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=github-pages" --jq '.artifacts[].id' |
+            xargs -I{} gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/{}" --method DELETE
 
       # Not over a branch: GitHub keeps every version of one, and with it the private photos that were taken offline.
       - name: Pack the site
