@@ -294,6 +294,9 @@ test("large image waits until the zoom has ended @desktop", async ({ page }) => 
     await released;
     await route.continue();
   });
+  // Only a loaded image has the smaller version to show first.
+  await link.scrollIntoViewIfNeeded();
+  await expect.poll(() => link.locator("img").evaluate(({ naturalWidth }) => naturalWidth)).toBeGreaterThan(0);
   await link.click();
   await expect(photo(page)).toBeVisible();
   await animationsDone(page);
