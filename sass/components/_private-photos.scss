@@ -1,0 +1,174 @@
+@use "../abstracts/mixins" as *;
+
+// Hidden, but in their place, until the private photos are among them.
+:root[data-unlocking] .gallery {
+  visibility: hidden;
+}
+
+:root[data-asking-for-key] {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+
+.private-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-inline-size: 2.75rem;
+  min-block-size: 2.75rem;
+  padding: 0.25rem 0;
+  background: none;
+  border: var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+
+  &[hidden] {
+    display: none;
+  }
+
+  &:hover {
+    background-color: var(--color-bg-hover);
+  }
+
+  // On a phone, only the icon fits into the line with the filter.
+  span {
+    display: none;
+  }
+
+  @media (min-width: 43rem) {
+    padding-inline: 0.75rem;
+
+    span {
+      display: inline;
+    }
+  }
+}
+
+.private-photos {
+  inline-size: min(100% - 2 * var(--gutter), 30rem);
+  max-inline-size: none;
+  padding: 0;
+  overscroll-behavior: contain;
+  color: inherit;
+  background-color: var(--color-bg);
+  border: var(--border);
+  border-radius: var(--radius);
+
+  &::backdrop {
+    background-color: var(--color-bg-backdrop);
+  }
+}
+
+.private-panel {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  padding: 1.25rem;
+
+  h2 {
+    margin-inline-end: 2.5rem;
+    margin-block-end: 0.75rem;
+    font-size: 1.25rem;
+  }
+
+  label {
+    margin-block: 1rem 0.25rem;
+  }
+
+  textarea {
+    inline-size: 100%;
+    padding: 0.5rem 0.75rem;
+    font-family: var(--font-mono);
+    color: inherit;
+    overflow-wrap: anywhere;
+    background-color: var(--color-bg);
+    border: var(--border);
+    resize: none;
+
+    &[aria-invalid="true"] {
+      border-color: var(--color-text);
+    }
+  }
+
+  [type="submit"] {
+    padding: 0.5rem 1rem;
+    margin-block-start: 0.75rem;
+    background-color: var(--color-bg);
+    border: var(--border);
+    cursor: pointer;
+
+    &:hover {
+      background-color: var(--color-bg-hover);
+    }
+
+    &:disabled {
+      color: var(--color-text-muted);
+      background-color: var(--color-bg);
+      border-style: dashed;
+      cursor: not-allowed;
+    }
+  }
+}
+
+.private-state {
+  // Keeps its line while it is empty, so the button does not move.
+  min-block-size: 1.5em;
+  margin-block-start: 0.5rem;
+  font-size: 0.875rem;
+
+  &[data-state="complete"] {
+    font-weight: bold;
+    color: var(--color-link);
+
+    &::before {
+      content: "✓ ";
+    }
+  }
+}
+
+.private-close {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  display: grid;
+  place-items: center;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  padding: 0;
+  background: none;
+  border: none;
+  border-start-end-radius: var(--radius);
+  cursor: pointer;
+
+  &:hover {
+    background-color: var(--color-bg-hover);
+  }
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+// Firefox and Safari close it at once, because they have no `overlay`.
+@media (prefers-reduced-motion: no-preference) {
+  .private-photos {
+    &,
+    &::backdrop {
+      opacity: 0;
+      transition: opacity 0.2s ease-out, display 0.2s allow-discrete, overlay 0.2s allow-discrete;
+    }
+
+    &[open],
+    &[open]::backdrop {
+      opacity: 1;
+    }
+
+    @starting-style {
+      &[open],
+      &[open]::backdrop {
+        opacity: 0;
+      }
+    }
+  }
+}

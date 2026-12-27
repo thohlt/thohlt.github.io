@@ -5,8 +5,6 @@ const LATEST_END = 300;
 // Makes a button open a menu of choices, and returns how to close it.
 // `insetsFor` places the menu in browsers without CSS anchor positioning (Safari before 26).
 export const setUpMenu = (button, menu, insetsFor) => {
-  const choices = [...menu.querySelectorAll("button")];
-
   const focusPressedChoice = () => menu.querySelector('[aria-pressed="true"]')?.focus();
   const place = (inTopLayer) => Object.assign(menu.style, insetsFor(button.getBoundingClientRect(), inTopLayer));
 
@@ -23,6 +21,7 @@ export const setUpMenu = (button, menu, insetsFor) => {
     const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
     if (!step) return;
     event.preventDefault();
+    const choices = [...menu.querySelectorAll("button")];
     choices[(choices.indexOf(document.activeElement) + step + choices.length) % choices.length].focus();
   };
 

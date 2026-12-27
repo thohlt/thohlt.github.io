@@ -37,7 +37,7 @@ test("footer has the year, the legal pages and the contact links", async ({ page
 test("year filter is offered only when there is more than one year", async ({ page }) => {
   await page.goto("/photography/");
   const years = await page.locator(".gallery > li").evaluateAll((all) => [...new Set(all.map(({ dataset }) => dataset.year))]);
-  await expect(page.locator('[data-filter="year"] .filter-button')).toHaveCount(years.length > 1 ? 1 : 0);
+  await expect(page.locator('[data-filter="year"]')).toBeVisible({ visible: years.length > 1 });
 });
 
 test("home page shows the newest post", async ({ page }) => {

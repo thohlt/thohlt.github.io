@@ -299,7 +299,7 @@ test("search results that stay move to their new place, and new ones fade in", a
   expect(distance(await middleOf(entry), before)).toBeLessThan(2);
 });
 
-for (const [name, path, buttonClass, menuId] of [["theme menu", "/uses/", ".theme-button", "#theme-menu"], ["country filter", GALLERY, ".filter-button", "#country-menu"]]) {
+for (const [name, path, buttonClass, menuId] of [["theme menu", "/uses/", ".theme-button", "#theme-menu"], ["country filter", GALLERY, "[data-filter=country] .filter-button", "#country-menu"]]) {
   test(`${name} fades out where it was`, async ({ page }) => {
     await page.goto(path);
     test.skip(!(await page.evaluate(() => "popover" in HTMLElement.prototype)), "closes without animation in this browser");
@@ -332,7 +332,7 @@ for (const [name, path, buttonClass, menuId] of [["theme menu", "/uses/", ".them
   });
 }
 
-for (const [button, menu] of [[".theme-button", "#theme-menu"], [".filter-button", "#country-menu"]]) {
+for (const [button, menu] of [[".theme-button", "#theme-menu"], ["[data-filter=country] .filter-button", "#country-menu"]]) {
   test(`${menu} appears even if the browser holds its animation back`, async ({ page }) => {
     await page.goto(GALLERY);
     await page.addStyleTag({ content: ".popover-menu:popover-open { transition-delay: 60s !important; }" });

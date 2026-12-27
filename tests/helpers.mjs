@@ -1,5 +1,5 @@
 import { mkdir, writeFile } from "node:fs/promises";
-import { test as base } from "@playwright/test";
+import { expect, test as base } from "@playwright/test";
 
 export { expect } from "@playwright/test";
 
@@ -57,9 +57,10 @@ export const hiddenFocusFrame = (locator) => locator.evaluate((element) => {
 
 export const animationsDone = async (page) => {
   // In Firefox, animations inside closed details never start.
-  await page.waitForFunction(() => document.getAnimations().every(({ timeline, playState, effect }) => (
+  // Not with waitForFunction, which the content security policy stops in Playwright 1.21.
+  await expect.poll(() => page.evaluate(() => document.getAnimations().every(({ timeline, playState, effect }) => (
     timeline !== document.timeline || playState !== "running" || effect.target.closest("details:not([open])")
-  )));
+  )))).toBeTruthy();
   // Safari shows the end of an animation only with the next frame.
   await page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(resolve); }));
 };

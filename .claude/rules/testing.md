@@ -23,6 +23,7 @@ Test everything a visitor could notice breaking, from the outside: what is shown
 - A test runs on every device unless its title has a tag. A test with its own window size gets `@phone` or `@desktop` (`deviceFor` picks one), and so does one that does not depend on the screen or on touch (`@desktop`). `playwright.config.mjs` has the rule.
 - Load the page again for each window size. After a resize, Safari 26.0 sometimes keeps the old styles until the next scroll.
 - Fewer photos or skipped animations do not make the tests faster. It was measured.
+- Wait for `animationsDone` before a click into something that just opened. While it moves, Playwright scrolls the page to try again, and the click lands beside the menu.
 - A test that fails in one browser only is a finding: find the cause before you change the test. Three real bugs showed up that way.
 - Emulated phones in Safari 15.4 hang when a loaded page is resized: set the size before `goto`, or give the test `@desktop`.
 - `test.skip` only for something a test browser cannot do, with the reason, and only if another project covers it.

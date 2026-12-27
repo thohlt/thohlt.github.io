@@ -11,6 +11,10 @@ paths:
   - "sass/components/_gallery.scss"
   - "sass/components/_lightbox.scss"
   - "optimize-images.sh"
+  - "private-photos/**"
+  - "static/js/private-photos.mjs"
+  - "static/js/photo-key.mjs"
+  - "templates/components/private_photos.html"
 ---
 
 # Photos and the viewer
@@ -23,9 +27,24 @@ paths:
 - Zola makes the thumbnails (AVIF, and one WebP for older browsers) and the 1600px version for the viewer from the large WebP. AVIF takes about a second per photo, so the first build takes two minutes; after that they are in `static/processed_images/`.
 - Country is the part of `caption` after the last comma.
 
+## Private photos (`private-photos/`, `private-photos.mjs`)
+
+- `private-photos/README.md` describes the use and what it protects against. Thilo's computer encrypts them (`manage.mjs`), so GitHub, the workflows and their logs never see a photo, name or key.
+- The encrypted files are in one tar file in the release `private-photos`, never in Git: GitHub serves old commits forever, also those of a replaced branch, so a removed person could still open the photos from before. That is also why the deploy uses the Pages artifact and no `gh-pages` branch.
+- `seal.mjs` writes the format and `private-photos.mjs` reads it: change both together. Every publication has new random keys, IVs and file names, so there is nothing to keep track of.
+- There is no password hashing, because a key has 512 random bits. Never allow keys that people choose: anyone can download the files and guess. The checksum only finds typos.
+- `manage.mjs` waits until the new files are live, because a failed deploy would leave a removed person their access. Then it deletes the artifacts of the old deploys.
+- The filter leaves places and years out of the address that only private photos have, because GitHub sees the address.
+- No public-key methods, so there is nothing for ML-KEM to replace: AES-256 and SHA-512 already withstand quantum computers.
+- The browser saves the key as a `CryptoKey` that no script can read, in IndexedDB. `private-photos` in the local storage only says that there is one, because the script in the head cannot wait for a database.
+- The key in the address comes after `#`, so it is never sent to GitHub, and the script removes it from there at once. The history of the browser still has it.
+- `lightbox.mjs` calls `decryptPhoto` on the links that have it. `gallery-filter.mjs` reads the photos again on `photoschange`, and shows the filter for public and private ones only then.
+- Safari deletes the saved key after seven days of use without a visit. The key or link works again.
+
 ## Filter (`gallery-filter.mjs`)
 
 - The choices submit the form until the module runs, so an early pick arrives in the address and is not lost.
+- A menu that would reach out of the screen is aligned with the right edge of its button.
 - Without anchor positioning the menu is placed from the page while it is in the top layer, and from `.filter` while it fades out or where there are no popovers.
 
 ## Viewer (`lightbox.mjs`, also for images in posts)

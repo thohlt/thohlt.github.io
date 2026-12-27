@@ -41,7 +41,7 @@ jobs:
   check:
     needs: passed
     # The yearly rebuild has the same files, but another date.
-    if: github.event_name != 'push' || needs.passed.outputs.count == '0'
+    if: github.event_name == 'schedule' || needs.passed.outputs.count == '0'
     uses: ./.github/workflows/ci.yml
 
   deploy:
@@ -51,7 +51,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      contents: write
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
     outputs:
       version: ${{ steps.build.outputs.version }}
     steps:
@@ -67,6 +72,21 @@ jobs:
           echo "$version" > public/version.txt
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
+      # They are encrypted before they reach GitHub. See private-photos/README.md.
+      - name: Add the private photos
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          files=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '
+            [.[] | select(.tag_name == "private-photos") | .assets[] | select(.name == "private-photos.tar" and .state == "uploaded")] | length')
+          if [ "$files" = 0 ]; then
+            echo "::notice::There are no private photos, or their last upload failed."
+            exit 0
+          fi
+          gh release download private-photos --pattern private-photos.tar --dir "$RUNNER_TEMP"
+          mkdir -p public/photography/private
+          tar -xf "$RUNNER_TEMP/private-photos.tar" -C public/photography/private
+
       - name: Share the list of pages with the next job
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -74,18 +94,16 @@ jobs:
           path: public/sitemap.xml
           retention-days: 1
 
-      - name: Publish to gh-pages
-        working-directory: public
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          touch .nojekyll
-          git init -q -b gh-pages
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -q -m "Deploy ${GITHUB_SHA}"
-          git push -q --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
+      # Not over a branch: GitHub keeps every version of one, and with it the private photos that were taken offline.
+      - name: Pack the site
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: public
+          retention-days: 1
+
+      - name: Publish
+        id: publish
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
   live:
     name: Check the live site

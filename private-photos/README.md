@@ -1,0 +1,45 @@
+# Private photos
+
+Private photos appear on the photography page only for people with a key. They are encrypted on your computer, and GitHub only ever gets the encrypted files.
+
+## Once
+
+1. Install [Node.js](https://nodejs.org) 22 or newer and the [GitHub CLI](https://cli.github.com), and sign in with `gh auth login`.
+2. Run `npm ci --ignore-scripts --prefix private-photos`.
+
+## Photos
+
+Put them into folders by year and place, in `private-photos` in your home folder. Then run `./private-photos/manage.mjs publish`.
+
+```
+~/private-photos/photos/2026/Oslo, Norway/DSC01234.JPG
+```
+
+To take a photo offline, delete it there and publish again.
+
+## People
+
+```sh
+./private-photos/manage.mjs add "Anna"      # prints a key and a link for Anna
+./private-photos/manage.mjs remove "Anna"   # everyone else keeps their access
+./private-photos/manage.mjs list
+```
+
+- Each command waits until the website shows the change. Someone is removed only when it says "Done".
+- Give everyone a key of their own, so you can remove one person later. Send it in an encrypted messenger such as Signal.
+- A link is easier to open, but stays in the history of the browser. A pasted key does not.
+- Whoever has the key has the access. If one gets into the wrong hands, remove the person and add them again.
+- Use only one computer for this, and keep a copy of `~/private-photos` in a safe place. It has all keys: without it, everyone needs a new one.
+
+## What it protects against
+
+- Anyone can download the encrypted files, but not open them. They see how many photos and people there are and the rough size of each photo, but no names, places or years.
+- Each photo has a random key of its own (AES-256-GCM). The list of photos has the keys of the photos, and is encrypted for each person with a key derived from theirs (HKDF with SHA-512). A key has 512 random bits, so nobody can guess one.
+- Quantum computers do not help to open the files: they threaten public-key methods such as RSA and elliptic curves, and there is none here. AES-256 and SHA-512 are among the methods that the NSA approves against them (CNSA 2.0).
+- Everything gets new keys and file names each time you publish, and the old files are deleted from GitHub. So a removed person can open neither the new photos nor the old ones on the website.
+
+## What it cannot prevent
+
+- A person with access can save photos or pass on their key.
+- Someone who saved the encrypted files earlier can still open those with a key that was valid then.
+- Whoever can change this repository or the website can change the scripts that open the photos. Protect your GitHub account with a passkey or two-factor authentication.
