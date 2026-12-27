@@ -1,0 +1,95 @@
+@use "../abstracts/breakpoints" as *;
+
+// The footer's upper edge, from its corner on the left up to the right edge of the page.
+.slope {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 100%;
+  aspect-ratio: 1 / var(--steepness);
+  fill: var(--color-bg);
+  stroke: var(--color-text-muted);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+
+  .accent {
+    stroke: var(--color-link);
+  }
+
+  svg {
+    position: absolute;
+    overflow: visible;
+  }
+
+  // The browser replaces the color of the footer, but no fills.
+  @media (forced-colors: active) {
+    --color-bg: Canvas;
+    --color-bg-footer: Canvas;
+  }
+}
+
+.ground {
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  fill: none;
+  stroke-width: 0.16rem;
+  stroke-linecap: butt;
+
+  path {
+    vector-effect: non-scaling-stroke;
+  }
+
+  .earth {
+    fill: var(--color-bg-footer);
+    stroke: none;
+  }
+}
+
+// They stand on the slope at any width: percentages of margins, too, refer to the width.
+.tree,
+.flag {
+  inset-block-end: 0;
+  inset-inline-start: var(--place);
+  block-size: calc(2.625rem * var(--scale, 1));
+  margin-block-end: calc(var(--place) * var(--steepness) - 0.25rem);
+}
+
+.tree {
+  --place: calc(var(--column-start) + var(--distance));
+
+  inline-size: calc(1.5rem * var(--scale));
+  margin-inline-start: calc(-0.75rem * var(--scale));
+
+  &:nth-child(1) {
+    --distance: 2.75rem;
+    --scale: 0.85;
+  }
+
+  &:nth-child(2) {
+    --distance: 4.75rem;
+    --scale: 1.1;
+  }
+
+  &:nth-child(3) {
+    --distance: 7rem;
+    --scale: 0.8;
+  }
+
+  &:nth-child(4) {
+    --distance: var(--column-width) / 2;
+    --scale: 0.8;
+
+    @media not all and (min-width: $photo-row) {
+      display: none;
+    }
+  }
+}
+
+.flag {
+  --place: calc(var(--column-start) + var(--column-width) - 1.5rem);
+
+  inline-size: 1.625rem;
+  margin-inline-start: -0.125rem;
+}
