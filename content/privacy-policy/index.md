@@ -13,6 +13,7 @@ Last updated: December 27, 2026
 This is a personal website without accounts, comments, newsletter, advertising, analytics or tracking. It sets no cookies. Fonts and scripts come from the website itself, not from third parties. Data is mainly processed when:
 
 - your browser loads a page and the host, GitHub, receives your IP address,
+- your browser keeps copies of the pages you open, so they load faster the next time,
 - you choose a light or dark theme, which is saved in your browser,
 - you open the private photos with a key I gave you, which is saved in your browser,
 - you write me an email,
@@ -48,9 +49,15 @@ This website is hosted on GitHub Pages, a service of GitHub, Inc., 88 Colin P. K
 
 GitHub also processes data in the USA. GitHub, Inc. is certified under the EU-U.S. Data Privacy Framework, for which the European Commission has decided that the level of data protection is adequate (Art. 45 GDPR, [Implementing Decision (EU) 2023/1795](https://eur-lex.europa.eu/eli/dec_impl/2023/1795/oj)). You can look up the certification in the [list of participants](https://www.dataprivacyframework.gov/list). For transfers to countries without such a decision, GitHub states that it generally relies on the [standard contractual clauses of the European Commission](https://eur-lex.europa.eu/eli/dec_impl/2021/914/oj) (Art. 46(2)(c) GDPR).
 
+## Copies of visited pages
+
+A small script of this website (a service worker) keeps copies of the pages you open or your browser loads in advance, and of their images, fonts and scripts, in the storage of your browser. With them, your next visit is faster, and pages you have opened before also work without an internet connection. The copies contain no identifier and no search terms, and neither I nor anyone else can see them.
+
+The copies only serve to show you the pages you open, so I consider them strictly necessary for the website you asked for, and they do not require consent (§ 25(2) no. 2 TDDDG). Your browser keeps at most 150 files and deletes the oldest ones first. You can remove all of them at any time by deleting the website data in your browser.
+
 ## Theme setting
 
-If you choose the light or dark theme, your browser saves that choice (`theme` with the value `light` or `dark`) in its local storage. It contains no identifier and is not sent to me or anyone else. If you never use the theme menu, nothing is saved.
+If you choose the light or dark theme, your browser saves that choice (`theme` with the value `light` or `dark`) in its local storage. It contains no identifier and is not sent to me or anyone else. If you never use the theme menu, no setting is saved.
 
 Saving and reading this setting is strictly necessary for a function you explicitly asked for, so it does not require consent (§ 25(2) no. 2 TDDDG). It stays until you choose "System" in the theme menu or delete the website data in your browser.
 

@@ -16,7 +16,9 @@ paths:
 
 ## Animations
 
-- Large areas animate only `transform`, `opacity` and discrete properties. Small ones (a link, a drawing, the contents) may also change colors, strokes or their clip path. `motion.spec.mjs` checks this. Answers to an action take at most 0.25s. Everything is inside `prefers-reduced-motion: no-preference`.
+- Large areas animate only `transform`, `opacity` and discrete properties. Small ones (a link, a drawing, the contents) may also change colors, strokes or their clip path. `motion.spec.mjs` checks this. Everything is inside `prefers-reduced-motion: no-preference`.
+- The curves are in `_tokens.scss`. Answers to an action are 90% done within 0.15s and end within 0.4s: the curves start fast and land softly, so a longer time does not feel slower. What closes takes less time than what opens. No curve overshoots on large areas.
+- `ease-in-out` or plain fades only where nothing moves: pages, themes, highlights. The first stroke of a header drawing keeps `ease-out`, because the title line arrives there at speed.
 - `_feedback.scss` animates hover and press for all links and buttons.
 - Firefox and Safari have no `overlay`, so a transition of a closing dialog or popover is cut off. The viewer closes after its animation (`data-closing`), and the theme menu plays one after it left the top layer.
 - Browsers without a feature skip the animation. Nothing may depend on one having run.
@@ -30,6 +32,7 @@ paths:
 ## Hand-drawn details
 
 - `abstracts/_pen.scss` has the pen strokes (underlines, circle, bar), as masks in the link color. A heading gets its underline by the length of its id (`data-pen`), from one list if it is odd in the order and from another if it is even. `abstracts/_print.scss` has the white frame and the tilt of photos.
+- The slope above the footer climbs by a share of the width (`--steepness`), because CSS in older browsers cannot divide two lengths. That way the trees and the flag find their height at any width: percentages of a margin refer to the width, too.
 - The tilt is on the list item, not on the link, so the viewer can read it and the link's frame and icon turn with it.
 
 ## Fallbacks for older browsers
@@ -49,4 +52,5 @@ paths:
 
 - They are lossless WebP, because compression and repeated scaling blur the small text in screenshots.
 - From 1800px viewport width the column is 907px wide, and `image.html` and `_post-image.scss` give one image pixel per screen pixel at 100%, 125% and 150%. Change both together, also when the column width changes.
+- Smaller sizes for phones would be larger files: scaling blurs the flat areas that lossless compression needs.
 - Add no sizes just above the displayed width: browsers blur those more than clearly larger ones.

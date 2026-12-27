@@ -1,6 +1,7 @@
 ---
 paths:
   - "static/js/**"
+  - "static/sw.js"
 ---
 
 # JavaScript
@@ -15,3 +16,11 @@ paths:
 - Announce changes that are only visible, such as "Copied", in an element with `role="status"`.
 - `fuse-<version>.min.mjs` is the `fuse.basic.min.mjs` build from npm, updated by hand together with its references in `search.html` and `search.mjs`.
 - `motion.mjs` and `popover-menu.mjs` are shared by several modules. Imports get no cache-busting hash, so an old copy may meet a new importer for a few minutes: keep the names and meaning of their exports.
+
+## Service worker
+
+- `static/sw.js` answers repeat visits from copies, and `offline.mjs` starts it. Pages come from the network first and from a copy only without a connection, so a new version shows at once. Scripts with a hash, fonts and small images come from the copy and update in the background, so a photo replaced under the same name shows one visit later. Scripts update too, because GitHub ignores the hash: right after a deploy, an old page gets the new script under its old hash. The largest photos, files over `MAX_BYTES` and the search index are not stored. Neither is anything in `/photography/private/`: a missing file there ends an access, and a copy would keep it.
+- Browsers check `sw.js` itself on every visit, and a new version takes over at once. Change the number in `CACHE` to throw away all copies.
+- To remove the worker, do not delete `sw.js`: browsers would keep the old one. Replace its content for some months with `self.addEventListener("install", () => self.skipWaiting()); self.addEventListener("activate", (event) => event.waitUntil(Promise.all([self.registration.unregister(), caches.keys().then((names) => Promise.all(names.map((name) => caches.delete(name))))])));`, and delete `offline.mjs`.
+- `helpers.mjs` blocks the worker, so tests can replace requests. `offline.spec.mjs` allows it (`usesServiceWorker`) and brings its own server.
+- What it stores is described in the privacy policy.

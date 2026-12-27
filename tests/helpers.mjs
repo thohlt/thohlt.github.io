@@ -9,6 +9,12 @@ export const POST_WITH_IMAGES = "/blog/claude-is-shockingly-competent/";
 const COVERAGE_FOLDER = new URL("coverage/", import.meta.url);
 
 export const test = base.extend({
+  usesServiceWorker: [false, { option: true }],
+  // It would answer requests before a test can replace them. Playwright 1.21 has no setting for this.
+  blockServiceWorker: [async ({ context, usesServiceWorker }, use) => {
+    if (!usesServiceWorker) await context.addInitScript(() => { if (navigator.serviceWorker) navigator.serviceWorker.register = () => new Promise(() => {}); });
+    await use();
+  }, { auto: true }],
   recordCoverage: [async ({ page, browserName, javaScriptEnabled }, use, { testId, workerIndex, retry }) => {
     const isRecording = process.env.COVERAGE && browserName === "chromium" && javaScriptEnabled !== false;
     if (isRecording) await page.coverage.startJSCoverage({ resetOnNavigation: false });

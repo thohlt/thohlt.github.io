@@ -6,7 +6,7 @@
 }
 
 .container {
-  inline-size: min(100% - 2 * var(--gutter), var(--content-width));
+  inline-size: var(--column-width);
   margin-inline: auto;
 }
 
@@ -39,6 +39,6 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .skip-link {
-    transition: transform 0.15s ease-out;
+    transition: transform 0.2s var(--ease-out);
   }
 }

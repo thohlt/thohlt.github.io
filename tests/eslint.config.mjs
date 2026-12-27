@@ -25,7 +25,7 @@ export default [
     },
   },
   {
-    files: ["static/js/**"],
+    files: ["static/js/**", "static/sw.js"],
     ...compat.configs["flat/recommended"],
     languageOptions: { globals: globals.browser },
     settings: { browserslistOpts: { config: false }, browsers: ["chrome >= 90", "edge >= 90", "firefox >= 98", "safari >= 15.4", "ios_saf >= 15.4"] },
@@ -36,6 +36,7 @@ export default [
       "no-restricted-syntax": ["error", ...UNSUPPORTED.map((name) => ({ selector: `CallExpression[callee.property.name="${name}"]`, message: `.${name}() is missing in supported browsers.` }))],
     },
   },
+  { files: ["static/sw.js"], languageOptions: { globals: globals.serviceworker } },
   { files: ["tests/**"], languageOptions: { globals: { ...globals.node, ...globals.browser } } },
   {
     files: ["tests/**/*.spec.mjs"],

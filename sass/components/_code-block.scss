@@ -28,16 +28,12 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .copied-icon {
-    animation: pop 0.25s ease-out;
+    animation: pop 0.3s var(--ease-spring);
   }
 }
 
 @keyframes pop {
   from {
     transform: scale(0.4) rotate(-20deg);
-  }
-
-  60% {
-    transform: scale(1.2);
   }
 }

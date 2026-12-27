@@ -32,7 +32,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .popover-menu:popover-open {
-    transition: opacity 0.15s ease-out, transform 0.15s ease-out;
+    transition: opacity 0.2s var(--ease-out), transform 0.2s var(--ease-out);
 
     @starting-style {
       opacity: 0;
@@ -45,7 +45,7 @@
     display: grid;
     z-index: 20;
     pointer-events: none;
-    animation: menu-close 0.15s ease-out;
+    animation: menu-close 0.15s var(--ease-out);
   }
 }
 
