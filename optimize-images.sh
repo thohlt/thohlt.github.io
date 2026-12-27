@@ -1,5 +1,5 @@
 #!/bin/sh
-# Make the large WebP of every new photo, so the build does not need the original.
+# Make the large WebP of every new photo (optional: the build can, slower).
 # Needs ImageMagick 7 (`magick`).
 set -eu
 
