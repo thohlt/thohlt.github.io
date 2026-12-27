@@ -122,6 +122,11 @@
     }
   }
 
+  // The photo fills the link, not this element around it.
+  picture {
+    display: contents;
+  }
+
   img {
     inline-size: 100%;
     block-size: 100%;

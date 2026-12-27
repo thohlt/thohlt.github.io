@@ -12,6 +12,8 @@ GIT_LFS_SKIP_SMUDGE=1 git -C "$root" worktree add --quiet --detach "$before" "$(
 (
   cd "$before"
   git lfs pull --include="$("$root/.github/actions/pull-photos/list.sh")"
+  # Those that did not change need not be made again, which takes minutes.
+  [ ! -d "$root/static/processed_images" ] || cp -R "$root/static/processed_images" static/
   zola build --base-url http://localhost:8080
 )
 

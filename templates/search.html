@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 
+{% block styles %}{{<css file="search"/>}}{% endblock styles %}
+
 {% block head %}
 <link rel="modulepreload" href="{{ get_url(path='js/search.mjs', cachebust=true) }}">
 <link rel="modulepreload" href="{{ get_url(path='js/fuse-7.5.0.min.mjs') }}">

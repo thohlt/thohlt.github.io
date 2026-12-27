@@ -40,7 +40,7 @@ Everything is American English: "recognize", "toward", "gray", "email", dates li
 ## Commands
 
 - `zola serve`: local server with live reload (`--drafts` shows drafts), also through a tunnel
-- `zola build --base-url http://localhost:8080`: build into `public/`, which the tests use. The first build takes about 10 s for the thumbnails.
+- `zola build --base-url http://localhost:8080`: build into `public/`, which the tests use. The first build takes about two minutes for the thumbnails.
 - `npm ci --prefix tests`: once
 - `npm run lint --prefix tests`: ESLint and Stylelint
 - `npm test --prefix tests -- theme --project=chrome-desktop`: one test file in one browser; without arguments, everything
