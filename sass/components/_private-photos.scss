@@ -1,8 +1,14 @@
-@use "../abstracts/mixins" as *;
+@use "../abstracts/breakpoints" as *;
 
-// Hidden, but in their place, until the private photos are among them.
-:root[data-unlocking] .gallery {
-  visibility: hidden;
+// Private photos fade in once they are decrypted.
+@media (prefers-reduced-motion: no-preference) {
+  .gallery a[id^="private-"] img {
+    transition: opacity 0.3s ease-out, filter 0s;
+
+    &[src^="data:"] {
+      opacity: 0;
+    }
+  }
 }
 
 :root[data-asking-for-key] {
@@ -17,7 +23,8 @@
   gap: 0.5rem;
   min-inline-size: 2.75rem;
   min-block-size: 2.75rem;
-  padding: 0.25rem 0;
+  padding: 0.25rem 0.75rem;
+  white-space: nowrap;
   background: none;
   border: var(--border);
   border-radius: var(--radius);
@@ -31,16 +38,14 @@
     background-color: var(--color-bg-hover);
   }
 
-  // On a phone, only the icon fits into the line with the filter.
-  span {
-    display: none;
+  @media not all and (min-width: $filter-row) {
+    justify-self: end;
   }
 
-  @media (min-width: 43rem) {
-    padding-inline: 0.75rem;
-
+  // Only the icon fits beside the filter.
+  @media not all and (min-width: 21em) {
     span {
-      display: inline;
+      display: none;
     }
   }
 }
@@ -91,6 +96,11 @@
     }
   }
 
+  // With a key that works, only the message and the button stay.
+  &[data-done] :is(h2 + p, label, textarea) {
+    display: none;
+  }
+
   [type="submit"] {
     padding: 0.5rem 1rem;
     margin-block-start: 0.75rem;
@@ -117,13 +127,18 @@
   margin-block-start: 0.5rem;
   font-size: 0.875rem;
 
-  &[data-state="complete"] {
+  &[data-state="works"] {
+    font-size: 1rem;
     font-weight: bold;
     color: var(--color-link);
 
     &::before {
       content: "✓ ";
     }
+  }
+
+  &:is([data-state="unknown"], [data-state="failed"]) {
+    font-weight: bold;
   }
 }
 

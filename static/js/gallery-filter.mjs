@@ -12,11 +12,12 @@ const filters = [...document.querySelectorAll(".filter")].map((element) => ({
   menu: element.querySelector(".filter-menu"),
 }));
 
-// Values from the address that no public photo has. A private one might.
-const unknownValues = new Map();
+// Values from the address. A photo that has one may arrive later, because it is private.
+const wantedValues = new Map(filters.map((filter) => [filter, params.get(filter.name)]));
 
 const choicesOf = ({ menu }) => [...menu.children];
-const valueOf = (filter) => choicesOf(filter).find((choice) => choice.getAttribute("aria-pressed") === "true").value;
+const pressedChoice = (filter) => choicesOf(filter).find((choice) => choice.getAttribute("aria-pressed") === "true");
+const valueOf = (filter) => pressedChoice(filter).value;
 
 const select = (filter, value) => {
   const choices = choicesOf(filter);
@@ -26,7 +27,7 @@ const select = (filter, value) => {
   filter.button.firstElementChild.textContent = picked.textContent;
 };
 
-const countText = (visible, total) => (visible === total ? `${total} photos` : `Showing ${visible} of ${total} photos`);
+const countText = (visible, total) => (visible === total ? `${total} photos` : `${visible} of ${total} photos`);
 
 // GitHub sees the address, but must not see the places and years that only private photos have.
 const isSecret = (items, name, value) => name !== "visibility" && items.every(({ dataset }) => dataset[name] !== value || dataset.visibility === "Private");
@@ -65,7 +66,7 @@ const setUpFilter = (filter) => {
   filter.menu.addEventListener("click", (event) => {
     const choice = event.target.closest("button");
     if (!choice) return;
-    unknownValues.delete(filter);
+    wantedValues.delete(filter);
     // Before this module runs, a choice submits the form and arrives in the address.
     event.preventDefault();
     closeMenu();
@@ -81,35 +82,38 @@ const setUpFilter = (filter) => {
 // Countries from A to Z, years from the newest on, like the ones in the template.
 const compareChoices = ({ name }) => (a, b) => (name === "year" ? b.value - a.value : a.value.localeCompare(b.value, "en"));
 
-const addMissingChoices = (filter) => {
-  const [all, ...choices] = choicesOf(filter);
-  const values = new Set([...gallery.children].map((item) => item.dataset[filter.name]));
-  for (const { value } of choices) values.delete(value);
-  const added = [...values].map((value) => {
-    const choice = all.cloneNode();
-    choice.value = value;
-    choice.textContent = value;
-    choice.setAttribute("aria-pressed", "false");
-    return choice;
-  });
-  filter.menu.append(...[...choices, ...added].sort(compareChoices(filter)));
-  // With one choice there is nothing to choose.
-  filter.element.hidden = filter.menu.children.length <= 2;
+const createChoice = (filter, value) => {
+  const choice = choicesOf(filter)[0].cloneNode();
+  choice.value = value;
+  choice.textContent = value;
+  choice.setAttribute("aria-pressed", "false");
+  return choice;
 };
 
-// Private photos were added.
-gallery.addEventListener("photoschange", () => {
+// Private photos can add choices, and take them away again.
+const updateChoices = (filter) => {
+  const [all, ...choices] = choicesOf(filter);
+  const values = new Set([...gallery.children].map((item) => item.dataset[filter.name]));
+  const kept = choices.filter(({ value }) => values.has(value));
+  for (const { value } of kept) values.delete(value);
+  const added = [...values].map((value) => createChoice(filter, value));
+  // Moving the choices of an open menu would drop its focus.
+  if (added.length || kept.length < choices.length) {
+    filter.menu.replaceChildren(all, ...[...kept, ...added].sort(compareChoices(filter)));
+  }
+  if (!pressedChoice(filter)) select(filter, "");
+  // With one choice there is nothing to choose.
+  filter.element.hidden = kept.length + added.length < 2;
+};
+
+const update = () => {
   for (const filter of filters) {
-    addMissingChoices(filter);
-    select(filter, unknownValues.get(filter));
+    updateChoices(filter);
+    select(filter, wantedValues.get(filter));
   }
   applyFilters();
-});
+};
 
-for (const filter of filters) {
-  setUpFilter(filter);
-  const value = params.get(filter.name);
-  select(filter, value);
-  if (value && valueOf(filter) !== value) unknownValues.set(filter, value);
-}
-applyFilters();
+for (const filter of filters) setUpFilter(filter);
+gallery.addEventListener("photoschange", update);
+update();

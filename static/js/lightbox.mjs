@@ -22,6 +22,7 @@ let currentIndex = -1;
 let openedLink = null;
 let latestRequest = 0;
 let swipeStart = null;
+let originalDownload = new AbortController();
 
 const visibleLinks = () => [...document.querySelectorAll(".gallery > :not([hidden]) > a, .post-image")];
 
@@ -71,14 +72,37 @@ const placeImage = (image, link) => {
   if (figure.firstElementChild !== image) figure.querySelector("img").replaceWith(image);
 };
 
+const resetOriginal = () => {
+  originalDownload.abort();
+  originalDownload = new AbortController();
+  if (!originalLink) return;
+  originalLink.removeAttribute("aria-busy");
+  originalLink.textContent = "Original";
+};
+
+// A private photo has no address of its own: it is downloaded and decrypted first.
+const openPrivateOriginal = async (link) => {
+  if (originalLink.hasAttribute("aria-busy")) return;
+  const { signal } = originalDownload;
+  const showProgress = (share) => { originalLink.textContent = `Loading ${Math.floor(share * 100)}%`; };
+  originalLink.setAttribute("aria-busy", "true");
+  showProgress(0);
+  const address = await link.decryptPhoto("original", { signal, onProgress: showProgress }).catch(() => undefined);
+  if (signal.aborted) return;
+  resetOriginal();
+  if (address) location.assign(address);
+  else originalLink.textContent = "Original (could not be loaded)";
+};
+
 const updateDetails = (index, link) => {
+  resetOriginal();
   position.textContent = `${index + 1} of ${links.length}`;
   if (caption) {
     caption.textContent = link.dataset.caption;
     original.hidden = !link.dataset.original;
     originalLink.href = link.dataset.original ?? "";
     // Set with the href: html-validate rejects rel on a link without one.
-    originalLink.rel = "external";
+    originalLink.rel = link.decryptPhoto ? "" : "external";
   }
   // Read first: older browsers drop the focus as soon as the button is disabled.
   const focused = document.activeElement;
@@ -365,6 +389,12 @@ document.addEventListener("click", (event) => {
 previousButton.addEventListener("click", () => show(currentIndex - 1));
 nextButton.addEventListener("click", () => show(currentIndex + 1));
 closeButton.addEventListener("click", close);
+originalLink?.addEventListener("click", (event) => {
+  const link = links[currentIndex];
+  if (!link.decryptPhoto || hasModifier(event)) return;
+  event.preventDefault();
+  openPrivateOriginal(link);
+});
 
 zoomButton?.addEventListener("click", () => toggleZoom());
 
@@ -445,6 +475,7 @@ dialog.addEventListener("close", () => {
   latestRequest += 1;
   delete root.dataset.lightboxOpen;
   delete dialog.dataset.closing;
+  resetOriginal();
   stopAnimations(figure.querySelector("img"));
   dragBy(0);
   dialog.removeAttribute("data-opened-by-link");

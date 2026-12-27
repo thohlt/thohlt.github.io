@@ -36,8 +36,10 @@ paths:
 - `manage.mjs` waits until the new files are live, because a failed deploy would leave a removed person their access. Then it deletes the artifacts of the old deploys.
 - The filter leaves places and years out of the address that only private photos have, because GitHub sees the address.
 - No public-key methods, so there is nothing for ML-KEM to replace: AES-256 and SHA-512 already withstand quantum computers.
-- The browser saves the key as a `CryptoKey` that no script can read, in IndexedDB. `private-photos` in the local storage only says that there is one, because the script in the head cannot wait for a database.
+- The browser saves the key as a `CryptoKey` that no script can read, in IndexedDB. `private-photos` in the local storage says that there is one, and where the photos will stand.
+- The page never waits for the private photos. A script after the gallery puts empty places (`.gallery-place`) where they were on the last visit, before the first paint, and `private-photos.mjs` fills them. Only after a new publication do the photos move. A script in the head asks for `index.json` early (`window.privateIndex`).
 - The key in the address comes after `#`, so it is never sent to GitHub, and the script removes it from there at once. The history of the browser still has it.
+- The original is the unchanged file. It opens as a `blob:` address in the same tab, like the public ones. It cannot be in the release, because GitHub sends no CORS header for release files, nor in Git LFS, which keeps old versions. So it counts against the 1 GB of Pages (`MAX_BYTES`).
 - `lightbox.mjs` calls `decryptPhoto` on the links that have it. `gallery-filter.mjs` reads the photos again on `photoschange`, and shows the filter for public and private ones only then.
 - Safari deletes the saved key after seven days of use without a visit. The key or link works again.
 

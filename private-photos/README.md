@@ -17,6 +17,10 @@ Put them into folders by year and place, in `private-photos` in your home folder
 
 To take a photo offline, delete it there and publish again.
 
+Your file is published too, encrypted and unchanged, behind the link "Original" in the viewer. People with a key also get what the camera or phone wrote into it, which can be the exact place. The smaller versions have none of that.
+
+Together, the encrypted files can have 800 MB, because GitHub Pages allows 1 GB for the whole website. With originals of 9 MB, that is enough for about 80 photos.
+
 ## People
 
 ```sh

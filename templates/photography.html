@@ -22,14 +22,11 @@
       if (!document.getElementById("lightbox")?.hasAttribute("data-ready")) delete document.documentElement.dataset.openingPhoto;
     });
   }
-  // Keep the photos hidden until the private ones are among them, so nothing moves.
+  // Ask for the list of private photos now, so it is there when private-photos.mjs runs.
   try {
     if (location.hash.startsWith("#key=") || localStorage.getItem("private-photos")) {
-      document.documentElement.dataset.unlocking = "";
-      // Show them if private-photos.mjs did not run.
-      addEventListener("load", () => {
-        if (!document.querySelector(".private-photos[data-ready]")) delete document.documentElement.dataset.unlocking;
-      });
+      window.privateIndex = fetch("/photography/private/index.json", { cache: "no-cache" });
+      window.privateIndex.catch(() => {});
     }
   } catch {}
 </script>
@@ -47,7 +44,7 @@
   {{<filter name="visibility" label="Visibility" all="All photos" choices={[]} hidden={true}/>}}
   {{<filter name="year" label="Year" all="All years" choices={years} hidden={years | length == 1}/>}}
   <button type="button" class="private-button" aria-label="Private photos" title="Private photos" aria-haspopup="dialog">{{<icon name="lock-closed"/>}}<span>Private photos</span></button>
-  <p class="gallery-count" role="status"></p>
+  <p class="gallery-count" role="status">{{ photos | length }} photos</p>
 </form>
 
 <ul class="gallery" role="list">
@@ -75,6 +72,26 @@
   {%- endfor %}
 </ul>
 <script>
+  // Keep the places of the private photos free, so nothing moves when they arrive.
+  try {
+    const places = JSON.parse(localStorage.getItem("private-photos")) ?? [];
+    for (const { before, ratio, ...details } of places) {
+      const place = document.createElement("li");
+      place.className = "gallery-place";
+      place.setAttribute("aria-hidden", "true");
+      place.style.setProperty("--ratio", ratio);
+      Object.assign(place.dataset, details);
+      document.querySelector(".gallery").insertBefore(place, document.getElementById(before)?.parentElement ?? null);
+    }
+    document.querySelector(".private-button").hidden = places.length > 0;
+    document.querySelector('[data-filter="visibility"]').hidden = !places.length;
+  } catch {}
+  // Without private-photos.mjs, they would stay empty.
+  addEventListener("load", () => {
+    if (document.querySelector(".private-photos[data-ready]")) return;
+    for (const place of document.querySelectorAll(".gallery-place")) place.remove();
+    document.querySelector(".gallery").dispatchEvent(new Event("photoschange"));
+  });
   // Start loading a linked photo before lightbox.mjs runs.
   if ("openingPhoto" in document.documentElement.dataset) {
     const { srcset, sizes } = document.getElementById(location.hash.slice(1))?.dataset ?? {};

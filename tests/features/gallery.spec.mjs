@@ -56,7 +56,7 @@ test("country filter shows only that country and keeps it in the address", async
 
   const countries = await visibleItems(page).evaluateAll((all) => [...new Set(all.map(({ dataset }) => dataset.country))]);
   expect(countries).toEqual([country]);
-  await expect(count(page)).toHaveText(`Showing ${await visibleItems(page).count()} of ${total} photos`);
+  await expect(count(page)).toHaveText(`${await visibleItems(page).count()} of ${total} photos`);
   expect(new URL(page.url()).searchParams.get("country")).toBe(country);
 
   await page.reload();
@@ -117,7 +117,7 @@ test("country picked before the script has loaded is kept", async ({ page }) => 
   await page.waitForURL(`**${GALLERY}?country=${country}`, { waitUntil: "commit" });
   release();
   await expect(filterButton(page, "country")).toHaveText(country);
-  await expect(count(page)).toHaveText(/^Showing/);
+  await expect(count(page)).toHaveText(/^\d+ of \d+ photos$/);
 });
 
 test("filter opened before the script has loaded works like one opened later", async ({ page }) => {

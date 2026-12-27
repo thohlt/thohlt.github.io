@@ -1,3 +1,4 @@
+@use "../abstracts/breakpoints" as *;
 @use "../abstracts/mixins" as *;
 @use "../abstracts/print" as *;
 
@@ -67,6 +68,45 @@
   color: var(--color-text-muted);
 }
 
+// On phones, each filter is a field with its name above it, two in a row.
+@media not all and (min-width: $filter-row) {
+  .gallery-filter {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+    gap: 1rem 1.25rem;
+    margin-block-end: 1.75rem;
+  }
+
+  .filter {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+
+    > [id$="-label"] {
+      font-size: 0.875rem;
+      color: var(--color-text-muted);
+    }
+  }
+
+  .filter-button {
+    justify-content: space-between;
+    min-block-size: 2.75rem;
+    padding-inline: 0 0.25rem;
+
+    > span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  .gallery-count {
+    grid-column: 1 / -1;
+    margin-inline-start: 0;
+  }
+}
+
 .gallery {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
@@ -99,11 +139,28 @@
     }
   }
 
-  a {
-    position: relative;
+  a,
+  .gallery-place::after {
     display: block;
     block-size: 100%;
     @include print(0.5rem);
+  }
+
+  // Hovering would take its `::after`, and with it its height.
+  .gallery-place {
+    pointer-events: none;
+  }
+
+  // Looks like a photo that is still loading.
+  .gallery-place::after {
+    content: "";
+    aspect-ratio: var(--ratio);
+    box-sizing: content-box;
+    block-size: auto;
+  }
+
+  a {
+    position: relative;
 
     &::before {
       // Not `content: url()`, which sits on the baseline, off centre.

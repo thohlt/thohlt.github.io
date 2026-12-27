@@ -105,7 +105,7 @@ test("photos are published encrypted, upright, smaller and without metadata", as
   await addPhoto("2026/Rügen, Germany", "DSC00001.JPG");
   const anna = await add("Anna");
   const files = published();
-  expect(Object.keys(files)).toHaveLength(2 * 2 + 1);
+  expect(Object.keys(files)).toHaveLength(2 * 3 + 1);
   const photos = photosFor(anna, files);
   expect(photos.map(({ year, caption, name }) => [year, caption, name])).toEqual([["2026", "Rügen, Germany", "DSC00001"], ["2025", "Oslo, Norway", "DSC00002"]]);
   for (const { thumbnail, large, width, height } of photos) {
@@ -116,12 +116,21 @@ test("photos are published encrypted, upright, smaller and without metadata", as
   expect(calls()).toContain("workflow run deploy.yml");
 });
 
+test("originals are published encrypted and unchanged", async () => {
+  await addPhoto("2026/Oslo, Norway", "DSC00001.JPG");
+  const anna = await add("Anna");
+  const files = published();
+  const [{ original }] = photosFor(anna, files);
+  expect(original.type).toBe("image/jpeg");
+  expect(openImage(original, files).equals(readFileSync(join(folder, "photos/2026/Oslo, Norway/DSC00001.JPG")))).toBe(true);
+});
+
 test("nothing readable leaves the computer", async () => {
   await addPhoto("2026/Oslo, Norway", "DSC00001.JPG");
   const anna = await add("Anna");
   const { [`index.json`]: index } = published();
   const visible = readFileSync(join(work, "private-photos.tar"), "latin1") + calls().replaceAll(work, "");
-  for (const secret of [anna, "Anna", "Oslo", "2026", "DSC00001", "WEBP", process.env.USER ?? "Anna"]) expect(visible).not.toContain(secret);
+  for (const secret of [anna, "Anna", "Oslo", "2026", "DSC00001", "WEBP", "JFIF", "secret place", process.env.USER ?? "Anna"]) expect(visible).not.toContain(secret);
   expect(Object.keys(JSON.parse(index))).toEqual(["salt", "access", "photos"]);
 });
 
@@ -152,7 +161,7 @@ test("no key, salt or IV is ever used twice", async () => {
   for (const files of [published(), await manage(["publish"]) && published()]) {
     const { salt, access, photos } = JSON.parse(files["index.json"]);
     seen.push(salt, photos.slice(0, 16), ...Object.values(access).map((sealed) => sealed.slice(0, 16)));
-    for (const { thumbnail, large } of photosFor(anna, files)) seen.push(thumbnail.key, large.key, ...[thumbnail, large].map(({ file }) => files[file].subarray(0, 12).toString("base64")));
+    for (const { thumbnail, large, original } of photosFor(anna, files)) seen.push(thumbnail.key, large.key, original.key, ...[thumbnail, large, original].map(({ file }) => files[file].subarray(0, 12).toString("base64")));
   }
   expect(new Set(seen).size).toBe(seen.length);
 });
@@ -247,6 +256,9 @@ test("mistakes are explained and publish nothing", async () => {
   rmSync(join(folder, "photos/Bergen, Norway"), { recursive: true });
   mkdirSync(join(folder, "photos/2026/Bergen, Norway"), { recursive: true });
   writeFileSync(join(folder, "photos/2026/Bergen, Norway/a.jpg"), "no photo");
+  expect(await messageFor("publish")).toContain("cannot be read");
+  // An SVG could run scripts when it is opened as an original.
+  writeFileSync(join(folder, "photos/2026/Bergen, Norway/a.jpg"), '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>');
   expect(await messageFor("publish")).toContain("cannot be read");
   rmSync(join(folder, "photos/2026"), { recursive: true });
   await addPhoto("2026/Bergen, Norway", "DSC1.JPG");
