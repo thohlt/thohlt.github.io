@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 
+{% block styles %}{{<css file="blog"/>}}{% endblock styles %}
+
 {% block content %}
 <ol class="post-list" role="list">
   {%- for post in paginator.pages %}

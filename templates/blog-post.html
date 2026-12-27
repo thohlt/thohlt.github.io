@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 
+{% block styles %}{{<css file="post"/>}}{% if page.content is containing(pat='class="post-image"') %}{{<css file="viewer"/>}}{% endif %}{% endblock styles %}
+
 {% block head %}
 <script type="application/ld+json">
 {{ {
