@@ -1,12 +1,14 @@
 import { type IncomingMessage, type ServerResponse, createServer } from "node:http";
 import { readFile } from "node:fs/promises";
+import type { Socket } from "node:net";
 import { extname } from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import { POST, POST_WITH_IMAGES, asApp, expect, portOf, test as base } from "../helpers.ts";
 import { PUBLIC, paths } from "../site.ts";
 
 interface Site {
-  isDown: boolean;
+  goDown: () => Promise<void>;
+  comeBack: () => Promise<void>;
   // The start of the addresses that get no answer.
   unanswered: string | null;
   replaced: Map<string, string>;
@@ -19,12 +21,7 @@ const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javas
 const test = base.extend<{ site: Site }>({
   usesServiceWorker: true,
   site: async ({}, use) => {
-    const site: Site = { isDown: false, unanswered: null, replaced: new Map(), url: "" };
-    const answer = async ({ url = "", socket }: IncomingMessage, response: ServerResponse): Promise<void> => {
-      if (site.isDown) {
-        socket.destroy();
-        return;
-      }
+    const answer = async ({ url = "" }: IncomingMessage, response: ServerResponse): Promise<void> => {
       if (site.unanswered !== null && url.startsWith(site.unanswered)) return;
       const { pathname } = new URL(url, "http://localhost");
       const path = pathname.endsWith("/") ? `${pathname}index.html` : pathname;
@@ -36,12 +33,22 @@ const test = base.extend<{ site: Site }>({
       }
     };
     const server = createServer((request, response) => { void answer(request, response); });
-    await new Promise<void>((resolve) => { server.listen(0, "localhost", resolve); });
-    site.url = `http://localhost:${portOf(server)}`;
+    const connections = new Set<Socket>();
+    server.on("connection", (connection: Socket) => {
+      connections.add(connection);
+      connection.on("close", () => { connections.delete(connection); });
+    });
+    const listen = (port: number): Promise<void> => new Promise((resolve) => { server.listen(port, "localhost", resolve); });
+    // New connections are refused. Cutting them instead sometimes breaks all requests of WebKit on Linux (libsoup).
+    const goDown = (): Promise<void> => new Promise((resolve) => {
+      server.close(() => { resolve(); });
+      for (const connection of connections) connection.destroy();
+    });
+    await listen(0);
+    const port = portOf(server);
+    const site: Site = { goDown, comeBack: () => listen(port), unanswered: null, replaced: new Map(), url: `http://localhost:${port}` };
     await use(site);
-    // Node.js 16 lacks it.
-    if ("closeAllConnections" in server) server.closeAllConnections();
-    server.close();
+    await goDown();
   },
   baseURL: async ({ site }, use) => use(site.url),
 });
@@ -67,7 +74,7 @@ const visit = async (page: Page, path: string): Promise<void> => {
 
 test("a visited page works without a connection @desktop", async ({ page, site }) => {
   await visit(page, POST);
-  site.isDown = true;
+  await site.goDown();
   await page.goto(POST);
   await expect(page.locator("h1")).toBeVisible();
   await page.locator(".theme-button").click();
@@ -108,7 +115,7 @@ test("private photos are never stored, so an ended access stays ended @desktop",
 test("without a connection, a page that was not visited names those that were, and loads once the connection is back @desktop", async ({ page, site }) => {
   await visit(page, "/uses/");
   await expect.poll(() => storedFiles(page)).toContain("/offline/");
-  site.isDown = true;
+  await site.goDown();
   await page.goto(POST);
   await expect(page.locator("h1")).toHaveText("No connection");
   await expect(page).toHaveURL(site.url + POST);
@@ -117,7 +124,7 @@ test("without a connection, a page that was not visited names those that were, a
   await page.locator("#try-again").click();
   await expect(page).toHaveTitle(/^No connection/u);
   await expect(page.locator("#stored-pages a")).toHaveCount(1);
-  site.isDown = false;
+  await site.comeBack();
   await page.evaluate(() => { dispatchEvent(new Event("online")); });
   await expect(page.locator("h1")).toHaveText(/NixOS/u);
 });
@@ -125,11 +132,11 @@ test("without a connection, a page that was not visited names those that were, a
 test("the list of stored pages stays if the visitor stops the missing page from loading @desktop", async ({ page, site }) => {
   await visit(page, "/uses/");
   await expect.poll(() => storedFiles(page)).toContain("/offline/");
-  site.isDown = true;
+  await site.goDown();
   await page.goto(POST);
   await expect(page.locator("h1")).toHaveText("No connection");
   await expect(page.locator("#stored-pages a")).toHaveText(["Uses"]);
-  site.isDown = false;
+  await site.comeBack();
   site.unanswered = POST;
   // By message and from a timer, because Playwright gets no answer from Safari 15.4 once a page starts to load.
   const message = page.waitForEvent("console", { predicate: (entry) => entry.text().startsWith("list: ") });
@@ -238,7 +245,7 @@ test.describe("as an app", () => {
     expect(stored).toEqual(expect.arrayContaining(paths.filter((path) => path !== "/404.html")));
     expect(stored).toContain("/fonts/jetbrains-mono.woff2");
     expect(stored.filter((file) => file.startsWith("/photography/private/"))).toEqual([]);
-    site.isDown = true;
+    await site.goDown();
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(POST_WITH_IMAGES);
@@ -259,7 +266,7 @@ test.describe("as an app", () => {
     site.replaced.set("/version.txt", "2");
     await page.goto("/uses/");
     await expect.poll(() => storedFiles(page), { timeout: 30_000 }).not.toContain(outdated);
-    site.isDown = true;
+    await site.goDown();
     await page.goto("/app/");
     await expect(page.locator("h1")).toHaveText("New version");
   });
@@ -279,7 +286,7 @@ test.describe("as an app", () => {
     await page.reload();
     await expect(photoStatus(page)).toHaveText(/^All/u);
 
-    site.isDown = true;
+    await site.goDown();
     await page.goto("/photography/");
     const large = page.locator(".gallery a").first();
     // Large screens ask for a larger one, which is not stored.
@@ -319,10 +326,10 @@ test.describe("as an app", () => {
 
   test("says when photos cannot be loaded, and goes on at the next start @desktop", async ({ page, site }) => {
     await openApp(page, "/app/");
-    site.isDown = true;
+    await site.goDown();
     await photoButton(page).click();
     await expect(photoStatus(page)).toContainText("could not be loaded");
-    site.isDown = false;
+    await site.comeBack();
     await page.goto("/uses/");
     await expect.poll(() => page.evaluate(async () => (await (await caches.open("photos-1")).keys()).length), { timeout: 30_000 }).toBeGreaterThan(100);
   });
