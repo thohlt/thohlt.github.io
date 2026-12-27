@@ -131,6 +131,14 @@ test("next photo slides in from the side it comes from, while the old one leaves
   }
 });
 
+// With the time set too, because pause() alone takes effect only a moment later.
+const pauseAt = (image, time) => image.evaluate((element, currentTime) => {
+  for (const animation of element.getAnimations()) {
+    animation.pause();
+    animation.currentTime = currentTime;
+  }
+}, time);
+
 const touch = (page, type, clientX) => page.locator("#lightbox").evaluate((dialog, [name, x]) => {
   dialog.dispatchEvent(new PointerEvent(name, { pointerType: "touch", isPrimary: true, bubbles: true, clientX: x, clientY: 100 }));
 }, [type, clientX]);
@@ -158,7 +166,7 @@ test("photo caught on its way stays under the finger", async ({ page }) => {
   await page.addStyleTag({ content: ".lightbox { transition-duration: 60s !important }" });
   await page.keyboard.press("ArrowRight");
   await expect(page.locator("#lightbox .leaving")).toHaveCount(1);
-  await photo(page).evaluate((image) => image.getAnimations().forEach((animation) => { animation.pause(); }));
+  await pauseAt(photo(page), 2000);
   const caughtAt = await centerOf(photo(page));
   expect(caughtAt).toBeGreaterThan(20);
   await touch(page, "pointerdown", 200);
@@ -180,7 +188,7 @@ test("photo touched while it grows does not jump to its full size", async ({ pag
   await page.addStyleTag({ content: ".lightbox { transition-duration: 60s !important }" });
   await page.locator(".gallery a").first().click();
   await expect(page.locator("#lightbox")).toBeVisible();
-  await photo(page).evaluate((image) => image.getAnimations().forEach((animation) => { animation.pause(); }));
+  await pauseAt(photo(page), 2000);
   const { width } = await box(photo(page));
   await touch(page, "pointerdown", 200);
   await touch(page, "pointermove", 190);
