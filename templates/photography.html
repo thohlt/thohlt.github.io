@@ -1,6 +1,11 @@
 {% extends "base.html" %}
 
 {% block styles %}{{<css file="gallery"/>}}{{<css file="viewer"/>}}{% endblock styles %}
+{% block modules %}
+{{<module src="js/gallery-filter.mjs" imports={["js/motion.mjs"]}/>}}
+{{<module src="js/lightbox.mjs"/>}}
+{{<module src="js/private-photos.mjs"/>}}
+{% endblock modules %}
 
 {% block container_class %} container-wide{% endblock container_class %}
 
@@ -75,9 +80,3 @@
 {{<lightbox noun="photo" caption={true}/>}}
 {{<private_photos/>}}
 {% endblock content %}
-
-{% block body_scripts %}
-{{<module src="js/gallery-filter.mjs"/>}}
-{{<module src="js/lightbox.mjs"/>}}
-{{<module src="js/private-photos.mjs"/>}}
-{% endblock body_scripts %}

@@ -237,7 +237,8 @@ test("key someone is typing is not replaced by the old one", async ({ page }) =>
   await openButton(page).click();
   await input(page).fill("new key");
   release();
-  await (await answer).finished();
+  // By the end of a second request, the page has dealt with the first one.
+  await page.evaluate((url) => fetch(url).then(({ status }) => status), (await answer).url());
   await expect(input(page)).toHaveValue("new key");
   await expect(problem(page)).toHaveText("");
 });
