@@ -1,0 +1,4 @@
+{% component css(file: string) %}
+{#- Strips the byte order mark grass adds, which breaks the first rule. -#}
+{{ load_data(path=file ~ ".css") | replace(from="﻿", to="") | safe }}
+{%- endcomponent css %}
