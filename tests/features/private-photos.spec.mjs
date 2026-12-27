@@ -571,6 +571,79 @@ test("choices that only private photos have are saved too, but not once the key 
   await expect(filterButton(page, "country")).toHaveText("All countries");
 });
 
+const savedFilters = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("photo-filters")));
+
+test("refresh keeps a place that only private photos have, also with one of them open", async ({ page }) => {
+  await unlock(page);
+  await keySaved(page);
+  await choose(page, "visibility", "Private");
+  await choose(page, "country", "Germany");
+  await choose(page, "year", "2019");
+  await expect.poll(() => savedFilters(page)).toEqual({ country: "Germany", visibility: "Private", year: "2019" });
+  const shown = page.locator(".gallery > li:not([hidden]) a");
+  await page.goto("/blog/");
+  await page.goto(GALLERY);
+  for (const isOpen of [false, true]) {
+    await expect(shown).toHaveCount(1);
+    await expect(shown).toHaveAttribute("id", "private-DSC90001");
+    if (isOpen) {
+      await shown.click();
+      await expect(page).toHaveURL(/#private-DSC90001$/);
+    }
+    await page.reload();
+    await expect(filterButton(page, "year")).toHaveText("2019");
+  }
+  await expect(viewer(page)).toBeVisible();
+  await expect(shown).toHaveCount(1);
+});
+
+test("link to a private photo opens it although the saved choice would hide it", async ({ page }) => {
+  await unlock(page);
+  await keySaved(page);
+  await choose(page, "visibility", "Public");
+  await expect.poll(() => savedFilters(page)).toEqual({ visibility: "Public" });
+  await page.goto("/blog/");
+  await page.goto(`${GALLERY}#private-DSC90002`);
+  await expect(viewer(page)).toBeVisible();
+  await expect(visibility(page)).toHaveText("All photos");
+});
+
+test("entering a key keeps the saved country, and removing it forgets a choice that can no longer be seen", async ({ page }) => {
+  await page.goto(GALLERY);
+  await choose(page, "country", "Germany");
+  await expect.poll(() => savedFilters(page)).toEqual({ country: "Germany" });
+  await page.goto("/blog/");
+  const other = await page.request.get(GALLERY).then((response) => response.text()).then((html) => html.match(/data-country="?(?!Germany)([^" >]+)"? /)[1]);
+  await unlock(page, { address: `${GALLERY}?country=${other}` });
+  await keySaved(page);
+  expect(await savedFilters(page)).toEqual({ country: "Germany" });
+
+  await choose(page, "visibility", "Public");
+  await expect.poll(() => savedFilters(page)).toEqual({ country: other, visibility: "Public" });
+  await savedButton(page).click();
+  await savedDialog(page).locator("[value=remove]").click();
+  await expect(openButton(page)).toBeVisible();
+  expect(await savedFilters(page)).toEqual({ country: other });
+  expect(page.url()).not.toContain("visibility");
+});
+
+test("choice of the private photos is still saved after they could not be loaded once", async ({ page }) => {
+  await unlock(page);
+  await keySaved(page);
+  await choose(page, "visibility", "Private");
+  await expect.poll(() => savedFilters(page)).toEqual({ visibility: "Private" });
+  await page.route(`**${FOLDER}**`, (route) => route.abort());
+  await page.goto("/blog/");
+  await page.goto(GALLERY);
+  await expect(visibility(page)).toBeHidden();
+  await choose(page, "country", "Germany");
+  await expect.poll(() => savedFilters(page)).toEqual({ country: "Germany", visibility: "Private" });
+  await page.route(`**${FOLDER}**`, serve);
+  await page.reload();
+  await expect(visibility(page)).toHaveText("Private");
+  await expect(filterButton(page, "country")).toHaveText("Germany");
+});
+
 test("dragging a finger on the dialog does not move the page", async ({ page }) => {
   await page.goto(GALLERY);
   await openButton(page).click();

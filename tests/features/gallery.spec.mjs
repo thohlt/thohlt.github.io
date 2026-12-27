@@ -128,6 +128,8 @@ test("address with a country wins over the saved one and does not replace it", a
   await page.goto("/blog/");
   await page.goto(GALLERY);
   await expect(pressed(page)).toHaveText(saved);
+  await page.goto(`${GALLERY}?utm_source=letter`);
+  await expect(pressed(page)).toHaveText(saved);
 });
 
 test("link to a photo opens it although the saved country would hide it", async ({ page }) => {
@@ -218,6 +220,39 @@ test("country picked before the script has loaded is kept", async ({ page }) => 
   release();
   await expect(filterButton(page, "country")).toHaveText(country);
   await expect(count(page)).toHaveText(/^\d+ of \d+ photos$/);
+  await expect.poll(() => savedFilters(page)).toContain(country);
+});
+
+test("all countries picked before the script has loaded replace the saved one", async ({ page }) => {
+  await page.goto(GALLERY);
+  await pick(page, 1);
+  await expect.poll(() => savedFilters(page)).not.toBe(null);
+  const release = await holdBack(page, /gallery-filter/);
+  await page.goto("/blog/");
+  await page.goto(GALLERY, { waitUntil: "commit" });
+  await choices(page).first().evaluate((choice) => choice.click());
+  await page.waitForURL(`**${GALLERY}?country=`, { waitUntil: "commit" });
+  release();
+  await expect(page).toHaveURL(new RegExp(`${GALLERY}$`));
+  await page.reload();
+  await expect(filterButton(page, "country")).toHaveText("All countries");
+  await expect(visibleItems(page)).toHaveCount(await items(page).count());
+});
+
+test("page prepared by the browser takes over a country chosen in the meantime @desktop", async ({ page }) => {
+  await page.goto(GALLERY);
+  const [first, second] = await choices(page).evaluateAll((all) => [all[1].value, all[2].value]);
+  await pick(page, 1);
+  await expect.poll(() => savedFilters(page)).toContain(first);
+  await page.goto("/blog/");
+  await page.goto(GALLERY);
+  await expect(pressed(page)).toHaveText(first);
+  await page.evaluate((country) => {
+    localStorage.setItem("photo-filters", JSON.stringify({ country }));
+    document.dispatchEvent(new Event("prerenderingchange"));
+  }, second);
+  await expect(pressed(page)).toHaveText(second);
+  await expect(filterButton(page, "country")).toHaveText(second);
 });
 
 test("filter opened before the script has loaded works like one opened later", async ({ page }) => {

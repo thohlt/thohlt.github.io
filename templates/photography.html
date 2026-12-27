@@ -93,21 +93,40 @@
   } catch {}
   // Filter before the first paint. gallery-filter.mjs takes over from here.
   {
+    const form = document.querySelector(".gallery-filter");
     const items = [...document.querySelectorAll(".gallery > li")];
-    const matches = ({ dataset }, values) => Object.entries(values).every(([name, value]) => dataset[name] === value);
-    const isKnown = ([name, value]) => document.getElementById(`${name}-value`) && items.some(({ dataset }) => dataset[name] === value);
-    let wanted = Object.fromEntries(new URLSearchParams(location.search));
-    try {
-      const saved = JSON.parse(localStorage.getItem("photo-filters"));
-      // An address with filters may come from someone else, and a linked photo must not be hidden.
-      const isOwnAddress = !location.search || location.search === saved?.address;
-      const linked = document.getElementById(location.hash.slice(1))?.parentElement;
-      if (saved && isOwnAddress && (!location.hash || (linked && matches(linked, saved.values)))) wanted = saved.values;
-    } catch {}
-    window.wantedFilters = wanted;
-    const values = Object.fromEntries(Object.entries(wanted).filter(isKnown));
-    for (const item of items) item.hidden = !matches(item, values);
-    for (const [name, value] of Object.entries(values)) document.getElementById(`${name}-value`).textContent = value;
+    const names = [...form.querySelectorAll(".filter")].map(({ dataset }) => dataset.filter);
+    const fromAddress = Object.fromEntries([...new URLSearchParams(location.search)].filter(([name, value]) => names.includes(name) && value));
+    const readSaved = () => {
+      try {
+        return JSON.parse(localStorage.getItem("photo-filters")) ?? {};
+      } catch {
+        return {};
+      }
+    };
+    const needsKey = (name, value) => name === "visibility" || !items.some(({ dataset }) => dataset[name] === value && dataset.visibility === "Public");
+    // Otherwise it is a link with other filters. What needs a key may be missing in the address.
+    const isOwnAddress = (saved) => !Object.keys(fromAddress).length || names.every((name) => (
+      fromAddress[name] === saved[name] || (!fromAddress[name] && needsKey(name, saved[name]))
+    ));
+    window.wantedFilters = () => {
+      const saved = readSaved();
+      return isOwnAddress(saved) ? saved : fromAddress;
+    };
+
+    const known = Object.entries(window.wantedFilters()).filter(([name, value]) => names.includes(name) && items.some(({ dataset }) => dataset[name] === value));
+    const matches = ({ dataset }) => known.every(([name, value]) => dataset[name] === value);
+    const linked = document.getElementById(location.hash.slice(1))?.closest(".gallery > li");
+    if (!linked || matches(linked)) {
+      for (const item of items) item.hidden = !matches(item);
+      for (const [name, value] of known) document.getElementById(`${name}-value`).textContent = value;
+    }
+    // Only a choice from before gallery-filter.mjs has loaded gets here.
+    form.addEventListener("submit", ({ submitter }) => {
+      try {
+        localStorage.setItem("photo-filters", JSON.stringify({ ...window.wantedFilters(), [submitter.name]: submitter.value }));
+      } catch {}
+    });
   }
   // Without private-photos.mjs, they would stay empty.
   addEventListener("load", () => {

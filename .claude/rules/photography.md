@@ -47,7 +47,7 @@ paths:
 
 ## Filter (`gallery-filter.mjs`)
 
-- `photo-filters` in the local storage has the last choice and the address it led to. A script after the gallery applies it before the first paint (`window.wantedFilters`). An address with other filters wins, and so does a linked photo that the choice would hide; neither replaces the saved choice.
+- `photo-filters` in the local storage has the last choice. A script after the gallery applies it before the first paint. A link with other filters wins without replacing it, and a linked photo is always shown. What only private photos have is missing in the address, so that alone does not make it a link from someone else. Removing the key removes these choices.
 - The choices submit the form until the module runs, so an early pick arrives in the address and is not lost.
 - A menu that would reach out of the screen is aligned with the right edge of its button.
 - Without anchor positioning the menu is placed from the page while it is in the top layer, and from `.filter` while it fades out or where there are no popovers.
