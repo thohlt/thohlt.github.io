@@ -14,22 +14,7 @@
 {#- Makes it harder for code that got in here by mistake to send a photo or a key to another site. The live reload of `zola serve` needs one. #}
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'self'">
 {%- endif %}
-<script>
-  if (/^#\d+$/.test(location.hash)) {
-    document.documentElement.dataset.openingPhoto = "";
-    // Uncover the page if lightbox.mjs did not run.
-    addEventListener("load", () => {
-      if (!document.getElementById("lightbox")?.hasAttribute("data-ready")) delete document.documentElement.dataset.openingPhoto;
-    });
-  }
-  // Ask for the list of private photos now, so it is there when private-photos.mjs runs.
-  try {
-    if (localStorage.getItem("private-photos")) {
-      window.privateIndex = fetch("/photography/private/index.json", { cache: "no-cache" });
-      window.privateIndex.catch(() => {});
-    }
-  } catch {}
-</script>
+{{<inline_script name="photography-head"/>}}
 {% endblock head %}
 
 {% block content %}
@@ -74,35 +59,7 @@
   </li>
   {%- endfor %}
 </ul>
-<script>
-  // Keep the places of the private photos free, so nothing moves when they arrive.
-  try {
-    const places = JSON.parse(localStorage.getItem("private-photos")) ?? [];
-    for (const { before, ratio, ...details } of places) {
-      const place = document.createElement("li");
-      place.className = "gallery-place";
-      place.setAttribute("aria-hidden", "true");
-      place.style.setProperty("--ratio", ratio);
-      Object.assign(place.dataset, details);
-      document.querySelector(".gallery").insertBefore(place, document.getElementById(before)?.parentElement ?? null);
-    }
-    const isUnlocked = localStorage.getItem("private-photos") !== null;
-    document.getElementById("enter-key").hidden = isUnlocked;
-    document.getElementById("saved-key").hidden = !isUnlocked;
-    document.querySelector('[data-filter="visibility"]').hidden = !places.length;
-  } catch {}
-  // Without private-photos.mjs, they would stay empty.
-  addEventListener("load", () => {
-    if (document.querySelector(".private-photos[data-ready]")) return;
-    for (const place of document.querySelectorAll(".gallery-place")) place.remove();
-    document.querySelector(".gallery").dispatchEvent(new Event("photoschange"));
-  });
-  // Start loading a linked photo before lightbox.mjs runs.
-  if ("openingPhoto" in document.documentElement.dataset) {
-    const { srcset, sizes } = document.getElementById(location.hash.slice(1))?.dataset ?? {};
-    if (srcset) Object.assign(new Image(), { sizes, srcset });
-  }
-</script>
+{{<inline_script name="photography-gallery"/>}}
 
 {{<lightbox noun="photo" caption={true}/>}}
 {{<private_photos/>}}

@@ -1,19 +1,19 @@
 const SIDEBAR_QUERY = "(min-width: 1124px)";
 const READING_LINE = 0.25;
 
-const toc = document.querySelector(".toc");
-const details = toc.querySelector("details");
-const summary = toc.querySelector("summary");
-const list = toc.querySelector("details > ul");
-const currentTitle = toc.querySelector(".toc-current");
+const toc = document.querySelector<HTMLElement>(".toc")!;
+const details = toc.querySelector("details")!;
+const summary = toc.querySelector("summary")!;
+const list = toc.querySelector("details > ul")!;
+const currentTitle = toc.querySelector(".toc-current")!;
 const links = [...toc.querySelectorAll("a")];
 const headings = links.map((link) => document.getElementById(decodeURIComponent(link.hash.slice(1))));
 
 const sidebarMedia = matchMedia(SIDEBAR_QUERY);
 let isSidebar = sidebarMedia.matches;
-let currentLink;
+let currentLink: HTMLAnchorElement | undefined;
 // A picked entry stays current until the page scrolls.
-let picked;
+let picked: { index: number; scrollY: number } | undefined;
 
 const isOpenBar = () => details.open && !isSidebar;
 
@@ -43,13 +43,13 @@ const showCurrentEntry = () => {
   if (!isOpenBar()) return;
   fitListToScreen();
   makeRoomForList();
-  const link = currentLink ?? links[0];
+  const link = currentLink ?? links[0]!;
   link.focus({ preventScroll: true });
   keepInListView(link);
 };
 
-const rememberPick = ({ target }) => {
-  const index = links.indexOf(target.closest("a"));
+const rememberPick = ({ target }: Event) => {
+  const index = links.indexOf((target as Element).closest("a")!);
   if (index === -1) return;
   requestAnimationFrame(() => {
     picked = { index, scrollY };
@@ -57,24 +57,24 @@ const rememberPick = ({ target }) => {
   });
 };
 
-const closeOnOutsideClick = ({ target }) => {
-  if (isOpenBar() && !summary.contains(target)) details.open = false;
+const closeOnOutsideClick = ({ target }: Event) => {
+  if (isOpenBar() && !summary.contains(target as Node)) details.open = false;
 };
 
-const handleKeys = (event) => {
+const handleKeys = (event: KeyboardEvent) => {
   if (event.key === "Escape" && isOpenBar()) {
     details.open = false;
     summary.focus();
   }
 
-  const index = links.indexOf(document.activeElement);
+  const index = links.indexOf(document.activeElement as HTMLAnchorElement);
   const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
   if (index === -1 || !step) return;
   event.preventDefault();
-  links[(index + step + links.length) % links.length].focus();
+  links[(index + step + links.length) % links.length]!.focus();
 };
 
-const keepInListView = (link) => {
+const keepInListView = (link: HTMLElement) => {
   const scroller = isSidebar ? toc : list;
   if (!details.open || scroller.scrollHeight <= scroller.clientHeight) return;
   const offset = link.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
@@ -83,13 +83,13 @@ const keepInListView = (link) => {
 
 const readingLine = () => {
   // On short screens a linked heading stops below the reading line.
-  const scrollMargin = parseFloat(getComputedStyle(headings[0]).scrollMarginTop) || 0;
+  const scrollMargin = parseFloat(getComputedStyle(headings[0]!).scrollMarginTop) || 0;
   // Near the end the last headings can't reach the line, so it moves down.
   const scrollLeft = document.documentElement.scrollHeight - innerHeight - scrollY;
   return Math.max(innerHeight * READING_LINE, scrollMargin + 1, innerHeight - scrollLeft);
 };
 
-const lastLinkAbove = (line) => links.filter((_, index) => headings[index]?.getBoundingClientRect().top <= line).pop();
+const lastLinkAbove = (line: number) => links.filter((_, index) => (headings[index]?.getBoundingClientRect().top ?? Infinity) <= line).pop();
 
 const markSectionBeingRead = () => {
   if (picked && scrollY !== picked.scrollY) picked = undefined;

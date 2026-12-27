@@ -1,0 +1,5 @@
+{% component inline_script(name: string) %}
+<script>
+{{ load_data(path="static/js/inline/" ~ name ~ ".js", format="plain") | safe -}}
+</script>
+{%- endcomponent inline_script %}

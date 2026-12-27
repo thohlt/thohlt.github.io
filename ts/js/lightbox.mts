@@ -1,3 +1,19 @@
+type LoadedImage = HTMLImageElement & { ready: Promise<LoadedImage> };
+
+interface ImageSource {
+  srcset?: string | undefined;
+  sizes?: string | undefined;
+  address?: string | Promise<string> | undefined;
+}
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+type Box = Pick<DOMRect, "left" | "top" | "width" | "height"> & { tilt?: number };
+type Look = Pick<CSSStyleDeclaration, "transform"> & { opacity: string | number };
+
 const SWIPE_DISTANCE = 50;
 const PAGING_SHIFT = 64;
 const MAX_MAGNIFICATION = 2.5;
@@ -5,38 +21,38 @@ const MIN_MAGNIFICATION = 1.15;
 const FADE = "fade";
 
 const root = document.documentElement;
-const dialog = document.querySelector(".lightbox");
-const figure = dialog.querySelector("figure");
+const dialog = document.querySelector<HTMLDialogElement>(".lightbox")!;
+const figure = dialog.querySelector("figure")!;
 const caption = dialog.querySelector(".lightbox-caption");
-const position = dialog.querySelector(".lightbox-position");
-const originalLink = dialog.querySelector("figcaption a");
-const original = dialog.querySelector(".lightbox-original");
-const closeButton = dialog.querySelector(".lightbox-close");
-const zoomButton = dialog.querySelector(".lightbox-zoom");
-const nav = dialog.querySelector(".lightbox-nav");
-const previousButton = dialog.querySelector(".lightbox-prev");
-const nextButton = dialog.querySelector(".lightbox-next");
+const position = dialog.querySelector<HTMLElement>(".lightbox-position")!;
+const originalLink = dialog.querySelector<HTMLAnchorElement>("figcaption a");
+const original = dialog.querySelector<HTMLElement>(".lightbox-original");
+const closeButton = dialog.querySelector<HTMLButtonElement>(".lightbox-close")!;
+const zoomButton = dialog.querySelector<HTMLButtonElement>(".lightbox-zoom");
+const nav = dialog.querySelector<HTMLElement>(".lightbox-nav")!;
+const previousButton = dialog.querySelector<HTMLButtonElement>(".lightbox-prev")!;
+const nextButton = dialog.querySelector<HTMLButtonElement>(".lightbox-next")!;
 
-let links = [];
+let links: HTMLAnchorElement[] = [];
 let currentIndex = -1;
-let openedLink = null;
+let openedLink: HTMLAnchorElement | null = null;
 let latestRequest = 0;
-let swipeStart = null;
+let swipeStart: (Point & { shift?: number | undefined }) | null = null;
 let originalDownload = new AbortController();
 
-const visibleLinks = () => [...document.querySelectorAll(".gallery > :not([hidden]) > a, .post-image")];
+const visibleLinks = () => [...document.querySelectorAll<HTMLAnchorElement>(".gallery > :not([hidden]) > a, .post-image")];
 
-const decodedImages = new Map();
+const decodedImages = new Map<string, LoadedImage>();
 
-const load = async (image, { srcset, sizes, address }) => {
+const load = async (image: HTMLImageElement, { srcset, sizes, address }: ImageSource) => {
   if (srcset) Object.assign(image, { sizes, srcset });
-  image.src = await address;
+  image.src = (await address)!;
   await image.decode();
 };
 
-const loadImage = (url, { srcset, sizes, address = url } = {}) => {
+const loadImage = (url: string, { srcset, sizes, address = url }: ImageSource = {}) => {
   if (!decodedImages.has(url)) {
-    const image = new Image();
+    const image = new Image() as LoadedImage;
     image.ready = load(image, { srcset, sizes, address }).then(() => image, () => {
       // Try again the next time.
       decodedImages.delete(url);
@@ -44,32 +60,32 @@ const loadImage = (url, { srcset, sizes, address = url } = {}) => {
     });
     decodedImages.set(url, image);
   }
-  return decodedImages.get(url);
+  return decodedImages.get(url)!;
 };
 
 // The photos of the gallery come in two sizes, and the browser takes the one that fits the window.
-// private-photos.mjs gives its links a function that decrypts the photo.
-const loadLarge = (link) => loadImage(link.href, link.decryptPhoto ? { address: link.decryptPhoto("large") } : link.dataset);
+// private-photos.mts gives its links a function that decrypts the photo.
+const loadLarge = (link: HTMLAnchorElement) => loadImage(link.href, link.decryptPhoto ? { address: link.decryptPhoto("large") } : link.dataset);
 
-const thumbnailUrl = (link) => {
-  const thumbnail = link.querySelector("img");
+const thumbnailUrl = (link: HTMLAnchorElement) => {
+  const thumbnail = link.querySelector("img")!;
   return link.decryptPhoto ? `${link.href}-thumbnail` : thumbnail.currentSrc || thumbnail.src;
 };
 
-const loadThumbnail = (link) => loadImage(thumbnailUrl(link), { address: link.decryptPhoto?.("thumbnail") });
+const loadThumbnail = (link: HTMLAnchorElement) => loadImage(thumbnailUrl(link), { address: link.decryptPhoto?.("thumbnail") });
 
-const keepOnlyImages = (urls) => {
+const keepOnlyImages = (urls: Set<string>) => {
   for (const url of decodedImages.keys()) if (!urls.has(url)) decodedImages.delete(url);
 };
 
-const placeImage = (image, link) => {
+const placeImage = (image: HTMLImageElement, link: HTMLAnchorElement) => {
   const { width, height } = link.dataset;
-  image.alt = link.querySelector("img").alt;
-  image.style.setProperty("--ratio", width / height);
+  image.alt = link.querySelector("img")!.alt;
+  image.style.setProperty("--ratio", String(Number(width) / Number(height)));
   // Screenshots would look soft above their own size.
   if (zoomButton) image.style.setProperty("--max-width", `${width}px`);
   if (!figure.querySelector("img")) figure.prepend(document.createElement("img"));
-  if (figure.firstElementChild !== image) figure.querySelector("img").replaceWith(image);
+  if (figure.firstElementChild !== image) figure.querySelector("img")!.replaceWith(image);
 };
 
 const resetOriginal = () => {
@@ -81,57 +97,57 @@ const resetOriginal = () => {
 };
 
 // A private photo has no address of its own: it is downloaded and decrypted first.
-const openPrivateOriginal = async (link) => {
-  if (originalLink.hasAttribute("aria-busy")) return;
+const openPrivateOriginal = async (link: HTMLAnchorElement) => {
+  if (originalLink!.hasAttribute("aria-busy")) return;
   const { signal } = originalDownload;
-  const showProgress = (share) => { originalLink.textContent = `Loading ${Math.floor(share * 100)}%`; };
-  originalLink.setAttribute("aria-busy", "true");
+  const showProgress = (share: number) => { originalLink!.textContent = `Loading ${Math.floor(share * 100)}%`; };
+  originalLink!.setAttribute("aria-busy", "true");
   showProgress(0);
-  const address = await link.decryptPhoto("original", { signal, onProgress: showProgress }).catch(() => undefined);
+  const address = await link.decryptPhoto!("original", { signal, onProgress: showProgress }).catch(() => undefined);
   if (signal.aborted) return;
   resetOriginal();
   if (address) location.assign(address);
-  else originalLink.textContent = "Original (could not be loaded)";
+  else originalLink!.textContent = "Original (could not be loaded)";
 };
 
-const updateDetails = (index, link) => {
+const updateDetails = (index: number, link: HTMLAnchorElement) => {
   resetOriginal();
   position.textContent = `${index + 1} of ${links.length}`;
   if (caption) {
-    caption.textContent = link.dataset.caption;
-    original.hidden = !link.dataset.original;
-    originalLink.href = link.dataset.original ?? "";
+    caption.textContent = link.dataset.caption!;
+    original!.hidden = !link.dataset.original;
+    originalLink!.href = link.dataset.original ?? "";
     // Set with the href: html-validate rejects rel on a link without one.
-    originalLink.rel = link.decryptPhoto ? "" : "external";
+    originalLink!.rel = link.decryptPhoto ? "" : "external";
   }
   // Read first: older browsers drop the focus as soon as the button is disabled.
-  const focused = document.activeElement;
+  const focused = document.activeElement as HTMLButtonElement | null;
   previousButton.disabled = index === 0;
   nextButton.disabled = index === links.length - 1;
   if (focused?.disabled) closeButton.focus();
 };
 
-const preloadNeighbours = (index, link) => {
-  const neighbours = [links[index - 1], links[index + 1]].filter(Boolean);
+const preloadNeighbours = (index: number, link: HTMLAnchorElement) => {
+  const neighbours = [links[index - 1], links[index + 1]].filter(Boolean) as HTMLAnchorElement[];
   keepOnlyImages(new Set([link.href, thumbnailUrl(link), ...neighbours.map((neighbour) => neighbour.href)]));
   for (const neighbour of neighbours) loadLarge(neighbour);
 };
 
 const isMagnified = () => dialog.hasAttribute("data-magnified");
 
-const setMagnified = (magnified) => {
+const setMagnified = (magnified: boolean) => {
   dialog.toggleAttribute("data-magnified", magnified);
   const label = magnified ? "Zoom out" : "Zoom in";
-  zoomButton.setAttribute("aria-label", label);
-  zoomButton.title = label;
+  zoomButton!.setAttribute("aria-label", label);
+  zoomButton!.title = label;
 };
 
 // Back to the fitted size, and offer zooming only if it makes a difference.
 const resetZoom = () => {
   if (!zoomButton || !dialog.open) return;
   setMagnified(false);
-  const fitted = figure.querySelector("img").clientWidth;
-  const magnified = Math.min(links[currentIndex].dataset.width, fitted * MAX_MAGNIFICATION);
+  const fitted = figure.querySelector("img")!.clientWidth;
+  const magnified = Math.min(Number(links[currentIndex]!.dataset.width), fitted * MAX_MAGNIFICATION);
   dialog.style.setProperty("--magnified-width", `${magnified}px`);
   const canMagnify = magnified >= fitted * MIN_MAGNIFICATION;
   dialog.toggleAttribute("data-can-magnify", canMagnify);
@@ -139,26 +155,26 @@ const resetZoom = () => {
   zoomButton.hidden = !canMagnify;
 };
 
-const stopAnimations = (image) => image.getAnimations().forEach((animation) => animation.cancel());
+const stopAnimations = (image: Element) => image.getAnimations().forEach((animation) => animation.cancel());
 
 // A fade goes on, or the photo would flash.
-const stopMoving = (image) => {
+const stopMoving = (image: Element) => {
   for (const animation of image.getAnimations()) if (animation.id !== FADE) animation.cancel();
 };
 
 // Also waits for an animation that replaced the first one.
-const animationsEnd = async (image) => {
+const animationsEnd = async (image: Element): Promise<void> => {
   const animations = image.getAnimations();
   if (!animations.length) return;
   await Promise.allSettled(animations.map(({ finished }) => finished));
   await animationsEnd(image);
 };
 
-const horizontalShift = (transform) => new DOMMatrix(transform).m41;
+const horizontalShift = (transform: string) => new DOMMatrix(transform).m41;
 
-const fittedTransform = (image) => getComputedStyle(image).transform;
+const fittedTransform = (image: Element) => getComputedStyle(image).transform;
 
-const transformOnto = (image, target) => {
+const transformOnto = (image: Element, target: Box) => {
   const from = image.getBoundingClientRect();
   const x = target.left + target.width / 2 - from.left - from.width / 2;
   const y = target.top + target.height / 2 - from.top - from.height / 2;
@@ -172,23 +188,23 @@ const timing = () => {
   return { duration: parseFloat(transitionDuration) * 1000, easing: transitionTimingFunction };
 };
 
-const animatePhoto = (keyframesFrom) => {
-  const image = figure.querySelector("img");
+const animatePhoto = (keyframesFrom: (image: Element) => PropertyIndexedKeyframes) => {
+  const image = figure.querySelector("img")!;
   const { duration, easing } = timing();
   if (!duration || !image.clientWidth) return undefined;
   stopMoving(image);
   return image.animate(keyframesFrom(image), { duration, easing });
 };
 
-const growFrom = (box) => animatePhoto((image) => ({ transform: [transformOnto(image, box), fittedTransform(image)] }));
-const shrinkTo = (box) => animatePhoto((image) => ({ transform: [fittedTransform(image), transformOnto(image, box)] }));
+const growFrom = (box: Box) => animatePhoto((image) => ({ transform: [transformOnto(image, box), fittedTransform(image)] }));
+const shrinkTo = (box: Box) => animatePhoto((image) => ({ transform: [fittedTransform(image), transformOnto(image, box)] }));
 
 // The photos of the gallery hang askew, so their bounding boxes are larger than they are.
 const thumbnailBox = () => {
-  const thumbnail = links[currentIndex].querySelector("img");
+  const thumbnail = links[currentIndex]!.querySelector("img")!;
   const { left, top, width, height } = thumbnail.getBoundingClientRect();
   const { offsetWidth, offsetHeight } = thumbnail;
-  const { a, b } = new DOMMatrix(getComputedStyle(links[currentIndex].parentElement).transform);
+  const { a, b } = new DOMMatrix(getComputedStyle(links[currentIndex]!.parentElement!).transform);
   return {
     left: left + (width - offsetWidth) / 2,
     top: top + (height - offsetHeight) / 2,
@@ -206,22 +222,22 @@ const removeLeaving = () => {
   }
 };
 
-const dragBy = (distance) => {
+const dragBy = (distance: number) => {
   if (distance) dialog.style.setProperty("--drag", `${distance}px`);
   else dialog.style.removeProperty("--drag");
 };
 
-const slide = (image, from, to) => {
-  image.animate({ opacity: [from.opacity, to.opacity] }, { ...timing(), id: FADE });
+const slide = (image: Element, from: Look, to: Look) => {
+  image.animate({ opacity: [from.opacity, to.opacity] as string[] }, { ...timing(), id: FADE });
   return image.animate({ transform: [from.transform, to.transform] }, timing());
 };
 
 // The old photo leaves from where the finger let go of it, while the next one comes in from the other side.
-const turnPage = (oldImage, start, direction) => {
-  const image = figure.querySelector("img");
+const turnPage = (oldImage: HTMLImageElement, start: Look, direction: number) => {
+  const image = figure.querySelector("img")!;
   dragBy(0);
   const place = fittedTransform(image);
-  const shifted = (distance) => `translateX(${distance}px) ${place}`;
+  const shifted = (distance: number) => `translateX(${distance}px) ${place}`;
   const dragged = horizontalShift(start.transform) - horizontalShift(place);
   oldImage.classList.add("leaving");
   oldImage.alt = "";
@@ -232,9 +248,9 @@ const turnPage = (oldImage, start, direction) => {
 };
 
 // Keeps the given point of the image where it is; without one, the center.
-const toggleZoom = ({ x, y } = { x: dialog.clientWidth / 2, y: dialog.clientHeight / 2 }) => {
+const toggleZoom = ({ x, y }: Point = { x: dialog.clientWidth / 2, y: dialog.clientHeight / 2 }) => {
   if (isClosing()) return;
-  const image = figure.querySelector("img");
+  const image = figure.querySelector("img")!;
   stopMoving(image);
   const before = image.getBoundingClientRect();
   setMagnified(!isMagnified());
@@ -251,7 +267,7 @@ const toggleZoom = ({ x, y } = { x: dialog.clientWidth / 2, y: dialog.clientHeig
 // A photo that still slides stays under the finger that catches it. Returns how far it is from its place.
 // One that still grows or shrinks cannot be caught yet: it would jump to its full size.
 const catchPhoto = () => {
-  const image = figure.querySelector("img");
+  const image = figure.querySelector("img")!;
   const { a: scale, m41: caughtAt } = new DOMMatrix(fittedTransform(image));
   if (Math.abs(scale - 1) > 0.01) return undefined;
   stopMoving(image);
@@ -260,7 +276,7 @@ const catchPhoto = () => {
 
 const letGo = () => {
   swipeStart = null;
-  const box = figure.querySelector("img").getBoundingClientRect();
+  const box = figure.querySelector("img")!.getBoundingClientRect();
   dragBy(0);
   growFrom(box);
 };
@@ -275,9 +291,9 @@ const openDialog = () => {
   resetZoom();
 };
 
-const changePhoto = (image, link, direction) => {
+const changePhoto = (image: HTMLImageElement, link: HTMLAnchorElement, direction: number) => {
   removeLeaving();
-  const oldImage = figure.querySelector("img");
+  const oldImage = figure.querySelector("img")!;
   const { transform, opacity } = getComputedStyle(oldImage);
   const canSlide = direction !== 0 && !isMagnified() && timing().duration > 0;
   placeImage(image, link);
@@ -288,14 +304,14 @@ const changePhoto = (image, link, direction) => {
 
 const isClosing = () => dialog.hasAttribute("data-closing");
 
-const showLargeWhenLoaded = async (large, link, request) => {
+const showLargeWhenLoaded = async (large: LoadedImage, link: HTMLAnchorElement, request: number) => {
   await large.ready;
   // Replacing the photo while it moves would make it jump.
-  await animationsEnd(figure.querySelector("img"));
+  await animationsEnd(figure.querySelector("img")!);
   if (request === latestRequest) placeImage(large, link);
 };
 
-const show = async (index) => {
+const show = async (index: number) => {
   const link = links[index];
   if (!link || isClosing()) return;
 
@@ -318,7 +334,7 @@ const show = async (index) => {
 };
 
 // Without @property (before Firefox 128) lengths come back as written, not in px.
-const lengthOf = (style, name) => {
+const lengthOf = (style: CSSStyleDeclaration, name: string) => {
   const value = style.getPropertyValue(name).trim();
   const rem = value.endsWith("rem") ? parseFloat(getComputedStyle(root).fontSize) : 1;
   return parseFloat(value) * rem || 0;
@@ -327,20 +343,20 @@ const lengthOf = (style, name) => {
 // Decided for the widest photo, so the buttons stay put while paging.
 const placeControls = () => {
   if (!dialog.open) return;
-  const widest = Math.max(...links.map((link) => link.dataset.width / link.dataset.height));
-  const maxWidth = zoomButton ? Math.max(...links.map((link) => link.dataset.width)) : Infinity;
+  const widest = Math.max(...links.map((link) => Number(link.dataset.width) / Number(link.dataset.height)));
+  const maxWidth = zoomButton ? Math.max(...links.map((link) => Number(link.dataset.width))) : Infinity;
   const style = getComputedStyle(dialog);
   const inset = Math.max(lengthOf(style, "--safe-left"), lengthOf(style, "--safe-right"));
   const { clientWidth: width, clientHeight: height } = dialog;
   const room = (width - Math.min(width, height * widest, maxWidth)) / 2 - inset;
-  dialog.style.setProperty("--widest", widest);
+  dialog.style.setProperty("--widest", String(widest));
   dialog.dataset.controls = links.length === 1 || room >= lengthOf(style, "--control") ? "side" : "below";
 };
 
 // The focus returns to the photo later, which would move the page under it if it were not in view.
-const bringIntoView = (link) => {
+const bringIntoView = (link: HTMLAnchorElement) => {
   const { top, bottom } = link.getBoundingClientRect();
-  const headerEnd = document.querySelector(".site-header").getBoundingClientRect().bottom;
+  const headerEnd = document.querySelector(".site-header")!.getBoundingClientRect().bottom;
   const isWhereItWasOpened = link === openedLink && top >= headerEnd && bottom <= innerHeight;
   if (!isWhereItWasOpened) link.scrollIntoView({ block: "center" });
 };
@@ -352,7 +368,7 @@ const close = () => {
   latestRequest += 1; // A photo that is still loading comes too late.
   swipeStart = null;
   removeLeaving();
-  bringIntoView(links[currentIndex]);
+  bringIntoView(links[currentIndex]!);
   const shrinking = !isSecondCall && shrinkTo(thumbnailBox());
   if (!shrinking) {
     dialog.close();
@@ -362,13 +378,13 @@ const close = () => {
   shrinking.finished.then(end, end);
 };
 
-const open = (link) => {
+const open = (link: HTMLAnchorElement) => {
   openedLink = link;
   links = visibleLinks();
   // Room for the longest count, so the arrows next to it stay put.
   position.style.minInlineSize = `${`${links.length} of ${links.length}`.length}ch`;
   nav.hidden = links.length === 1;
-  show(links.indexOf(link));
+  void show(links.indexOf(link));
 };
 
 const openFromHash = () => {
@@ -377,10 +393,10 @@ const openFromHash = () => {
   else root.removeAttribute("data-opening-photo");
 };
 
-const hasModifier = (event) => event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+const hasModifier = (event: MouseEvent) => event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
 
 document.addEventListener("click", (event) => {
-  const link = event.target.closest(".gallery a, .post-image");
+  const link = (event.target as Element).closest<HTMLAnchorElement>(".gallery a, .post-image");
   if (!link || hasModifier(event)) return;
   event.preventDefault();
   open(link);
@@ -392,25 +408,25 @@ closeButton.addEventListener("click", close);
 // Not on the link itself: Lighthouse reports links with a listener but no address as not crawlable.
 original?.addEventListener("click", (event) => {
   const link = links[currentIndex];
-  if (event.target !== originalLink || !link.decryptPhoto || hasModifier(event)) return;
+  if (event.target !== originalLink || !link!.decryptPhoto || hasModifier(event)) return;
   event.preventDefault();
-  openPrivateOriginal(link);
+  void openPrivateOriginal(link!);
 });
 
 zoomButton?.addEventListener("click", () => toggleZoom());
 
-const SCROLL_STEPS = { ArrowLeft: [-80, 0], ArrowRight: [80, 0], ArrowUp: [0, -80], ArrowDown: [0, 80] };
+const SCROLL_STEPS: Record<string, [number, number]> = { ArrowLeft: [-80, 0], ArrowRight: [80, 0], ArrowUp: [0, -80], ArrowDown: [0, 80] };
 
 dialog.addEventListener("keydown", (event) => {
   if (isMagnified() && event.key in SCROLL_STEPS) {
     event.preventDefault();
-    figure.scrollBy(...SCROLL_STEPS[event.key]);
+    figure.scrollBy(...SCROLL_STEPS[event.key]!);
     return;
   }
   const target = { ArrowLeft: currentIndex - 1, ArrowRight: currentIndex + 1, Home: 0, End: links.length - 1 }[event.key];
   if (target === undefined) return;
   event.preventDefault();
-  show(target);
+  void show(target);
 });
 
 const isPinchZoomed = () => (window.visualViewport?.scale ?? 1) > 1.01;
@@ -419,7 +435,7 @@ window.visualViewport?.addEventListener("resize", () => {
   dialog.toggleAttribute("data-zoomed", isPinchZoomed());
   const image = figure.querySelector("img");
   // Lets the browser swap in the largest file.
-  if (isPinchZoomed() && image?.srcset) image.sizes = `${links[currentIndex].dataset.width}px`;
+  if (isPinchZoomed() && image?.srcset) image.sizes = `${links[currentIndex]!.dataset.width}px`;
 });
 
 // After a drag it did not scroll, Chrome on Android drops the next tap's click.
@@ -431,7 +447,7 @@ dialog.addEventListener(
   { passive: false },
 );
 
-const swipeDistance = (event) => {
+const swipeDistance = (event: PointerEvent) => {
   if (!swipeStart) return 0;
   const dx = event.clientX - swipeStart.x;
   return Math.abs(dx) > Math.abs(event.clientY - swipeStart.y) ? dx : 0;
@@ -457,13 +473,13 @@ dialog.addEventListener("pointerup", (event) => {
   const next = currentIndex + (distance < 0 ? 1 : -1);
   const wasCaught = Boolean(swipeStart?.shift);
   swipeStart = null;
-  if (Math.abs(distance) > SWIPE_DISTANCE && links[next]) show(next);
+  if (Math.abs(distance) > SWIPE_DISTANCE && links[next]) void show(next);
   else if (distance || wasCaught) letGo();
 });
 
 dialog.addEventListener("click", (event) => {
   if (event.target === dialog || event.target === figure) close();
-  else if (event.target.matches("img") && dialog.hasAttribute("data-can-magnify")) toggleZoom({ x: event.clientX, y: event.clientY });
+  else if ((event.target as Element).matches("img") && dialog.hasAttribute("data-can-magnify")) toggleZoom({ x: event.clientX, y: event.clientY });
 });
 
 // Escape and the back gesture on Android.
@@ -477,7 +493,7 @@ dialog.addEventListener("close", () => {
   delete root.dataset.lightboxOpen;
   delete dialog.dataset.closing;
   resetOriginal();
-  stopAnimations(figure.querySelector("img"));
+  stopAnimations(figure.querySelector("img")!);
   dragBy(0);
   dialog.removeAttribute("data-opened-by-link");
   const link = links[currentIndex];

@@ -1,9 +1,9 @@
 const RESET_AFTER_MS = 2000;
 
-const [copyIcon, copiedIcon] = document.getElementById("copy-icons").content.children;
-const status = document.querySelector(".copy-status");
+const [copyIcon, copiedIcon] = (document.getElementById("copy-icons") as HTMLTemplateElement).content.children as unknown as [Element, Element];
+const status = document.querySelector(".copy-status")!;
 
-const createCopyButton = (pre) => {
+const createCopyButton = (pre: HTMLElement) => {
   const button = Object.assign(document.createElement("button"), {
     type: "button",
     className: "copy-button",
@@ -12,7 +12,7 @@ const createCopyButton = (pre) => {
   button.setAttribute("aria-label", "Copy code");
   button.append(copyIcon.cloneNode(true));
 
-  let resetTimer;
+  let resetTimer: number | undefined;
   const reset = () => {
     button.replaceChildren(copyIcon.cloneNode(true));
     button.title = "Copy code";
@@ -35,14 +35,14 @@ const createCopyButton = (pre) => {
   return button;
 };
 
-const makeScrollableByKeyboard = (pre) => {
+const makeScrollableByKeyboard = (pre: HTMLElement) => {
   if (pre.scrollWidth > pre.clientWidth) pre.tabIndex = 0;
   else pre.removeAttribute("tabindex");
 };
 
-const resizeObserver = new ResizeObserver((entries) => entries.forEach(({ target }) => makeScrollableByKeyboard(target)));
+const resizeObserver = new ResizeObserver((entries) => entries.forEach(({ target }) => makeScrollableByKeyboard(target as HTMLElement)));
 
-const blocks = [...document.querySelectorAll(".prose pre")];
+const blocks = [...document.querySelectorAll<HTMLElement>(".prose pre")];
 for (const pre of blocks) {
   const wrapper = Object.assign(document.createElement("div"), { className: "code-block" });
   pre.replaceWith(wrapper);
@@ -50,4 +50,4 @@ for (const pre of blocks) {
   resizeObserver.observe(pre);
 }
 // The code font changes the width of the lines, not of the block.
-document.fonts.ready.then(() => blocks.forEach(makeScrollableByKeyboard));
+void document.fonts.ready.then(() => blocks.forEach(makeScrollableByKeyboard));

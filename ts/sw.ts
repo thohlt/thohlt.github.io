@@ -1,14 +1,18 @@
+type Strategy = (event: FetchEvent, key: string) => Promise<Response>;
+
+declare const self: ServiceWorkerGlobalScope;
+
 // Pages always come from the network when there is one, so visitors never see an outdated page.
 const CACHE = "site-1";
 const MAX_FILES = 150;
 const MAX_BYTES = 200_000;
 
 // Pages lose their query, so no search term is ever stored.
-const keyOf = ({ pathname, search }) => (pathname.endsWith("/") ? pathname : pathname + search);
+const keyOf = ({ pathname, search }: URL) => (pathname.endsWith("/") ? pathname : pathname + search);
 
-const stored = (key) => caches.match(key).catch(() => undefined);
+const stored = (key: string) => caches.match(key).catch(() => undefined);
 
-const store = async (key, response) => {
+const store = async (key: string, response: Response) => {
   const content = await response.blob();
   if (content.size > MAX_BYTES) return;
   // A new response, because the original one remembers its address with the query.
@@ -21,15 +25,15 @@ const store = async (key, response) => {
   await Promise.all(oldestFirst.slice(0, -MAX_FILES).map((request) => cache.delete(request)));
 };
 
-const load = async (event, request, key) => {
-  const response = (await event.preloadResponse) ?? await fetch(request);
+const load = async (event: FetchEvent | ExtendableMessageEvent, request: Request, key: string) => {
+  const response = (await (event as FetchEvent).preloadResponse as Response | undefined) ?? await fetch(request);
   // Firefox does not reject a failed preload, but returns this.
   if (response.type === "error") throw new TypeError("The page could not be loaded");
   if (response.ok) event.waitUntil(store(key, response.clone()).catch(() => {}));
   return response;
 };
 
-const networkFirst = async (event, key) => {
+const networkFirst: Strategy = async (event, key) => {
   try {
     return await load(event, event.request, key);
   } catch (error) {
@@ -39,13 +43,13 @@ const networkFirst = async (event, key) => {
   }
 };
 
-const cacheThenUpdate = async (event, key) => {
+const cacheThenUpdate: Strategy = async (event, key) => {
   const update = load(event, event.request, key);
   event.waitUntil(update.catch(() => {}));
   return (await stored(key)) ?? update;
 };
 
-const strategyFor = ({ origin, pathname, searchParams }) => {
+const strategyFor = ({ origin, pathname, searchParams }: URL) => {
   if (origin !== location.origin) return null;
   if (pathname.endsWith("/")) return networkFirst;
   // Also updated, because GitHub answers an old hash with the new file.
@@ -71,6 +75,6 @@ self.addEventListener("fetch", (event) => {
 });
 
 self.addEventListener("message", (event) => {
-  const urls = event.data.map((address) => new URL(address)).filter(strategyFor);
+  const urls = (event.data as string[]).map((address) => new URL(address)).filter(strategyFor);
   event.waitUntil(Promise.all(urls.map((url) => load(event, new Request(url), keyOf(url)).catch(() => {}))));
 });

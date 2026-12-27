@@ -4,9 +4,7 @@
 
 {% block head %}
 <link rel="preload" href="{{ get_url(path='search_index.en.json') }}" as="fetch" crossorigin>
-<script>
-  if (new URLSearchParams(location.search).get("q")) document.documentElement.dataset.query = "";
-</script>
+{{<inline_script name="search-head"/>}}
 {% endblock head %}
 
 {% block modules %}

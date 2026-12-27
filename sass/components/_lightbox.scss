@@ -15,7 +15,7 @@ html[data-opening-photo] {
   }
 }
 
-// Registered as lengths so lightbox.mjs can read them in px.
+// Registered as lengths so lightbox.mts can read them in px.
 @each $name in safe-top, safe-right, safe-bottom, safe-left, control {
   @property --#{$name} {
     syntax: "<length>";
@@ -24,7 +24,7 @@ html[data-opening-photo] {
   }
 }
 
-// lightbox.mjs sets data-controls: "side" puts the arrows beside the photo,
+// lightbox.mts sets data-controls: "side" puts the arrows beside the photo,
 // "below" in a bar under it.
 .lightbox {
   --safe-top: env(safe-area-inset-top, 0px);
@@ -281,7 +281,7 @@ html[data-opening-photo] {
   }
 }
 
-// The page behind and the controls fade, while lightbox.mjs moves the photo
+// The page behind and the controls fade, while lightbox.mts moves the photo
 // from and to its thumbnail in the same time. It closes the dialog afterward.
 @media (prefers-reduced-motion: no-preference) {
   .lightbox {

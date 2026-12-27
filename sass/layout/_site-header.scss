@@ -126,7 +126,7 @@
 }
 
 // anchor() insets, not position-area, which Safari 26.0 stretched to full height.
-// Without anchor positioning, theme-switcher.mjs sets the insets.
+// Without anchor positioning, theme-switcher.mts sets the insets.
 .theme-menu {
   border-start-end-radius: 0;
   position-anchor: --theme-button;

@@ -7,7 +7,7 @@ const keepCopies = async () => {
     // The first page loaded without the worker, so it names its files afterwards.
     const { active } = await serviceWorker.ready;
     const files = performance.getEntriesByType("resource").map(({ name }) => name);
-    active.postMessage([location.href, ...files]);
+    active!.postMessage([location.href, ...files]);
   } catch {}
 };
 
