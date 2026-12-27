@@ -1,9 +1,9 @@
 import { type IncomingMessage, type ServerResponse, createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname } from "node:path";
-import type { Page } from "@playwright/test";
-import { POST, expect, portOf, test as base } from "../helpers.ts";
-import { PUBLIC } from "../site.ts";
+import type { Locator, Page } from "@playwright/test";
+import { POST, POST_WITH_IMAGES, asApp, expect, portOf, test as base } from "../helpers.ts";
+import { PUBLIC, paths } from "../site.ts";
 
 interface Site {
   isDown: boolean;
@@ -105,10 +105,44 @@ test("private photos are never stored, so an ended access stays ended @desktop",
   expect(await storedFiles(page)).not.toContain(path);
 });
 
-test("a page that was not visited fails without a connection @desktop", async ({ page, site }) => {
-  await visit(page, "/");
+test("without a connection, a page that was not visited names those that were, and loads once the connection is back @desktop", async ({ page, site }) => {
+  await visit(page, "/uses/");
+  await expect.poll(() => storedFiles(page)).toContain("/offline/");
   site.isDown = true;
-  await expect(page.goto(POST)).rejects.toThrow();
+  await page.goto(POST);
+  await expect(page.locator("h1")).toHaveText("No connection");
+  await expect(page).toHaveURL(site.url + POST);
+  await expect(page.locator("#stored-pages a")).toHaveText(["Uses"]);
+  await page.evaluate(() => { document.title = "before"; });
+  await page.locator("#try-again").click();
+  await expect(page).toHaveTitle(/^No connection/u);
+  await expect(page.locator("#stored-pages a")).toHaveCount(1);
+  site.isDown = false;
+  await page.evaluate(() => { dispatchEvent(new Event("online")); });
+  await expect(page.locator("h1")).toHaveText(/NixOS/u);
+});
+
+test("the list of stored pages stays if the visitor stops the missing page from loading @desktop", async ({ page, site }) => {
+  await visit(page, "/uses/");
+  await expect.poll(() => storedFiles(page)).toContain("/offline/");
+  site.isDown = true;
+  await page.goto(POST);
+  await expect(page.locator("h1")).toHaveText("No connection");
+  await expect(page.locator("#stored-pages a")).toHaveText(["Uses"]);
+  site.isDown = false;
+  site.unanswered = POST;
+  // By message and from a timer, because Playwright gets no answer from Safari 15.4 once a page starts to load.
+  const message = page.waitForEvent("console", { predicate: (entry) => entry.text().startsWith("list: ") });
+  await page.evaluate(() => {
+    setTimeout(() => {
+      dispatchEvent(new Event("online"));
+      setTimeout(() => {
+        stop();
+        console.log(`list: ${document.querySelector("#stored-pages ul")?.textContent ?? ""}`);
+      }, 200);
+    }, 0);
+  });
+  expect((await message).text()).toBe("list: Uses");
 });
 
 test("a new version of a page shows at once @desktop", async ({ page, site }) => {
@@ -169,7 +203,7 @@ test("only a limited number of files is stored, and the scripts of every page st
   await expect.poll(async () => (await storedFiles(page)).findIndex(isShared)).toBeGreaterThan(100);
   await addFiles(100, "newer");
   await page.goto("/favorites/");
-  await expect.poll(async () => (await storedFiles(page)).length).toBeLessThanOrEqual(150);
+  await expect.poll(() => page.evaluate(async () => (await (await caches.open("site-1")).keys()).length)).toBeLessThanOrEqual(150);
   expect((await storedFiles(page)).some(isShared)).toBe(true);
 });
 
@@ -181,4 +215,115 @@ test("the site works when the worker cannot be loaded @desktop", async ({ page, 
   await page.locator(".theme-button").click();
   await expect(page.locator("#theme-menu")).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test.describe("as an app", () => {
+  test.beforeEach(async ({ page, site }) => {
+    site.replaced.set("/version.txt", "1");
+    await page.addInitScript(asApp);
+  });
+
+  // The version comes last.
+  const openApp = async (page: Page, path = "/"): Promise<void> => {
+    await page.goto(path);
+    await expect.poll(() => storedFiles(page), { timeout: 30_000 }).toContain("/version.txt");
+  };
+  const photoStatus = (page: Page): Locator => page.locator("#offline-photos [role=status]");
+  const photoButton = (page: Page): Locator => page.locator("#offline-photos button");
+  const widthOf = (image: Locator): Promise<number> => image.evaluate(({ naturalWidth }: HTMLImageElement) => naturalWidth);
+
+  test("every page works without a connection, also those that were never opened @desktop", async ({ page, site }) => {
+    await openApp(page);
+    const stored = await storedFiles(page);
+    expect(stored).toEqual(expect.arrayContaining(paths.filter((path) => path !== "/404.html")));
+    expect(stored).toContain("/fonts/jetbrains-mono.woff2");
+    expect(stored.filter((file) => file.startsWith("/photography/private/"))).toEqual([]);
+    site.isDown = true;
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto(POST_WITH_IMAGES);
+    const image = page.locator(".post-image img").first();
+    await image.scrollIntoViewIfNeeded();
+    await expect.poll(() => widthOf(image)).toBeGreaterThan(0);
+    await page.goto("/photography/");
+    await expect.poll(() => widthOf(page.locator(".gallery img").first())).toBeGreaterThan(0);
+    await page.goto("/search/?q=nixos");
+    await expect(page.locator(".search-results a").first()).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test("a new version of the site replaces what is stored @desktop", async ({ page, site }) => {
+    await openApp(page);
+    const [outdated = ""] = (await storedFiles(page)).filter((file) => file.startsWith("/js/install.mjs"));
+    site.replaced.set("/app/", "<!DOCTYPE html><title>New</title><h1>New version</h1>");
+    site.replaced.set("/version.txt", "2");
+    await page.goto("/uses/");
+    await expect.poll(() => storedFiles(page), { timeout: 30_000 }).not.toContain(outdated);
+    site.isDown = true;
+    await page.goto("/app/");
+    await expect(page.locator("h1")).toHaveText("New version");
+  });
+
+  test("a stored page shows when the connection is too slow @desktop", async ({ page, site }) => {
+    await openApp(page);
+    site.unanswered = "/uses/";
+    await page.goto("/uses/");
+    await expect(page.locator("h1")).toHaveText("Uses");
+  });
+
+  test("all photos stay on the device if the visitor wants it, until they remove them @desktop", async ({ page, site }) => {
+    await openApp(page, "/app/");
+    await photoButton(page).click();
+    await expect(photoStatus(page)).toHaveText(/^All \d+ photos are on this device\.$/u, { timeout: 30_000 });
+    await expect(page.locator("#offline-photos progress")).toBeHidden();
+    await page.reload();
+    await expect(photoStatus(page)).toHaveText(/^All/u);
+
+    site.isDown = true;
+    await page.goto("/photography/");
+    const large = page.locator(".gallery a").first();
+    // Large screens ask for a larger one, which is not stored.
+    expect(await large.evaluate(async ({ href }: HTMLAnchorElement) => (await createImageBitmap(await (await fetch(href)).blob())).width)).toBe(1600);
+    await large.click();
+    await expect.poll(() => widthOf(page.locator("#lightbox figure img"))).toBeGreaterThan(0);
+
+    await page.goto("/app/");
+    await photoButton(page).click();
+    await expect(photoButton(page)).toHaveText("Keep all photos");
+    await expect(photoStatus(page)).toHaveText("");
+    expect(await page.evaluate(() => caches.has("photos-1"))).toBe(false);
+  });
+
+  test("quick second thoughts about the photos count, not the first ones @desktop", async ({ page }) => {
+    await openApp(page, "/app/");
+    const photoCount = (): Promise<number> => page.evaluate(() => navigator.locks.request("photos-1", async () => (await caches.has("photos-1") ? (await (await caches.open("photos-1")).keys()).length : -1)));
+    await photoButton(page).click();
+    await photoButton(page).click();
+    await expect.poll(photoCount).toBe(-1);
+    await photoButton(page).click();
+    await expect(photoStatus(page)).toHaveText(/^All/u, { timeout: 30_000 });
+    expect(await photoCount()).toBe(Number(/\d+/u.exec(await photoStatus(page).innerText())?.[0]));
+  });
+
+  test("browsers without AVIF get photos they can show @desktop", async ({ page, site }) => {
+    for (const path of ["/", "/photography/"]) {
+      const [, avif = ""] = /(\/processed_images\/\S+) 480w/u.exec(await readFile(`${PUBLIC}${path}index.html`, "utf8")) ?? [];
+      site.replaced.set(avif, "not an image");
+    }
+    await openApp(page);
+    const kept = await page.evaluate(async () => (await (await caches.open("kept-1")).keys()).map(({ url }) => url));
+    const photos = kept.filter((url) => url.includes("/processed_images/"));
+    expect(photos.length).toBeGreaterThan(0);
+    expect(photos.filter((url) => !url.endsWith(".webp"))).toEqual([]);
+  });
+
+  test("says when photos cannot be loaded, and goes on at the next start @desktop", async ({ page, site }) => {
+    await openApp(page, "/app/");
+    site.isDown = true;
+    await photoButton(page).click();
+    await expect(photoStatus(page)).toContainText("could not be loaded");
+    site.isDown = false;
+    await page.goto("/uses/");
+    await expect.poll(() => page.evaluate(async () => (await (await caches.open("photos-1")).keys()).length), { timeout: 30_000 }).toBeGreaterThan(100);
+  });
 });

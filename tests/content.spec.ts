@@ -5,14 +5,14 @@ test.skip(() => test.info().project.name !== "chrome-desktop", "the HTML is the 
 
 test("header links lead to the sections of the site", async ({ page }) => {
   await page.goto("/");
-  const links = await page.locator(".site-header a").evaluateAll((all: HTMLAnchorElement[]) => all.map(({ pathname }) => pathname));
+  const links = await page.locator(".site-header a:visible").evaluateAll((all: HTMLAnchorElement[]) => all.map(({ pathname }) => pathname));
   expect(links).toEqual(["/", "/blog/", "/photography/", "/uses/", "/favorites/", "/search/", "/rss.xml"]);
 });
 
 for (const [path, label, current] of [["/", "Home", "page"], ["/blog/", "Blog", "page"], [POST, "Blog", "true"], ["/photography/", "Photography", "page"], ["/uses/", "Uses", "page"], ["/favorites/", "Favorites", "page"], ["/search/", "Search", "page"]] as const) {
   test(`header marks ${label} as current on ${path}`, async ({ page }) => {
     await page.goto(path);
-    const link = page.locator(".site-header [aria-current]");
+    const link = page.locator(".site-header [aria-current]:visible");
     await expect(link).toHaveCount(1);
     await expect(link).toHaveAttribute("aria-current", current);
     await expect(link).toHaveAttribute("title", new RegExp(`^${label}`, "u"));
@@ -25,6 +25,7 @@ test("footer has the year, the legal pages and the contact links", async ({ page
   await expect(footer).toContainText(`© ${new Date().getFullYear()} Thilo Hohlt`);
   const links = await footer.locator("a").evaluateAll((all: HTMLAnchorElement[]) => all.map(({ href }) => href));
   expect(links).toEqual([
+    expect.stringContaining("/app/"),
     expect.stringContaining("/legal-disclosure/"),
     expect.stringContaining("/privacy-policy/"),
     "https://github.com/thohlt/thohlt.github.io",

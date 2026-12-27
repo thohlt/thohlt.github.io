@@ -17,11 +17,13 @@
   }
 
   a,
+  .share-button,
   .theme-button {
     @include nav-item;
     padding: var(--nav-item-padding) var(--nav-item-padding-inline, var(--nav-item-padding));
   }
 
+  .share-button,
   .theme-button {
     background: none;
     border-inline: none;
@@ -51,9 +53,14 @@
     display: none;
   }
 
-  > * {
+  > *,
+  .menu-item {
     flex: none;
   }
+}
+
+.tabs {
+  display: contents;
 }
 
 .menu-item {
@@ -69,7 +76,7 @@
 }
 
 @media not all and (min-width: $nav-labels) {
-  .menu-label {
+  :root:not([data-app]) .menu-label {
     @include visually-hidden;
   }
 }

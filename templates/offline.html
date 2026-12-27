@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% block styles %}{{<css file="app-page"/>}}{% endblock styles %}
+
+{% block head %}
+<meta name="robots" content="noindex">
+{% endblock head %}
+
+{% block modules %}
+{{<module src="js/stored-pages.mjs"/>}}
+{% endblock modules %}
+
+{% block content %}
+<div class="prose">
+<p>Your device is offline, and this page is not stored on it. It loads by itself once the connection is back.</p>
+<p class="requires-js"><button type="button" id="try-again" class="action">Try again</button></p>
+<section id="stored-pages" hidden>
+<h2>Pages you can read now</h2>
+<ul></ul>
+</section>
+</div>
+{% endblock content %}

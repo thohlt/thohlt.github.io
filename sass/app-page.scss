@@ -1,0 +1,29 @@
+.action {
+  padding: 0.5rem 1rem;
+  background-color: var(--color-bg);
+  border: var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+
+  &:hover {
+    background-color: var(--color-bg-hover);
+  }
+}
+
+.install {
+  margin-block-end: 2rem;
+}
+
+.offline-photos > * + * {
+  margin-block-start: 1rem;
+}
+
+progress {
+  display: block;
+  inline-size: min(100%, 20rem);
+  accent-color: var(--color-link);
+
+  &[hidden] {
+    display: none;
+  }
+}

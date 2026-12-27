@@ -6,7 +6,7 @@ paths:
 
 # Styles
 
-- `style.scss` has what every page needs, in cascade order. The other files next to it (`post`, `viewer`, `gallery`…) are for the pages that name them in the block `styles`, and `print` always comes last so it wins. That keeps most pages below 14 KB, which arrive in the first round trip. `styles.spec.ts` finds missing files. `abstracts/` outputs nothing.
+- `style.scss` has what every page needs, in cascade order. The other files next to it (`post`, `viewer`, `gallery`…) are for the pages that name them in the block `styles`, and `print` always comes last so it wins. `installed.css` is a file of its own, for the installed app only. That keeps most pages below 14 KB, which arrive in the first round trip. `styles.spec.ts` finds missing files. `abstracts/` outputs nothing.
 - Colors, sizes and fonts are custom properties in `base/_tokens.scss`. A new color needs a light and a dark value in `$colors`, which also feeds the fallback for browsers without `light-dark()`. Text contrast is at least 4.5:1, in marks 5.5:1.
 - grass prints Sass variables inside `clamp()` literally: write `#{$name}`.
 - Sizes are in rem and ch, because the root font size grows with the screen. Lines are in whole px: browsers round borders down, and a fraction leaves gaps.

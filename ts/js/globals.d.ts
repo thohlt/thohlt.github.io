@@ -1,5 +1,6 @@
 // Every data-* attribute the scripts use, so a typo is an error.
 interface DOMStringMap {
+  app?: string;
   caption?: string;
   closing?: string;
   controls?: string;
@@ -48,6 +49,20 @@ interface Window {
   privateIndex?: Promise<Response>;
   // From the address or the last visit. inline/photography-gallery.ts sets it, and gallery-filter.mts calls it.
   wantedFilters?: () => WantedFilters;
+}
+
+// Not a standard: Chromium offers the installation with it.
+interface InstallOffer extends Event {
+  prompt: () => Promise<unknown>;
+}
+
+interface WindowEventMap {
+  beforeinstallprompt: InstallOffer;
+}
+
+interface Navigator {
+  // Chrome and Edge 158.
+  install?: () => Promise<unknown>;
 }
 
 interface Document {

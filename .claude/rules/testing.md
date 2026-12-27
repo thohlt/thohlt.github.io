@@ -28,5 +28,6 @@ Test everything a visitor could notice breaking, from the outside: what is shown
 - Wait for `animationsDone` before a click into something that just opened. While it moves, Playwright scrolls the page to try again, and the click lands beside the menu.
 - A test that fails in one browser only is a finding: find the cause before you change the test. Three real bugs showed up that way.
 - Emulated phones in Safari 15.4 hang when a loaded page is resized: set the size before `goto`, or give the test `@desktop`.
+- In Safari 15.4, `evaluate` never returns once the page starts to load another one. Let a timer in the page do the work and report with `console.log`.
 - `test.skip` only for something a test browser cannot do, with the reason, and only if another project covers it.
 - Tests cannot judge looks: compare screenshots for that.

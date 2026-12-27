@@ -2,6 +2,7 @@
 paths:
   - "static/fonts/**"
   - "static/*.{svg,png,ico,webmanifest}"
+  - "static/app/**"
   - "sass/base/_fonts.scss"
   - "templates/components/logo.html"
   - "templates/components/icon.html"
@@ -12,6 +13,7 @@ paths:
 - Interface icons are Heroicons, hidden from screen readers. The link or button around them has the name.
 - The logo is ">th_" in JetBrains Mono, as outlines at 22px per em. The favicon is the prompt and its blue cursor on a 32 unit grid with even edges, and switches with `prefers-color-scheme` inside the SVG.
 - The set follows Evil Martians' "How to Favicon": `favicon.ico` (32px), `favicon.svg`, `apple-touch-icon.png` (180, opaque), `icon-192.png`, `icon-512.png` (also `og:image`) and `icon-mask.png` (512, inside the safe zone). To change them, render the SVG again in every size.
+- `tests/app-images.ts` makes the screenshots and the icons of the shortcuts that the manifest names. Browsers show the screenshots before the installation, so run it when the home page, the blog or the gallery look different.
 - Fonts are Atkinson Hyperlegible Next (made for legibility) and JetBrains Mono (has the box-drawing characters), under the Open Font License, with the license files next to them. `_fonts.scss` has a fallback with matching metrics, so the text does not shift.
 - They are cut down with fontTools (`pip install fonttools brotli`) from the variable TTFs in [google/fonts](https://github.com/google/fonts). Atkinson is split in two files, so the one every page loads stays small: `basic` has what the site uses (also U+2060 of the external link icon and U+2022, with which Safari draws list bullets), `more` the rest of Western Europe. If the site needs another character, move it from `MORE` to `BASIC`, here and in `_fonts.scss`, and run it again:
 

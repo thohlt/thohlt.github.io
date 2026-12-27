@@ -13,7 +13,7 @@ Last updated: December 27, 2026
 This is a personal website without accounts, comments, newsletter, advertising, analytics or tracking. It sets no cookies. Fonts and scripts come from the website itself, not from third parties. Data is mainly processed when:
 
 - your browser loads a page and the host, GitHub, receives your IP address,
-- your browser keeps copies of the pages you open, so they load faster the next time,
+- your browser keeps copies of the pages you open, so they load faster the next time, or of all pages if you install the website as an app,
 - you choose a light or dark theme, which is saved in your browser,
 - you open the private photos with a key I gave you, which is saved in your browser,
 - you write me an email,
@@ -51,9 +51,11 @@ GitHub also processes data in the USA. GitHub, Inc. is certified under the EU-U.
 
 ## Copies of visited pages
 
-A small script of this website (a service worker) keeps copies of the pages you open or your browser loads in advance, and of their images, fonts and scripts, in the storage of your browser. With them, your next visit is faster, and pages you have opened before also work without an internet connection. The copies contain no identifier and no search terms, and neither I nor anyone else can see them.
+A small script of this website (a service worker) keeps copies of the pages you open or your browser loads in advance, and of their images, fonts and scripts, in the storage of your browser. With them, your next visit is faster, and pages you have opened before also work without an internet connection. The copies contain no identifier and no search terms, and neither I nor anyone else can see them. A page that says there is no connection is stored as well.
 
-The copies only serve to show you the pages you open, so I consider them strictly necessary for the website you asked for, and they do not require consent (§ 25(2) no. 2 TDDDG). Your browser keeps at most 150 files and deletes the oldest ones first. You can remove all of them at any time by deleting the website data in your browser.
+If you install this website as [an app](@/app/index.md), it keeps copies of all pages and of small versions of the photos, and renews them when the website changes, so the app works without an internet connection. If you choose "Keep all photos" there, it also keeps the photos in full screen size, until you choose "Remove the photos". Private photos are never stored this way.
+
+The copies only serve to show you the pages you open, or the app you installed, so I consider them strictly necessary for the website you asked for, and they do not require consent (§ 25(2) no. 2 TDDDG). Of the pages you open, your browser keeps at most 150 files and deletes the oldest ones first. The copies of the app stay until you delete them. You can remove all copies at any time by deleting the website data in your browser.
 
 ## Theme setting
 
