@@ -15,6 +15,9 @@
 {% include "partials/head.html" %}
 {% filter regex_replace(pattern=own_host, rep="$1/") | safe %}
 {%- block head %}{% endblock head %}
+{%- block modules %}{% endblock modules %}
+{{<module src="js/theme-switcher.mjs" imports={["js/popover-menu.mjs"]}/>}}
+{{<module src="js/search-shortcut.mjs"/>}}
 {%- endfilter %}
 <script type="speculationrules">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":["/*.xml","/*.json","/*.JPG","/*.WEBP","/*.webp"]}}]},"eagerness":"moderate"}]}</script>
 </head>
@@ -36,9 +39,7 @@
   </div>
 </main>
 {% include "partials/site-footer.html" %}
-{% block body_scripts %}{% endblock body_scripts %}
-{{<module src="js/theme-switcher.mjs"/>}}
-{{<module src="js/search-shortcut.mjs"/>}}
+{% block body_end %}{% endblock body_end %}
 </body>
 {% endfilter -%}
 </html>

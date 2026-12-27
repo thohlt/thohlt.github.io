@@ -1,5 +1,9 @@
 {% extends "base.html" %}
 
+{% block modules %}
+{{<module src="js/heading-highlight.mjs"/>}}
+{% endblock modules %}
+
 {% block content %}
 {%- set blog = get_section(path="blog/_index.md") %}
 {%- set gallery = get_page(path="photography/index.md") %}
@@ -26,7 +30,3 @@
   </ul>
 </section>
 {% endblock content %}
-
-{% block body_scripts %}
-{{<module src="js/heading-highlight.mjs"/>}}
-{% endblock body_scripts %}

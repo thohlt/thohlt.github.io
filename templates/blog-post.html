@@ -16,6 +16,17 @@
 </script>
 {% endblock head %}
 
+{% block modules %}
+{%- if page.content is containing(pat='class="post-image"') %}
+{{<module src="js/lightbox.mjs"/>}}
+{%- endif %}
+{{<module src="js/code-blocks.mjs"/>}}
+{%- if page.toc %}
+{{<module src="js/table-of-contents.mjs"/>}}
+{%- endif %}
+{{<module src="js/heading-highlight.mjs"/>}}
+{% endblock modules %}
+
 {% block body_attributes %}{% if page.toc %} class="has-toc"{% endif %}{% endblock body_attributes %}
 
 {% block container_class %} post{% endblock container_class %}
@@ -58,16 +69,10 @@
 {%- endif %}
 {% endblock content %}
 
-{% block body_scripts %}
+{% block body_end %}
 {%- if page.content is containing(pat='class="post-image"') %}
 {{<lightbox noun="image" zoom={true}/>}}
-{{<module src="js/lightbox.mjs"/>}}
 {%- endif %}
 <template id="copy-icons">{{<icon name="clipboard"/>}}{{<icon name="clipboard-check" class="copied-icon"/>}}</template>
 <p class="copy-status visually-hidden" role="status"></p>
-{{<module src="js/code-blocks.mjs"/>}}
-{%- if page.toc %}
-{{<module src="js/table-of-contents.mjs"/>}}
-{%- endif %}
-{{<module src="js/heading-highlight.mjs"/>}}
-{% endblock body_scripts %}
+{% endblock body_end %}

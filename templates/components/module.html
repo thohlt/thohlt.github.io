@@ -1,3 +1,7 @@
-{% component module(src: string) %}
+{% component module(src: string, imports: array = []) %}
 <script type="module" src="{{ get_url(path=src, cachebust=true) }}"></script>
+{#- Without these, the browser finds an import only after the module that needs it. #}
+{%- for import in imports %}
+<link rel="modulepreload" href="{{ get_url(path=import) }}">
+{%- endfor %}
 {%- endcomponent module %}

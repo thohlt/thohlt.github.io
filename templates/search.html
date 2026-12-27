@@ -1,13 +1,15 @@
 {% extends "base.html" %}
 
 {% block head %}
-<link rel="modulepreload" href="{{ get_url(path='js/search.mjs', cachebust=true) }}">
-<link rel="modulepreload" href="{{ get_url(path='js/fuse-7.5.0.min.mjs') }}">
 <link rel="preload" href="{{ get_url(path='search_index.en.json') }}" as="fetch" crossorigin>
 <script>
   if (new URLSearchParams(location.search).get("q")) document.documentElement.dataset.query = "";
 </script>
 {% endblock head %}
+
+{% block modules %}
+{{<module src="js/search.mjs" imports={["js/fuse-7.5.0.min.mjs", "js/motion.mjs"]}/>}}
+{% endblock modules %}
 
 {% block content %}
 <search class="search">
@@ -23,7 +25,3 @@
   <ol class="search-results" role="list"></ol>
 </search>
 {% endblock content %}
-
-{% block body_scripts %}
-{{<module src="js/search.mjs"/>}}
-{% endblock body_scripts %}

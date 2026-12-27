@@ -1,5 +1,10 @@
 {% extends "base.html" %}
 
+{% block modules %}
+{{<module src="js/gallery-filter.mjs" imports={["js/motion.mjs"]}/>}}
+{{<module src="js/lightbox.mjs"/>}}
+{% endblock modules %}
+
 {% block container_class %} container-wide{% endblock container_class %}
 
 {% block head %}
@@ -54,8 +59,3 @@
 
 {{<lightbox noun="photo" caption={true}/>}}
 {% endblock content %}
-
-{% block body_scripts %}
-{{<module src="js/gallery-filter.mjs"/>}}
-{{<module src="js/lightbox.mjs"/>}}
-{% endblock body_scripts %}
