@@ -25,15 +25,19 @@ const visibleLinks = () => [...document.querySelectorAll(".gallery > :not([hidde
 
 const decodedImages = new Map();
 
-const loadImage = (url) => {
+const loadImage = (url, { srcset, sizes } = {}) => {
   if (!decodedImages.has(url)) {
     const image = new Image();
+    if (srcset) Object.assign(image, { sizes, srcset });
     image.src = url;
     image.ready = image.decode().then(() => image, () => image);
     decodedImages.set(url, image);
   }
   return decodedImages.get(url);
 };
+
+// The photos of the gallery come in two sizes, and the browser takes the one that fits the window.
+const loadLarge = (link) => loadImage(link.href, link.dataset);
 
 const keepOnlyImages = (urls) => {
   for (const url of decodedImages.keys()) if (!urls.has(url)) decodedImages.delete(url);
@@ -67,7 +71,7 @@ const updateDetails = (index, link) => {
 const preloadNeighbours = (index, link, thumbnail) => {
   const neighbours = [links[index - 1], links[index + 1]].filter(Boolean);
   keepOnlyImages(new Set([link.href, thumbnail.src, ...neighbours.map((neighbour) => neighbour.href)]));
-  for (const neighbour of neighbours) loadImage(neighbour.href);
+  for (const neighbour of neighbours) loadLarge(neighbour);
 };
 
 const isMagnified = () => dialog.hasAttribute("data-magnified");
@@ -233,7 +237,7 @@ const show = async (index) => {
 
   const request = ++latestRequest;
   const thumbnailElement = link.querySelector("img");
-  const large = loadImage(link.href);
+  const large = loadLarge(link);
   const thumbnail = loadImage(thumbnailElement.currentSrc || thumbnailElement.src);
   const firstReady = await Promise.race([large.ready, thumbnail.ready]);
   if (request !== latestRequest) return;
@@ -340,7 +344,12 @@ dialog.addEventListener("keydown", (event) => {
 
 const isPinchZoomed = () => (window.visualViewport?.scale ?? 1) > 1.01;
 const isPannable = () => isPinchZoomed() || isMagnified();
-window.visualViewport?.addEventListener("resize", () => dialog.toggleAttribute("data-zoomed", isPinchZoomed()));
+window.visualViewport?.addEventListener("resize", () => {
+  dialog.toggleAttribute("data-zoomed", isPinchZoomed());
+  const image = figure.querySelector("img");
+  // Lets the browser swap in the largest file.
+  if (isPinchZoomed() && image?.srcset) image.sizes = `${links[currentIndex].dataset.width}px`;
+});
 
 // After a drag it did not scroll, Chrome on Android drops the next tap's click.
 dialog.addEventListener(
