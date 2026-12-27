@@ -67,7 +67,7 @@ derive() {
 }
 
 # Encrypts the input with one half of the secret, then signs the result and its context with the other,
-# so nobody can change it or pass it off as another. static/js/private-photos.mjs opens it.
+# so nobody can change it or pass it off as another. ts/js/private-photos.mts opens it.
 seal() {
   local secret=$1 context=$2 box signature
   box=$(mktemp -p "$work")
@@ -78,7 +78,7 @@ seal() {
   rm "$box"
 }
 
-# A prefix, 86 random characters (512 bits) and a checksum that finds typos, see static/js/photo-key.mjs.
+# A prefix, 86 random characters (512 bits) and a checksum that finds typos, see ts/js/photo-key.mts.
 create_key() {
   local alphabet=0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz
   local key=photos_ rest digits='' i

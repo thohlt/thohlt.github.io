@@ -9,13 +9,12 @@ version=${tag#v}
 version=${version%-*}
 root=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
-mkdir -p "$work/tests" "$work/static/js"
-cp -R "$root"/tests/{playwright.config,site,helpers,sealing,pages.spec}.mjs "$root/tests/features" "$work/tests/"
-cp "$root/static/js/photo-key.mjs" "$work/static/js/"
+mkdir "$work/tests"
+cp -R "$root"/tests/{playwright.config,site,helpers,sealing,pages.spec}.ts "$root/tests/features" "$work/tests/"
 echo '{"private":true,"type":"module"}' > "$work/tests/package.json"
 PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --silent --no-audit --no-fund --prefix "$work/tests" "@playwright/test@$version"
 
 # npx runs as the owner of the mounted folder, and Firefox hangs if it cannot use $HOME.
 docker run --rm --ipc=host -e HOME=/tmp -e CI -e ENGINES \
-  -v "$work/tests:/site/tests" -v "$work/static:/site/static:ro" -v "$root/public:/site/public:ro" -w /site/tests \
+  -v "$work/tests:/site/tests" -v "$root/public:/site/public:ro" -w /site/tests \
   "mcr.microsoft.com/playwright:$tag" npx playwright test "${@:2}"

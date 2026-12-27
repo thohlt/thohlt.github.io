@@ -6,7 +6,7 @@ paths:
 
 # Styles
 
-- `style.scss` has what every page needs, in cascade order. The other files next to it (`post`, `viewer`, `gallery`…) are for the pages that name them in the block `styles`, and `print` always comes last so it wins. That keeps most pages below 14 KB, which arrive in the first round trip. `styles.spec.mjs` finds missing files. `abstracts/` outputs nothing.
+- `style.scss` has what every page needs, in cascade order. The other files next to it (`post`, `viewer`, `gallery`…) are for the pages that name them in the block `styles`, and `print` always comes last so it wins. That keeps most pages below 14 KB, which arrive in the first round trip. `styles.spec.ts` finds missing files. `abstracts/` outputs nothing.
 - Colors, sizes and fonts are custom properties in `base/_tokens.scss`. A new color needs a light and a dark value in `$colors`, which also feeds the fallback for browsers without `light-dark()`. Text contrast is at least 4.5:1, in marks 5.5:1.
 - grass prints Sass variables inside `clamp()` literally: write `#{$name}`.
 - Sizes are in rem and ch, because the root font size grows with the screen. Lines are in whole px: browsers round borders down, and a fraction leaves gaps.
@@ -16,7 +16,7 @@ paths:
 
 ## Animations
 
-- Large areas animate only `transform`, `opacity` and discrete properties. Small ones (a link, a drawing, the contents) may also change colors, strokes or their clip path. `motion.spec.mjs` checks this. Everything is inside `prefers-reduced-motion: no-preference`.
+- Large areas animate only `transform`, `opacity` and discrete properties. Small ones (a link, a drawing, the contents) may also change colors, strokes or their clip path. `motion.spec.ts` checks this. Everything is inside `prefers-reduced-motion: no-preference`.
 - The curves are in `_tokens.scss`. Answers to an action are 90% done within 0.15s and end within 0.4s: the curves start fast and land softly, so a longer time does not feel slower. What closes takes less time than what opens. No curve overshoots on large areas.
 - `ease-in-out` or plain fades only where nothing moves: pages, themes, highlights. The first stroke of a header drawing keeps `ease-out`, because the title line arrives there at speed.
 - `_feedback.scss` animates hover and press for all links and buttons.

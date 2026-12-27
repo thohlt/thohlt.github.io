@@ -11,19 +11,20 @@ Zola is at the version in `ZOLA_VERSION` in `.github/actions/setup-zola/action.y
 
 ```sh
 git lfs pull --include="static/photography/optimized/*"   # once per clone, about 45 MB of metered bandwidth
+./build-scripts.mts
 zola check --skip-external-links
 zola build --base-url http://localhost:8080
 npm ci --prefix tests
-npm run lint --prefix tests
+npm run lint --prefix tests       # types too
 npm run html --prefix tests
-npm run coverage --prefix tests   # tests that use the scripts, and whether they call every function in static/js
+npm run coverage --prefix tests   # tests that use the scripts, and whether they call every function in ts/js
 npm run test:files --prefix tests # all other tests
 ```
 
 - `ENGINES=chromium npm test --prefix tests` runs one engine (`chromium`, `firefox`, `webkit`; comma-separated). Add `-- theme` to run one file, or `-- -g "part of a name"` to run one test.
 - For shell scripts and workflows, also run `shellcheck` and `actionlint` (`ci.yml` has the version).
 - If a browser is missing, run `npx playwright install firefox webkit` in `tests/`. If the download is blocked, run the engines you have; the pull request's checks run all of them. Wait for those before calling the work done.
-- For layout, CSS or JavaScript changes, also run `tests/old-browsers.sh v1.21.0-focal` (Safari 15.4, Chrome 101, Firefox 98) and `v1.56.0-noble` (Safari 26.0). They need Docker; start it with `dockerd` if it is not running. Playwright's current WebKit does not show bugs that only older Safari versions have.
+- For layout, CSS or script changes, also run `tests/old-browsers.sh v1.21.0-focal` (Safari 15.4, Chrome 101, Firefox 98) and `v1.56.0-noble` (Safari 26.0). They need Docker; start it with `dockerd` if it is not running. Playwright's current WebKit does not show bugs that only older Safari versions have.
 - Fix the site, not the test. Never skip or loosen a test to get it to pass.
 
 ## 2. Reproduce bugs first
@@ -42,7 +43,7 @@ Tests do not see ugly. Take screenshots of every changed page or state with Play
 
 ## 4. Get a second look
 
-For changes to JavaScript, templates or workflows, run the `code-review` skill at medium effort on the branch before opening the pull request, and fix what is real.
+For changes to scripts, templates or workflows, run the `code-review` skill at medium effort on the branch before opening the pull request, and fix what is real.
 
 ## 5. Report
 

@@ -24,7 +24,7 @@ jobs:
         with:
           node-version: lts/*
 
-      - name: JavaScript and Sass
+      - name: TypeScript and Sass
         run: |
           npm ci --prefix tests
           npm run lint --prefix tests
@@ -50,6 +50,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/pull-photos
       - uses: ./.github/actions/setup-zola
+
+      - name: Turn the scripts into JavaScript
+        run: ./build-scripts.mts
 
       - name: Check internal links
         run: zola check --skip-external-links
@@ -208,6 +211,7 @@ jobs:
       - name: Compare with the target branch
         shell: bash
         run: |
+          ./build-scripts.mts
           zola build --base-url http://localhost:8080
           tests/compare.sh HEAD^1 | tee changes.txt
           sed -n '/^Changed/,$p' changes.txt >> "$GITHUB_STEP_SUMMARY"

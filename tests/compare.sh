@@ -14,14 +14,16 @@ GIT_LFS_SKIP_SMUDGE=1 git -C "$root" worktree add --quiet --detach "$before" "$(
   git lfs pull --include="$("$root/.github/actions/pull-photos/list.sh")"
   # Those that did not change need not be made again, which takes minutes.
   [ ! -d "$root/static/processed_images" ] || cp -R "$root/static/processed_images" static/
+  # Older commits have JavaScript that needs no build.
+  [ ! -f build-scripts.mts ] || ./build-scripts.mts
   zola build --base-url http://localhost:8080
 )
 
 cd "$root/tests"
 rm -rf comparison
-PUBLIC="$before/public" npx playwright test --config compare.config.mjs --update-snapshots=all
+PUBLIC="$before/public" npx playwright test --config compare.config.ts --update-snapshots=all
 rm comparison/results.json
-npx playwright test --config compare.config.mjs || true
+npx playwright test --config compare.config.ts || true
 
 jq --exit-status '.errors == []' comparison/results.json > /dev/null
 changes=$(jq --raw-output '

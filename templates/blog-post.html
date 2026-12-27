@@ -54,7 +54,7 @@
     </ul>
   </details>
 </nav>
-<script>document.querySelector(".toc details").open = matchMedia("(min-width: 1124px)").matches;</script>
+{{<inline_script name="open-contents"/>}}
 {%- endif %}
 <article class="prose">
   {{ page.content | safe }}

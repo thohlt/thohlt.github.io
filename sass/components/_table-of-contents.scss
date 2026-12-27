@@ -5,7 +5,7 @@ $sidebar-gap: 2rem;
 $page-edge: 1rem;
 
 .toc {
-  // Room below --toc-list-top, which table-of-contents.mjs keeps up to date:
+  // Room below --toc-list-top, which table-of-contents.mts keeps up to date:
   // near the top of the page the TOC starts lower than where it sticks.
   --toc-room: calc(var(--viewport-height) - var(--toc-list-top, calc(var(--nav-size) + 3.5rem)) - 1rem - env(safe-area-inset-bottom, 0px));
 

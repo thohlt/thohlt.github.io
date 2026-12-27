@@ -1,5 +1,7 @@
 public
 static/processed_images
+static/js
+static/sw.js
 .lfs-assets-id
 .lighthouseci
 tests/node_modules

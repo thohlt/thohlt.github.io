@@ -67,6 +67,7 @@ jobs:
       - name: Build
         id: build
         run: |
+          ./build-scripts.mts
           zola build
           version="$GITHUB_SHA $GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT"
           echo "$version" > public/version.txt
