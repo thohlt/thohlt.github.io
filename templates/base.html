@@ -13,6 +13,7 @@
 <title>{% block title %}{{ current_title }}{% if current_title != site_title %} - {{ site_title }}{% endif %}{% endblock title %}</title>
 <meta name="description" content="{% block description %}{{ description }}{% endblock description %}">
 {% include "partials/head.html" %}
+<style>{{<css file="style"/>}}{% block styles %}{% endblock styles %}{{<css file="print"/>}}</style>
 {% filter regex_replace(pattern=own_host, rep="$1/") | safe %}
 {%- block head %}{% endblock head %}
 {%- block modules %}{% endblock modules %}

@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 
+{% block styles %}{{<css file="search"/>}}{% endblock styles %}
+
 {% block head %}
 <link rel="preload" href="{{ get_url(path='search_index.en.json') }}" as="fetch" crossorigin>
 <script>
