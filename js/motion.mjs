@@ -1,0 +1,45 @@
+const DURATION = 300;
+const FROM_AFAR = { opacity: 0, transform: "scale(0.9)" };
+
+// Without it, the page is an older copy whose styles do not have the curve yet.
+const easing = getComputedStyle(document.documentElement).getPropertyValue("--ease-move").trim() || "ease-out";
+
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+const isOnScreen = ({ top, bottom, height }) => height > 0 && bottom > 0 && top < innerHeight;
+
+const visibleStates = (elements, keyOf) => new Map(elements
+  .map((element) => [keyOf(element), { box: element.getBoundingClientRect(), opacity: getComputedStyle(element).opacity }])
+  .filter(([, { box }]) => isOnScreen(box)));
+
+const centerOf = ({ left, top, width, height }) => ({ x: left + width / 2, y: top + height / 2 });
+
+const startOf = (box, previous) => {
+  if (!previous) return FROM_AFAR;
+  const [from, to] = [centerOf(previous.box), centerOf(box)];
+  return { opacity: previous.opacity, transform: `translate(${from.x - to.x}px, ${from.y - to.y}px) scale(${previous.box.width / box.width})` };
+};
+
+// Runs a change of a list, then moves the entries from where they were and fades in the new ones.
+export const animateListChange = (list, change, keyOf = (element) => element) => {
+  if (reducedMotion.matches) {
+    change();
+    return;
+  }
+  const before = visibleStates([...list.children], keyOf);
+  change();
+  const entries = [...list.children];
+  for (const entry of entries) entry.getAnimations().forEach((animation) => animation.cancel());
+  const after = visibleStates(entries, keyOf);
+  for (const entry of entries) {
+    const state = after.get(keyOf(entry));
+    if (!state) continue;
+    const start = startOf(state.box, before.get(keyOf(entry)));
+    const { transform } = getComputedStyle(entry);
+    const tilt = transform === "none" ? "" : ` ${transform}`;
+    entry.animate(
+      { transform: [start.transform + tilt, transform], opacity: [start.opacity, 1] },
+      { duration: DURATION, easing },
+    );
+  }
+};
