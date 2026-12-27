@@ -22,13 +22,14 @@ runs:
       run: git lfs pull --include="$LFS_INCLUDE"
 
     # The list has names too, so photos that trade places get new thumbnails.
+    # The key covers only what decides on them, because making all of them takes minutes.
     # No restore-keys: thumbnails of other photos or sizes would be published too.
     - name: Restore the thumbnails
       id: thumbnails
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: static/processed_images
-        key: thumbnails-${{ hashFiles('.lfs-assets-id', 'content/**', 'templates/**', '.github/actions/setup-zola/action.yml') }}
+        key: thumbnails-${{ hashFiles('.lfs-assets-id', 'content/photography/index.md', 'content/**/*.png', 'templates/photography.html', 'templates/components/*image.html', '.github/actions/setup-zola/action.yml') }}
     # Zola makes thumbnails again that are older than their photo, and a checkout makes every photo new.
     - name: Mark the thumbnails as current
       if: steps.thumbnails.outputs.cache-hit == 'true'
