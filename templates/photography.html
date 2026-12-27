@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 
+{% block styles %}{{<css file="gallery"/>}}{{<css file="viewer"/>}}{% endblock styles %}
 {% block modules %}
 {{<module src="js/gallery-filter.mjs" imports={["js/motion.mjs"]}/>}}
 {{<module src="js/lightbox.mjs"/>}}

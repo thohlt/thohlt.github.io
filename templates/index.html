@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 
+{% block styles %}{{<css file="blog"/>}}{{<css file="home"/>}}{% endblock styles %}
 {% block modules %}
 {{<module src="js/heading-highlight.mjs"/>}}
 {% endblock modules %}
