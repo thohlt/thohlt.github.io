@@ -9,7 +9,7 @@ paths:
 - Tera v2 is stricter than v1: a field of an undefined variable is an error, so use `page?.title or section?.title`, not `default()`. `base.html` also renders sections and the 404 page.
 - A child template can only override blocks its parent defines. There are no macros: reusable pieces are components in `templates/components/`, called as `{{<icon name="blog"/>}}` without an import.
 - `%+` is no date format here. ISO 8601 is `%Y-%m-%dT%H:%M:%S%:z`.
-- `head.html` inlines the CSS with `load_data` and strips the byte order mark grass puts in front of it.
+- `css.html` inlines a CSS file with `load_data` and strips the byte order mark grass puts in front of it.
 - `minify_html` stays off: it rewrites the CSS into range media queries, which break before Safari 16.4 and Chrome 104, and drops `border-image: none` and `type="submit"`.
 - Inline scripts only do what must happen before the first paint: theme, `data-js` and `data-prerendering` (`head.html`), open contents on wide screens (`blog-post.html`), space for results (`search.html`), cover for photo links (`photography.html`).
 - Controls that need JavaScript are in the HTML from the start with the class `requires-js`, so nothing shifts. `no-js` marks their fallbacks.
