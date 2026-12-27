@@ -1,6 +1,7 @@
 // Pages always come from the network when there is one, so visitors never see an outdated page.
 const CACHE = "site-1";
 const MAX_FILES = 150;
+const MAX_BYTES = 200_000;
 
 // Pages lose their query, so no search term is ever stored.
 const keyOf = ({ pathname, search }) => (pathname.endsWith("/") ? pathname : pathname + search);
@@ -8,8 +9,10 @@ const keyOf = ({ pathname, search }) => (pathname.endsWith("/") ? pathname : pat
 const stored = (key) => caches.match(key).catch(() => undefined);
 
 const store = async (key, response) => {
+  const content = await response.blob();
+  if (content.size > MAX_BYTES) return;
   // A new response, because the original one remembers its address with the query.
-  const copy = new Response(await response.blob(), response);
+  const copy = new Response(content, response);
   const cache = await caches.open(CACHE);
   // Safari otherwise leaves a renewed file among the oldest.
   await cache.delete(key);
@@ -48,7 +51,6 @@ const strategyFor = ({ origin, pathname, searchParams }) => {
   // Also updated, because GitHub answers an old hash with the new file.
   if (searchParams.has("h")) return cacheThenUpdate;
   if (pathname.startsWith("/js/")) return networkFirst;
-  // Not the large photos, which would fill the storage of the visitor.
   if (/^\/(fonts|processed_images|blog)\//.test(pathname)) return cacheThenUpdate;
   return null;
 };

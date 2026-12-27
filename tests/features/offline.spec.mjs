@@ -64,16 +64,16 @@ test("the first visit stores the images that were shown @desktop", async ({ page
   await expect.poll(async () => (await storedFiles(page)).some((file) => file.startsWith("/processed_images/"))).toBe(true);
 });
 
-test("large photos are not stored @desktop", async ({ page }) => {
-  await visit(page, "/photography/");
+test("large files are not stored @desktop", async ({ page, site }) => {
+  await visit(page, "/");
   await page.reload();
-  await page.locator(".gallery a").first().click();
-  const image = page.locator("#lightbox figure img:first-child");
-  await expect(image).toHaveAttribute("src", /optimized/);
-  await expect(image).toHaveJSProperty("complete", true);
-  await page.goto("/uses/");
-  await expect.poll(() => storedFiles(page)).toContain("/uses/");
-  expect((await storedFiles(page)).join()).not.toContain("/optimized/");
+  site.replaced.set("/processed_images/large.webp", "x".repeat(300_000));
+  site.replaced.set("/processed_images/small.webp", "x");
+  await page.evaluate(async () => {
+    for (const name of ["large", "small"]) await (await fetch(`/processed_images/${name}.webp`)).text();
+  });
+  await expect.poll(() => storedFiles(page)).toContain("/processed_images/small.webp");
+  expect(await storedFiles(page)).not.toContain("/processed_images/large.webp");
 });
 
 test("a page that was not visited fails without a connection @desktop", async ({ page, site }) => {
