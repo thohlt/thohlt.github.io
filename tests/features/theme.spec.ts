@@ -1,27 +1,23 @@
-import type { Page } from "@playwright/test";
-import { POST, animationsDone, box, expect, styleOf, test } from "../helpers.ts";
+import type { Locator, Page } from "@playwright/test";
+import { POST, animationsDone, box, expect, styleOf, test, withoutAnchors } from "../helpers.ts";
 
-const button = (page: Page) => page.locator(".theme-button");
-const menu = (page: Page) => page.locator("#theme-menu");
-const choice = (page: Page, theme: string) => page.locator(`[data-theme-choice="${theme}"]`);
-const background = (page: Page) => styleOf(page.locator("body"), "background-color");
+const button = (page: Page): Locator => page.locator(".theme-button");
+const menu = (page: Page): Locator => page.locator("#theme-menu");
+const choice = (page: Page, theme: string): Locator => page.locator(`[data-theme-choice="${theme}"]`);
+const background = (page: Page): Promise<string> => styleOf(page.locator("body"), "background-color");
 
 const LIGHT = "rgb(244, 244, 242)";
 const DARK = "rgb(38, 38, 38)";
 
-const choose = async (page: Page, theme: string) => {
+const choose = async (page: Page, theme: string): Promise<void> => {
   await button(page).click();
   await choice(page, theme).click();
   await expect(choice(page, theme)).toHaveAttribute("aria-pressed", "true");
 };
 
-const withoutPopover = () => {
-  delete (HTMLElement.prototype as Partial<HTMLElement>).popover;
-  const { supports } = CSS;
-  CSS.supports = (...query: string[]) => !query.join().includes("anchor-name") && supports.apply(CSS, query as [string]);
-};
+const withoutPopover = (): void => { Reflect.deleteProperty(HTMLElement.prototype, "popover"); };
 
-const expectMenuBelowButton = async (page: Page) => {
+const expectMenuBelowButton = async (page: Page): Promise<void> => {
   await animationsDone(page);
   const [buttonBox, menuBox] = [await box(button(page)), await box(menu(page))];
   expect(Math.abs(menuBox.top - buttonBox.bottom)).toBeLessThanOrEqual(1);
@@ -37,21 +33,18 @@ test("menu opens right below its button, only as tall as its entries", async ({ 
 });
 
 test("menu is placed by JavaScript without CSS anchor positioning", async ({ page }) => {
-  await page.addInitScript(() => {
-    const { supports } = CSS;
-    CSS.supports = (...query: string[]) => !query.join().includes("anchor-name") && supports.apply(CSS, query as [string]);
-  });
+  await page.addInitScript(withoutAnchors);
   await page.goto("/");
   await button(page).click();
   await expect(menu(page)).toBeVisible();
-  expect(await menu(page).evaluate(({ style }) => style.insetBlockStart)).toMatch(/px$/);
+  expect(await menu(page).evaluate(({ style }) => style.insetBlockStart)).toMatch(/px$/u);
   await expectMenuBelowButton(page);
 });
 
 test("menu stays on the screen when its button is partly scrolled away @phone", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/");
-  await button(page).evaluate((element: HTMLElement) => element.click());
+  await button(page).evaluate((element: HTMLElement) => { element.click(); });
   await expect(menu(page)).toBeVisible();
   const { left, right } = await box(menu(page));
   expect(left).toBeGreaterThanOrEqual(0);
@@ -60,8 +53,9 @@ test("menu stays on the screen when its button is partly scrolled away @phone", 
 
 test("menu works without the popover API", async ({ page }) => {
   await page.addInitScript(withoutPopover);
+  await page.addInitScript(withoutAnchors);
   await page.goto("/");
-  await menu(page).evaluate((element) => element.removeAttribute("popover"));
+  await menu(page).evaluate((element) => { element.removeAttribute("popover"); });
   await page.addStyleTag({ content: ".theme-menu:not([data-open]) { display: none } .theme-menu { position: fixed }" });
 
   await expect(button(page)).toHaveAttribute("aria-expanded", "false");
@@ -88,7 +82,7 @@ for (const [theme, color, scheme] of [["light", LIGHT, "dark"], ["dark", DARK, "
     await choose(page, theme);
     await expect.poll(() => background(page)).toBe(color);
     await expect(button(page)).toBeFocused();
-    await expect(button(page)).toHaveAttribute("aria-label", new RegExp(`^Theme: ${theme}$`, "i"));
+    await expect(button(page)).toHaveAttribute("aria-label", new RegExp(`^Theme: ${theme}$`, "iu"));
 
     await page.reload();
     expect(await background(page)).toBe(color);
@@ -112,7 +106,7 @@ test("system theme follows the device and stores nothing @desktop", async ({ pag
 test("saved theme applies before the page is shown @desktop", async ({ page }) => {
   await page.route("**/*.mjs*", (route) => route.abort());
   await page.goto("/");
-  await page.evaluate(() => localStorage.setItem("theme", "dark"));
+  await page.evaluate(() => { localStorage.setItem("theme", "dark"); });
   await page.reload();
   expect(await background(page)).toBe(DARK);
 });
@@ -121,7 +115,7 @@ test("browser bar color follows the chosen theme @desktop", async ({ page }) => 
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/");
   await choose(page, "dark");
-  const active = () => page.locator('meta[name="theme-color"]').evaluateAll((metas: HTMLMetaElement[]) => metas.filter(({ media }) => matchMedia(media).matches).map(({ content }) => content));
+  const active = (): Promise<string[]> => page.locator('meta[name="theme-color"]').evaluateAll((metas: HTMLMetaElement[]) => metas.filter(({ media }) => matchMedia(media).matches).map(({ content }) => content));
   await expect.poll(active).toEqual(["#262626"]);
 });
 

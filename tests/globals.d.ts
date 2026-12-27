@@ -20,7 +20,19 @@ interface Window {
   transitions: string[];
 }
 
-// The built script, because the oldest Playwright cannot load its source.
+// The built scripts, because the oldest Playwright cannot load their sources. Their types come from there.
+declare module "*/public/js/data.mjs" {
+  type Data = typeof import("../ts/js/data.mts");
+  export const listOf: Data["listOf"];
+  export const numberIn: Data["numberIn"];
+  export const textIn: Data["textIn"];
+  export const valueIn: Data["valueIn"];
+}
+
+declare module "*/public/js/photo-index.mjs" {
+  export const photosFrom: typeof import("../ts/js/photo-index.mts")["photosFrom"];
+}
+
 declare module "*/public/js/photo-key.mjs" {
   type PhotoKey = typeof import("../ts/js/photo-key.mts");
   export const PREFIX: PhotoKey["PREFIX"];

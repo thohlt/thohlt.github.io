@@ -9,5 +9,5 @@ test("unknown page names the address and suggests a search for its words @deskto
   const link = page.locator("#search-link");
   await expect(link).toHaveText("search for “custom email domian”");
   await link.click();
-  await expect(page.locator(".search-results a").first()).toHaveAttribute("href", /custom-email-domain/);
+  await expect(page.locator(".search-results a").first()).toHaveAttribute("href", /custom-email-domain/u);
 });

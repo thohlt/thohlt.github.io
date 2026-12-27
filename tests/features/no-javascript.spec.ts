@@ -3,7 +3,7 @@ import { POST, POST_WITH_IMAGES, expect, test } from "../helpers.ts";
 
 test.use({ javaScriptEnabled: false });
 
-const isShown = (page: Page, selector: string) => page.locator(selector).first().isVisible();
+const isShown = (page: Page, selector: string): Promise<boolean> => page.locator(selector).first().isVisible();
 
 test("posts are complete, with open contents and no dead controls", async ({ page }) => {
   await page.goto(POST);
@@ -15,9 +15,9 @@ test("posts are complete, with open contents and no dead controls", async ({ pag
 
 test("images and photos link to their large version", async ({ page }) => {
   await page.goto(POST_WITH_IMAGES);
-  await expect(page.locator(".post-image").first()).toHaveAttribute("href", /\.webp$/);
+  await expect(page.locator(".post-image").first()).toHaveAttribute("href", /\.webp$/u);
   await page.goto("/photography/");
-  await expect(page.locator(".gallery a").first()).toHaveAttribute("href", /\.webp$/i);
+  await expect(page.locator(".gallery a").first()).toHaveAttribute("href", /\.webp$/iu);
   expect(await isShown(page, ".gallery-filter")).toBe(false);
   expect(await isShown(page, ".gallery-note")).toBe(true);
 });

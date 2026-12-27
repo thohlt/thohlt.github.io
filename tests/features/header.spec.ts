@@ -38,7 +38,7 @@ test("on very small screens the icons scroll and the logo stays @phone", async (
 
 test("stays at the top while scrolling", async ({ page }) => {
   await page.goto(POST);
-  await page.evaluate(() => scrollTo(0, 1000));
+  await page.evaluate(() => { scrollTo(0, 1000); });
   await expect.poll(async () => (await box(page.locator(".site-header"))).top).toBe(0);
 });
 

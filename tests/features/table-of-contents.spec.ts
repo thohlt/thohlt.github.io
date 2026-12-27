@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { POST, animationsDone, box, deviceFor, expect, hiddenFocusFrame, scrollToEnd, test } from "../helpers.ts";
+import { POST, animationsDone, attributeOf, box, deviceFor, expect, hiddenFocusFrame, scrollToEnd, test, textOf } from "../helpers.ts";
 
 const SCREENS = {
   portrait: { width: 390, height: 700 },
@@ -8,25 +8,25 @@ const SCREENS = {
 };
 const SIDEBAR_MIN_WIDTH = 1124;
 
-const summary = (page: Page) => page.locator(".toc summary");
-const links = (page: Page) => page.locator(".toc a");
-const openDetails = (page: Page) => page.locator(".toc details[open]");
+const summary = (page: Page): Locator => page.locator(".toc summary");
+const links = (page: Page): Locator => page.locator(".toc a");
+const openDetails = (page: Page): Locator => page.locator(".toc details[open]");
 
-const openContents = async (page: Page) => {
-  if (!(await openDetails(page).count())) await summary(page).click();
+const openContents = async (page: Page): Promise<void> => {
+  if (await openDetails(page).count() === 0) await summary(page).click();
   await expect(openDetails(page)).toHaveCount(1);
 };
 
-const headingFor = async (page: Page, link: Locator) => page.locator(`[id="${decodeURIComponent((await link.getAttribute("href"))!.slice(1))}"]`);
+const headingFor = async (page: Page, link: Locator): Promise<Locator> => page.locator(`[id="${decodeURIComponent((await attributeOf(link, "href")).slice(1))}"]`);
 
 for (const width of [390, 744, 820, 1100]) {
   test(`bar leaves no gap below the site header while scrolling (${width}px) ${deviceFor({ width })}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await page.goto(POST);
-    await page.evaluate(() => scrollTo(0, 1500));
+    await page.evaluate(() => { scrollTo(0, 1500); });
     const toc = page.locator(".toc");
     // The bar's background reaches this far up under the header.
-    const overlap = await toc.evaluate((element) => parseFloat(getComputedStyle(element).borderImageOutset));
+    const overlap = await toc.evaluate((element) => Number.parseFloat(getComputedStyle(element).borderImageOutset));
     const gap = (await box(toc)).top - overlap - (await box(page.locator(".site-header"))).bottom;
     expect(gap).toBeLessThanOrEqual(0);
   });
@@ -44,7 +44,7 @@ for (const [name, viewport] of Object.entries(SCREENS)) {
   test(`shows the whole focus frame of the title and the entries (${name}) ${deviceFor(viewport)}`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.goto(POST);
-    if (!(await openDetails(page).count())) await summary(page).press("Enter");
+    if (await openDetails(page).count() === 0) await summary(page).press("Enter");
     await expect(openDetails(page)).toHaveCount(1);
     await animationsDone(page);
     expect(await hiddenFocusFrame(summary(page))).toBe(0);
@@ -81,8 +81,8 @@ test("bar shows the section being read @phone", async ({ page }) => {
   await page.setViewportSize(SCREENS.portrait);
   await page.goto(POST);
   const heading = await headingFor(page, links(page).nth(2));
-  await heading.evaluate((element) => scrollBy(0, element.getBoundingClientRect().top - 120));
-  await expect(page.locator(".toc-current")).toHaveText((await links(page).nth(2).textContent())!);
+  await heading.evaluate((element) => { scrollBy(0, element.getBoundingClientRect().top - 120); });
+  await expect(page.locator(".toc-current")).toHaveText(await textOf(links(page).nth(2)));
 });
 
 test("list is closed at first on phones and closes on pick, outside click and Escape @phone", async ({ page }) => {
@@ -135,7 +135,7 @@ test("sidebar keeps the current entry in view on short screens @desktop", async 
 });
 
 test("layout switches when the window is resized @desktop", async ({ page }) => {
-  const isOpen = () => page.locator(".toc details").evaluate(({ open }: HTMLDetailsElement) => open);
+  const isOpen = (): Promise<boolean> => page.locator(".toc details").evaluate(({ open }: HTMLDetailsElement) => open);
   await page.setViewportSize(SCREENS.desktop);
   await page.goto(POST, { waitUntil: "networkidle" });
   await page.setViewportSize(SCREENS.portrait);

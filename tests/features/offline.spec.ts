@@ -1,9 +1,8 @@
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
+import { type IncomingMessage, type ServerResponse, createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname } from "node:path";
 import type { Page } from "@playwright/test";
-import { POST, expect, test as base } from "../helpers.ts";
+import { POST, expect, portOf, test as base } from "../helpers.ts";
 import { PUBLIC } from "../site.ts";
 
 interface Site {
@@ -20,14 +19,14 @@ const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javas
 const test = base.extend<{ site: Site }>({
   usesServiceWorker: true,
   site: async ({}, use) => {
-    const site = { isDown: false, unanswered: null as string | null, replaced: new Map<string, string>() };
-    const server = createServer(async ({ url, socket }, response) => {
+    const site: Site = { isDown: false, unanswered: null, replaced: new Map(), url: "" };
+    const answer = async ({ url = "", socket }: IncomingMessage, response: ServerResponse): Promise<void> => {
       if (site.isDown) {
         socket.destroy();
         return;
       }
-      if (site.unanswered && url!.startsWith(site.unanswered)) return;
-      const { pathname } = new URL(url!, "http://localhost");
+      if (site.unanswered !== null && url.startsWith(site.unanswered)) return;
+      const { pathname } = new URL(url, "http://localhost");
       const path = pathname.endsWith("/") ? `${pathname}index.html` : pathname;
       try {
         const body = site.replaced.get(pathname) ?? await readFile(PUBLIC + path);
@@ -35,27 +34,30 @@ const test = base.extend<{ site: Site }>({
       } catch {
         response.writeHead(404, { "content-type": "text/html" }).end("<!DOCTYPE html><title>Not found</title>");
       }
-    });
+    };
+    const server = createServer((request, response) => { void answer(request, response); });
     await new Promise<void>((resolve) => { server.listen(0, "localhost", resolve); });
-    await use(Object.assign(site, { url: `http://localhost:${(server.address() as AddressInfo).port}` }));
-    server.closeAllConnections?.();
+    site.url = `http://localhost:${portOf(server)}`;
+    await use(site);
+    // Node.js 16 lacks it.
+    if ("closeAllConnections" in server) server.closeAllConnections();
     server.close();
   },
   baseURL: async ({ site }, use) => use(site.url),
 });
 
 test.beforeEach(({ browser, browserName }) => {
-  test.skip(browserName === "firefox" && parseInt(browser.version()) < 100, "in Playwright, this Firefox starts service workers but never uses them");
+  test.skip(browserName === "firefox" && Number.parseInt(browser.version(), 10) < 100, "in Playwright, this Firefox starts service workers but never uses them");
 });
 
-const storedFiles = (page: Page) => page.evaluate(async () => {
+const storedFiles = (page: Page): Promise<string[]> => page.evaluate(async () => {
   const names = await caches.keys();
   const lists = await Promise.all(names.map(async (name) => (await caches.open(name)).keys()));
   return lists.flat().map(({ url }) => url.replace(location.origin, ""));
 });
 
 // Waits until the page, its scripts and its font are stored.
-const visit = async (page: Page, path: string) => {
+const visit = async (page: Page, path: string): Promise<void> => {
   await page.goto(path);
   const { pathname } = new URL(page.url());
   const scripts = await page.locator("script[src]").evaluateAll((elements) => elements.map((element) => element.getAttribute("src")));
@@ -93,7 +95,7 @@ test("private photos are never stored, so an ended access stays ended @desktop",
   await visit(page, "/");
   await page.reload();
   const path = "/photography/private/list";
-  const status = () => page.evaluate(async (url) => (await fetch(url)).status, path);
+  const status = (): Promise<number> => page.evaluate(async (url) => (await fetch(url)).status, path);
   site.replaced.set(path, "encrypted");
   expect(await status()).toBe(200);
   site.replaced.delete(path);
@@ -128,7 +130,7 @@ test("a changed file arrives with the visit after the next @desktop", async ({ p
   await visit(page, "/");
   await page.reload();
   const path = "/fonts/test.txt";
-  const read = () => page.evaluate(async (url) => (await fetch(url)).text(), path);
+  const read = (): Promise<string> => page.evaluate(async (url) => (await fetch(url)).text(), path);
   site.replaced.set(path, "old");
   expect(await read()).toBe("old");
   await expect.poll(() => storedFiles(page)).toContain(path);
@@ -150,15 +152,15 @@ test("search terms are not stored @desktop", async ({ page }) => {
   await page.goto("/search/?q=secret");
   await expect(page.locator("h1")).toBeVisible();
   await expect.poll(() => storedFiles(page)).toContain("/search/");
-  expect((await storedFiles(page)).join()).not.toContain("secret");
-  expect(await page.evaluate(async () => (await caches.match("/search/"))!.url)).not.toContain("secret");
+  expect((await storedFiles(page)).join(" ")).not.toContain("secret");
+  expect(await page.evaluate(async () => (await caches.match("/search/"))?.url)).not.toContain("secret");
 });
 
 test("only a limited number of files is stored, and the scripts of every page stay @desktop", async ({ page }) => {
-  const isShared = (file: string) => file.startsWith("/js/theme-switcher.mjs");
-  const addFiles = (count: number, prefix: string) => page.evaluate(async ([length, start]) => {
-    const [name] = await caches.keys();
-    const cache = await caches.open(name!);
+  const isShared = (file: string): boolean => file.startsWith("/js/theme-switcher.mjs");
+  const addFiles = (count: number, prefix: string): Promise<void> => page.evaluate(async ([length, start]) => {
+    const [name = ""] = await caches.keys();
+    const cache = await caches.open(name);
     for (let index = 0; index < length; index += 1) await cache.put(`/${start}-${index}`, new Response(""));
   }, [count, prefix] as const);
   await visit(page, "/");

@@ -5,7 +5,7 @@ for (const [path, id] of [["/", "latest-post"], ["/", "recent-photos"], ["/uses/
     await page.goto(path);
     const heading = page.locator(`h2#${id}`);
     await heading.locator("a").click();
-    await expect(page).toHaveURL(new RegExp(`${path}#${id}$`));
+    await expect(page).toHaveURL(new RegExp(`${path}#${id}$`, "u"));
     await expect(heading).toHaveCSS("animation-name", "target-highlight");
   });
 }

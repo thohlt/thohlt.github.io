@@ -1,8 +1,8 @@
 import { readFileSync, readdirSync } from "node:fs";
 import type { Locator, Page, Route } from "@playwright/test";
-import type { Photo, PrivateIndex } from "../../ts/js/private-photos.mts";
-import { createKey, sealImage, sealIndex } from "../sealing.ts";
-import { type Box, animationsDone, box, expect, hiddenFocusFrame, test } from "../helpers.ts";
+import type { Photo, SealedFile } from "../../ts/js/photo-index.mts";
+import { createKey, readIndex, sealImage, sealIndex } from "../sealing.ts";
+import { type Box, animationsDone, box, createSignal, defined, expect, hiddenFocusFrame, nextFrame, test } from "../helpers.ts";
 import { PUBLIC } from "../site.ts";
 
 const GALLERY = "/photography/";
@@ -11,14 +11,14 @@ const FOLDER = "/photography/private/";
 const [KEY, OTHER_KEY, REMOVED_KEY] = [createKey(), createKey(), createKey()];
 
 const publicPhotos = `${PUBLIC}/photography/optimized/`;
-const [image] = readdirSync(publicPhotos);
+const image = defined(readdirSync(publicPhotos)[0]);
 const files = new Map<string, string | Buffer>();
-const publish = () => {
+const publish = (): SealedFile => {
   const { content, ...access } = sealImage(readFileSync(publicPhotos + image));
   files.set(access.file, content);
   return access;
 };
-const photo = (name: string, year: string, caption: string): Photo => ({ name, year, caption, width: 2560, height: 1707, thumbnail: publish(), large: publish(), original: publish() });
+const photo = (name: string, year: string, caption: string): Required<Photo> => ({ name, year, caption, width: 2560, height: 1707, thumbnail: publish(), large: publish(), original: publish() });
 
 const PHOTOS = [
   photo("DSC90003", "2026", "Oslo, Norway"),
@@ -27,45 +27,45 @@ const PHOTOS = [
 ] as const;
 files.set("index.json", sealIndex([KEY, OTHER_KEY], PHOTOS));
 
-const gallery = (page: Page) => page.locator(".gallery");
-const privatePhotos = (page: Page) => page.locator('.gallery a[id^="private-"]');
-const openButton = (page: Page) => page.locator("#enter-key");
-const savedButton = (page: Page) => page.locator("#saved-key");
-const dialog = (page: Page) => page.locator('[aria-labelledby="private-title"]');
-const savedDialog = (page: Page) => page.locator('[aria-labelledby="saved-title"]');
-const input = (page: Page) => page.locator("#private-key");
-const state = (page: Page) => page.locator("#private-state");
-const submitButton = (page: Page) => dialog(page).locator("[type=submit]");
-const count = (page: Page) => page.locator(".gallery-count");
-const viewer = (page: Page) => page.locator("#lightbox");
-const filterButton = (page: Page, name: string) => page.locator(`[data-filter="${name}"] .filter-button`);
-const choose = async (page: Page, name: string, value: string) => {
+const gallery = (page: Page): Locator => page.locator(".gallery");
+const privatePhotos = (page: Page): Locator => page.locator('.gallery a[id^="private-"]');
+const openButton = (page: Page): Locator => page.locator("#enter-key");
+const savedButton = (page: Page): Locator => page.locator("#saved-key");
+const dialog = (page: Page): Locator => page.locator('[aria-labelledby="private-title"]');
+const savedDialog = (page: Page): Locator => page.locator('[aria-labelledby="saved-title"]');
+const input = (page: Page): Locator => page.locator("#private-key");
+const state = (page: Page): Locator => page.locator("#private-state");
+const submitButton = (page: Page): Locator => dialog(page).locator("[type=submit]");
+const count = (page: Page): Locator => page.locator(".gallery-count");
+const viewer = (page: Page): Locator => page.locator("#lightbox");
+const filterButton = (page: Page, name: string): Locator => page.locator(`[data-filter="${name}"] .filter-button`);
+const choose = async (page: Page, name: string, value: string): Promise<void> => {
   await filterButton(page, name).click();
   await animationsDone(page);
   await page.locator(`#${name}-menu button[value="${value}"]`).click();
 };
-const visibility = (page: Page) => filterButton(page, "visibility");
-const keySaved = (page: Page) => expect.poll(() => page.evaluate(() => localStorage.getItem("private-photos"))).not.toBe(null);
-const isLoaded = (locator: Locator) => locator.evaluate(({ src, naturalWidth }: HTMLImageElement) => src.startsWith("blob:") && naturalWidth > 0);
+const visibility = (page: Page): Locator => filterButton(page, "visibility");
+const keySaved = (page: Page): Promise<void> => expect.poll(() => page.evaluate(() => localStorage.getItem("private-photos"))).not.toBe(null);
+const isLoaded = (locator: Locator): Promise<boolean> => locator.evaluate(({ src, naturalWidth }: HTMLImageElement) => src.startsWith("blob:") && naturalWidth > 0);
 
-const serve = (route: Route) => {
+const serve = (route: Route): Promise<void> => {
   const body = files.get(new URL(route.request().url()).pathname.slice(FOLDER.length));
-  return route.fulfill(body ? { body } : { status: 404, body: "" });
+  return route.fulfill(body === undefined ? { status: 404, body: "" } : { body });
 };
 
 test.beforeEach(({ page }) => page.route(`**${FOLDER}**`, serve));
 
-const places = (page: Page) => page.locator(".gallery-place");
-const originalLink = (page: Page) => page.locator(".lightbox-original a");
-const submitKey = async (page: Page, key: string) => {
+const places = (page: Page): Locator => page.locator(".gallery-place");
+const originalLink = (page: Page): Locator => page.locator(".lightbox-original a");
+const submitKey = async (page: Page, key: string): Promise<void> => {
   await openButton(page).click();
   await input(page).fill(key);
   await input(page).press("Enter");
 };
-const unlock = async (page: Page, { address = GALLERY, key = KEY } = {}) => {
+const unlock = async (page: Page, { address = GALLERY, key = KEY } = {}): Promise<void> => {
   await page.goto(address);
   await submitKey(page, key);
-  await expect(state(page)).toHaveText(/^The key works/);
+  await expect(state(page)).toHaveText(/^The key works/u);
   await submitButton(page).click();
   await expect(dialog(page)).toBeHidden();
 };
@@ -74,7 +74,7 @@ test("without a key nothing private is requested, shown or mentioned in the addr
   const requests: string[] = [];
   page.on("request", (request) => request.url().includes(FOLDER) && requests.push(request.url()));
   await page.goto(GALLERY);
-  await expect(count(page)).toHaveText(/^\d+ photos$/);
+  await expect(count(page)).toHaveText(/^\d+ photos$/u);
   await expect(gallery(page)).toBeVisible();
   await expect(privatePhotos(page)).toHaveCount(0);
   expect(requests).toEqual([]);
@@ -101,16 +101,17 @@ test("saved key cannot be read again by any script", async ({ page }) => {
   await unlock(page);
   await keySaved(page);
   const saved = await page.evaluate(async () => {
-    const result = <Result>(request: IDBRequest<Result>) => new Promise<Result>((resolve, reject) => {
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error!);
+    const result = <Result>(request: IDBRequest<Result>): Promise<Result> => new Promise<Result>((resolve, reject) => {
+      request.onsuccess = (): void => { resolve(request.result); };
+      request.onerror = (): void => { reject(request.error ?? new Error("Unknown")); };
     });
     const database = await result(indexedDB.open("private-photos"));
-    const key = await result(database.transaction("keys").objectStore("keys").get("own")) as CryptoKey;
-    const text = await crypto.subtle.exportKey("raw", key).catch((error: Error) => error.name);
-    return { isKey: key instanceof CryptoKey, extractable: key.extractable, text, storage: JSON.stringify({ ...localStorage, ...sessionStorage }), cookie: document.cookie };
+    const key: unknown = await result(database.transaction("keys").objectStore("keys").get("own"));
+    if (!(key instanceof CryptoKey)) throw new TypeError("No key is saved");
+    const text = await crypto.subtle.exportKey("raw", key).catch(String);
+    return { extractable: key.extractable, text, storage: JSON.stringify([localStorage, sessionStorage]), cookie: document.cookie };
   });
-  expect(saved).toMatchObject({ isKey: true, extractable: false, text: expect.stringMatching(/Error$/), cookie: "" });
+  expect(saved).toMatchObject({ extractable: false, text: expect.stringMatching(/^\w+Error/u), cookie: "" });
   expect(saved.storage).not.toContain(KEY.slice(7, 20));
   await expect(input(page)).toHaveValue("");
 });
@@ -151,7 +152,7 @@ test("menus of the filters stay on the screen, whatever is chosen", async ({ pag
 test("visibility filter looks like the country filter and follows it", async ({ page }) => {
   await unlock(page);
   await expect(visibility(page)).toBeVisible();
-  const look = (name: string) => page.locator(`[data-filter="${name}"] .filter-button`).evaluate((button: HTMLElement) => {
+  const look = (name: string): Promise<Record<string, string | number>> => page.locator(`[data-filter="${name}"] .filter-button`).evaluate((button: HTMLElement) => {
     const { font, color, padding, borderBottom, background } = getComputedStyle(button);
     return { font, color, padding, borderBottom, background, height: button.offsetHeight };
   });
@@ -194,9 +195,9 @@ test("key is checked while it is entered, and only a complete one can be submitt
   const WRONG = [
     ["pho", "3 of 99 characters", "false"],
     ["password", "A key starts with “photos_”.", "true"],
-    [`${KEY.slice(0, 40)}-`, /only letters and digits/, "true"],
+    [`${KEY.slice(0, 40)}-`, /only letters and digits/u, "true"],
     [KEY.slice(0, 72), "72 of 99 characters", "false"],
-    [`${KEY}ab`, /^2 too many/, "true"],
+    [`${KEY}ab`, /^2 too many/u, "true"],
     ["", "", "false"],
   ] as const;
   for (const [text, message, isInvalid] of WRONG) {
@@ -216,7 +217,7 @@ test("key is checked while it is entered, and only a complete one can be submitt
 test("only submitting tells a wrong key from a right one, in red or green", async ({ page }) => {
   await page.goto(GALLERY);
   await openButton(page).click();
-  const look = () => state(page).evaluate((element) => ({ text: element.textContent, color: getComputedStyle(element).color }));
+  const look = (): Promise<{ text: string; color: string }> => state(page).evaluate((element) => ({ text: element.textContent, color: getComputedStyle(element).color }));
   const wrongKey = KEY.slice(0, -1) + (KEY.endsWith("0") ? "1" : "0");
   const typed = [];
   for (const key of [KEY, REMOVED_KEY, wrongKey]) {
@@ -229,14 +230,14 @@ test("only submitting tells a wrong key from a right one, in red or green", asyn
   expect(typed[2]).toEqual(typed[0]);
 
   await submitButton(page).click();
-  await expect(state(page)).toHaveText(/a character in it is wrong/);
+  await expect(state(page)).toHaveText(/a character in it is wrong/u);
   await expect(input(page)).toHaveAttribute("aria-invalid", "true");
   await expect(input(page)).toBeFocused();
   const wrong = (await look()).color;
   await input(page).fill(KEY);
   await submitButton(page).click();
-  await expect(state(page)).toHaveText(/^The key works/);
-  expect(new Set([typed[0]!.color, wrong, (await look()).color]).size).toBe(3);
+  await expect(state(page)).toHaveText(/^The key works/u);
+  expect(new Set([defined(typed[0]).color, wrong, (await look()).color]).size).toBe(3);
 });
 
 // Playwright has no wheel for emulated phones.
@@ -244,9 +245,9 @@ test("page behind the dialog does not scroll, and does again afterwards @desktop
   await page.goto(GALLERY);
   await openButton(page).click();
   await expect(input(page)).toBeFocused();
-  const scroll = async () => {
+  const scroll = async (): Promise<number> => {
     await page.mouse.wheel(0, 300);
-    await page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)); }));
+    await nextFrame(page);
     return page.evaluate(() => scrollY);
   };
   expect(await scroll()).toBe(0);
@@ -256,7 +257,7 @@ test("page behind the dialog does not scroll, and does again afterwards @desktop
 });
 
 test("page is held still while the dialog is open", async ({ page }) => {
-  const overflow = () => page.evaluate(() => getComputedStyle(document.documentElement).overflowY);
+  const overflow = (): Promise<string> => page.evaluate(() => getComputedStyle(document.documentElement).overflowY);
   await page.goto(GALLERY);
   const before = await overflow();
   await openButton(page).click();
@@ -267,7 +268,7 @@ test("page is held still while the dialog is open", async ({ page }) => {
 
 test("padlock and the button for the saved key have the same size and place, and are large enough for a finger", async ({ page }) => {
   await page.goto(GALLERY);
-  const size = async (button: Locator) => {
+  const size = async (button: Locator): Promise<Pick<Box, "left" | "width" | "height">> => {
     const { left, right, top, bottom, width, height } = await box(button);
     const isHit = await button.evaluate((element, points) => points.every(([x, y]) => document.elementFromPoint(x, y) === element), [[left - 1.5, top + 9], [right + 1.5, top + 9], [left + 9, top - 1.5], [left + 9, bottom + 1.5]] as const);
     expect(isHit).toBe(true);
@@ -301,9 +302,9 @@ test("key can be removed, which hides the private photos also on the next visit,
   await expect(openButton(page)).toBeFocused();
   const saved = await page.evaluate(() => new Promise((resolve) => {
     const opening = indexedDB.open("private-photos");
-    opening.onsuccess = () => {
+    opening.onsuccess = (): void => {
       const request = opening.result.transaction("keys").objectStore("keys").count();
-      request.onsuccess = () => {
+      request.onsuccess = (): void => {
         opening.result.close();
         resolve({ keys: request.result, places: localStorage.getItem("private-photos") });
       };
@@ -312,9 +313,9 @@ test("key can be removed, which hides the private photos also on the next visit,
   expect(saved).toEqual({ keys: 0, places: null });
 
   await submitKey(page, KEY);
-  await expect(state(page)).toHaveText(/^The key works/);
+  await expect(state(page)).toHaveText(/^The key works/u);
   await expect(privatePhotos(page)).toHaveCount(PHOTOS.length);
-  await page.evaluate(() => localStorage.removeItem("private-photos"));
+  await page.evaluate(() => { localStorage.removeItem("private-photos"); });
   await page.goto(GALLERY);
   await expect(openButton(page)).toBeVisible();
   await expect(privatePhotos(page)).toHaveCount(0);
@@ -323,7 +324,7 @@ test("key can be removed, which hides the private photos also on the next visit,
 test("photos are decrypted when they come into view", async ({ page }) => {
   await unlock(page);
   for (const link of [privatePhotos(page).first(), privatePhotos(page).last()]) {
-    await link.evaluate((element) => element.scrollIntoView());
+    await link.evaluate((element) => { element.scrollIntoView(); });
     await expect.poll(() => isLoaded(link.locator("img"))).toBe(true);
   }
   await expect(privatePhotos(page).first().locator("img")).toHaveAttribute("alt", "Oslo, Norway, 2026 (private)");
@@ -335,7 +336,7 @@ test("private photos stand with the public ones of the same place, and older one
   const captions = await page.locator(".gallery a").evaluateAll((links) => links.map(({ dataset }) => dataset.caption));
   const cologne = captions.indexOf("Cologne, Germany, 2026 (private)");
   expect(captions[cologne + 1]).toBe("Cologne, Germany, 2026");
-  expect(captions[cologne - 1]).not.toMatch(/^Cologne/);
+  expect(captions[cologne - 1]).not.toMatch(/^Cologne/u);
   expect(captions[0]).toBe("Oslo, Norway, 2026 (private)");
   expect(captions[captions.length - 1]).toBe("Hanover, Germany, 2019 (private)");
 });
@@ -367,7 +368,7 @@ test("accents work however the computer wrote them", async ({ page }) => {
 
 test("filter that was cleared stays cleared when private photos arrive", async ({ page }) => {
   await page.goto(`${GALLERY}?country=Norway`);
-  await expect(page).toHaveURL(new RegExp(`${GALLERY}$`));
+  await expect(page).toHaveURL(new RegExp(`${GALLERY}$`, "u"));
   await choose(page, "country", "");
   await submitKey(page, KEY);
   await submitButton(page).click();
@@ -382,11 +383,11 @@ test("viewer shows a private photo with its address and pages on to a public one
   const shown = page.locator("#lightbox figure img:first-child");
   await expect.poll(() => isLoaded(shown)).toBe(true);
   await expect(page.locator(".lightbox-caption")).toHaveText("Oslo, Norway, 2026 (private)");
-  await expect(page).toHaveURL(/#private-DSC90003$/);
+  await expect(page).toHaveURL(/#private-DSC90003$/u);
   await expect(originalLink(page)).not.toHaveAttribute("rel", "external");
   await page.keyboard.press("ArrowRight");
   await expect(originalLink(page)).toHaveAttribute("rel", "external");
-  await expect(shown).toHaveAttribute("src", /\.WEBP$/i);
+  await expect(shown).toHaveAttribute("src", /\.WEBP$/iu);
 });
 
 test("link to a private photo opens it for someone with access", async ({ page }) => {
@@ -400,7 +401,7 @@ test("link to a private photo opens it for someone with access", async ({ page }
 test("key without access is explained and not saved", async ({ page }) => {
   await page.goto(GALLERY);
   await submitKey(page, REMOVED_KEY);
-  await expect(state(page)).toHaveText(/does not work/);
+  await expect(state(page)).toHaveText(/does not work/u);
   await expect(input(page)).toHaveAttribute("aria-invalid", "true");
   await expect(input(page)).toBeFocused();
   await expect(submitButton(page)).toBeDisabled();
@@ -417,7 +418,7 @@ test("saved key stays when the photos cannot be loaded, and the page does not in
   await expect(dialog(page)).toBeHidden();
   await expect(visibility(page)).toBeHidden();
   await openButton(page).click();
-  await expect(state(page)).toHaveText(/could not be loaded/);
+  await expect(state(page)).toHaveText(/could not be loaded/u);
   await page.route(`**${FOLDER}**`, serve);
   await submitButton(page).click();
   await expect(privatePhotos(page)).toHaveCount(PHOTOS.length);
@@ -459,30 +460,54 @@ test("removed person loses the photos and the saved key, and everyone else keeps
   await expect.poll(() => page.evaluate(() => localStorage.getItem("private-photos"))).toBe(null);
   await expect(privatePhotos(page)).toHaveCount(0);
   await expect(places(page)).toHaveCount(0);
-  await expect(count(page)).toHaveText(/^\d+ photos$/);
+  await expect(count(page)).toHaveText(/^\d+ photos$/u);
   await submitKey(page, KEY);
   await expect(privatePhotos(page)).toHaveCount(PHOTOS.length);
 });
 
 test("files that someone changed are not shown", async ({ page }) => {
-  const index = JSON.parse(String(files.get("index.json"))) as PrivateIndex;
+  const index = readIndex(files.get("index.json"));
   const list = Buffer.from(index.photos, "base64");
-  list[20]! ^= 1;
+  list.writeUInt8(list.readUInt8(20) ^ 1, 20);
   await page.route(`**${FOLDER}index.json`, (route) => route.fulfill({ body: JSON.stringify({ ...index, photos: list.toString("base64") }) }));
   await page.goto(GALLERY);
   await submitKey(page, KEY);
-  await expect(state(page)).toHaveText(/could not be loaded/);
+  await expect(state(page)).toHaveText(/could not be loaded/u);
   await expect(privatePhotos(page)).toHaveCount(0);
 
   // One photo in the place of another.
   await page.route(`**${FOLDER}index.json`, serve);
-  await page.route(`**${FOLDER}${PHOTOS[0].thumbnail.file}`, (route) => route.fulfill({ body: files.get(PHOTOS[1].thumbnail.file)! }));
+  await page.route(`**${FOLDER}${PHOTOS[0].thumbnail.file}`, (route) => route.fulfill({ body: defined(files.get(PHOTOS[1].thumbnail.file)) }));
   await unlock(page);
-  const [changed, unchanged] = [0, 1].map((position) => privatePhotos(page).nth(position)) as [Locator, Locator];
-  for (const link of [changed, unchanged]) await link.evaluate((element) => element.scrollIntoView());
+  const [changed, unchanged] = [privatePhotos(page).nth(0), privatePhotos(page).nth(1)];
+  for (const link of [changed, unchanged]) await link.evaluate((element) => { element.scrollIntoView(); });
   await expect.poll(() => isLoaded(unchanged.locator("img"))).toBe(true);
   await page.waitForLoadState("networkidle");
-  await expect(changed.locator("img")).toHaveAttribute("src", /^data:/);
+  await expect(changed.locator("img")).toHaveAttribute("src", /^data:/u);
+});
+
+test("incomplete list of photos counts as not loaded, and the saved key stays", async ({ page }) => {
+  await unlock(page);
+  await keySaved(page);
+  const incomplete = sealIndex([KEY], [{ name: "DSC90001", year: "2019" }]);
+  await page.route(`**${FOLDER}index.json`, (route) => route.fulfill({ body: incomplete }));
+  await page.goto(GALLERY);
+  await expect(openButton(page)).toBeVisible();
+  await expect(savedButton(page)).toBeVisible();
+  await expect(privatePhotos(page)).toHaveCount(0);
+  await openButton(page).click();
+  await expect(state(page)).toHaveText(/could not be loaded/u);
+});
+
+test("damaged places of the private photos are ignored", async ({ page }) => {
+  await page.goto(GALLERY);
+  const total = await page.locator(".gallery > li").count();
+  for (const text of ["{", "{}", "null"]) {
+    await page.evaluate((saved) => { localStorage.setItem("private-photos", saved); }, text);
+    await page.goto(`${GALLERY}?${encodeURIComponent(text)}`);
+    await expect(count(page)).toHaveText(`${total} photos`);
+    await expect(openButton(page)).toBeVisible();
+  }
 });
 
 test("photos are shown without a place to save the key", async ({ page }) => {
@@ -498,7 +523,7 @@ test("photos are shown when the database for the key cannot be opened", async ({
   // The browser refuses to open an older version than the one it has.
   await page.evaluate(() => new Promise<void>((resolve, reject) => {
     const opening = indexedDB.open("private-photos", 2);
-    opening.onsuccess = () => {
+    opening.onsuccess = (): void => {
       opening.result.close();
       resolve();
     };
@@ -521,13 +546,13 @@ test("page cannot send anything to another site with a request, an image or a fo
   const blocked = new Set();
   page.on("console", (message) => message.text().startsWith("blocked ") && blocked.add(message.text()));
   await page.evaluate(() => {
-    document.addEventListener("securitypolicyviolation", ({ effectiveDirective }) => console.log(`blocked ${effectiveDirective}`));
-    fetch("https://example.com/fetch", { mode: "no-cors" }).catch(() => {});
+    document.addEventListener("securitypolicyviolation", ({ effectiveDirective }) => { console.log(`blocked ${effectiveDirective}`); });
+    fetch("https://example.com/fetch", { mode: "no-cors" }).catch(() => undefined);
     new Image().src = "https://example.com/image";
     const form = Object.assign(document.createElement("form"), { action: "https://example.com/form", method: "post" });
     document.body.append(form);
     // Firefox throws an error when it blocks this.
-    setTimeout(() => form.submit());
+    setTimeout(() => { form.submit(); }, 0);
   });
   // One for each way. Firefox 98 names another directive for the request.
   await expect.poll(() => blocked.size).toBe(3);
@@ -537,7 +562,7 @@ test("page cannot send anything to another site with a request, an image or a fo
 test("places and years that only private photos have stay out of the address", async ({ page }) => {
   await unlock(page);
   await expect(openButton(page)).toBeHidden();
-  const pick = async (name: string, value: string) => {
+  const pick = async (name: string, value: string): Promise<void> => {
     await choose(page, name, value);
     await expect(page.locator(`#${name}-value`)).toHaveText(value);
   };
@@ -545,7 +570,7 @@ test("places and years that only private photos have stay out of the address", a
   await expect(page.locator(".gallery > li:not([hidden])")).toHaveCount(1);
   expect(page.url()).not.toContain("Norway");
   await pick("country", "Germany");
-  await expect(page).toHaveURL(/country=Germany/);
+  await expect(page).toHaveURL(/country=Germany/u);
   await pick("year", "2019");
   expect(page.url()).not.toContain("2019");
 });
@@ -555,7 +580,7 @@ test("choices that only private photos have are saved too, but not once the key 
   await keySaved(page);
   await choose(page, "country", "Norway");
   await choose(page, "visibility", "Private");
-  const saved = () => page.evaluate(() => localStorage.getItem("photo-filters"));
+  const saved = (): Promise<string | null> => page.evaluate(() => localStorage.getItem("photo-filters"));
   await expect.poll(saved).toContain("Private");
   await page.goto("/blog/");
   await page.goto(GALLERY);
@@ -573,7 +598,7 @@ test("choices that only private photos have are saved too, but not once the key 
   await expect(filterButton(page, "country")).toHaveText("All countries");
 });
 
-const savedFilters = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("photo-filters")!) as WantedFilters | null);
+const savedFilters = async (page: Page): Promise<unknown> => JSON.parse(await page.evaluate(() => localStorage.getItem("photo-filters") ?? "null"));
 
 test("refresh keeps a place that only private photos have, also with one of them open", async ({ page }) => {
   await unlock(page);
@@ -585,16 +610,16 @@ test("refresh keeps a place that only private photos have, also with one of them
   const shown = page.locator(".gallery > li:not([hidden]) a");
   await page.goto("/blog/");
   await page.goto(GALLERY);
-  for (const isOpen of [false, true]) {
+  const reload = async (): Promise<void> => {
     await expect(shown).toHaveCount(1);
     await expect(shown).toHaveAttribute("id", "private-DSC90001");
-    if (isOpen) {
-      await shown.click();
-      await expect(page).toHaveURL(/#private-DSC90001$/);
-    }
     await page.reload();
     await expect(filterButton(page, "year")).toHaveText("2019");
-  }
+  };
+  await reload();
+  await shown.click();
+  await expect(page).toHaveURL(/#private-DSC90001$/u);
+  await reload();
   await expect(viewer(page)).toBeVisible();
   await expect(shown).toHaveCount(1);
 });
@@ -615,7 +640,8 @@ test("entering a key keeps the saved country, and removing it forgets a choice t
   await choose(page, "country", "Germany");
   await expect.poll(() => savedFilters(page)).toEqual({ country: "Germany" });
   await page.goto("/blog/");
-  const other = await page.request.get(GALLERY).then((response) => response.text()).then((html) => html.match(/data-country="?(?!Germany)([^" >]+)"? /)![1]);
+  const html = await (await page.request.get(GALLERY)).text();
+  const other = defined(/data-country="?(?!Germany)([^" >]+)"? /u.exec(html)?.[1]);
   await unlock(page, { address: `${GALLERY}?country=${other}` });
   await keySaved(page);
   expect(await savedFilters(page)).toEqual({ country: "Germany" });
@@ -649,7 +675,7 @@ test("choice of the private photos is still saved after they could not be loaded
 test("dragging a finger on the dialog does not move the page", async ({ page }) => {
   await page.goto(GALLERY);
   await openButton(page).click();
-  const isStopped = (selector: string) => page.locator(selector).evaluate((element) => {
+  const isStopped = (selector: string): Promise<boolean> => page.locator(selector).evaluate((element) => {
     const event = Object.assign(new Event("touchmove", { bubbles: true, cancelable: true }), { touches: [{}] });
     return !element.dispatchEvent(event);
   });
@@ -657,27 +683,26 @@ test("dragging a finger on the dialog does not move the page", async ({ page }) 
   expect(await isStopped("[aria-labelledby=private-title]")).toBe(true);
 });
 
-const holdBack = async (page: Page, name: string) => {
-  let release!: () => void;
-  const released = new Promise<void>((resolve) => { release = resolve; });
+const holdBack = async (page: Page, name: string): Promise<() => void> => {
+  const released = createSignal();
   await page.route(`**${FOLDER}${name}`, async (route) => {
-    await released;
+    await released.given;
     await serve(route);
   });
-  return release;
+  return released.give;
 };
 
 test("key entered while the saved one is still being checked shows every photo once", async ({ page }) => {
   await unlock(page);
   await keySaved(page);
   // Saved before the page kept the places of the photos, so the padlock is still there.
-  await page.evaluate(() => localStorage.setItem("private-photos", "saved"));
+  await page.evaluate(() => { localStorage.setItem("private-photos", "saved"); });
   const release = await holdBack(page, "index.json");
   await page.goto(GALLERY);
   await submitKey(page, OTHER_KEY);
   await expect(state(page)).toHaveText("Checking the key…");
   release();
-  await expect(state(page)).toHaveText(/^The key works/);
+  await expect(state(page)).toHaveText(/^The key works/u);
   await page.waitForLoadState("networkidle");
   await expect(privatePhotos(page)).toHaveCount(PHOTOS.length);
 });
@@ -685,18 +710,17 @@ test("key entered while the saved one is still being checked shows every photo o
 test("key someone is typing is not replaced by the message about the saved one", async ({ page }) => {
   await unlock(page);
   await keySaved(page);
-  await page.evaluate(() => localStorage.setItem("private-photos", "saved"));
-  let refuse!: () => void;
-  const refused = new Promise<void>((resolve) => { refuse = resolve; });
+  await page.evaluate(() => { localStorage.setItem("private-photos", "saved"); });
+  const refused = createSignal();
   await page.route(`**${FOLDER}index.json`, async (route) => {
-    await refused;
+    await refused.given;
     await route.fulfill({ status: 500, body: "" });
   });
   await page.goto(GALLERY);
   await openButton(page).click();
   await input(page).fill("photos_new");
   const answer = page.waitForResponse(`**${FOLDER}index.json`);
-  refuse();
+  refused.give();
   await answer;
   await page.waitForLoadState("networkidle");
   await expect(input(page)).toHaveValue("photos_new");
@@ -726,11 +750,11 @@ test("photo that failed to load is loaded when it comes into view or is opened a
   await expect(viewer(page)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(viewer(page)).toBeHidden();
-  await privatePhotos(page).last().evaluate((link) => link.scrollIntoView());
+  await privatePhotos(page).last().evaluate((link) => { link.scrollIntoView(); });
   // The browser notices that the first one is out of view only with the next frame.
-  await page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)); }));
+  await nextFrame(page);
   isOffline = false;
-  await first.evaluate((link) => link.scrollIntoView());
+  await first.evaluate((link) => { link.scrollIntoView(); });
   await expect.poll(() => isLoaded(first.locator("img"))).toBe(true);
   await first.click();
   await expect.poll(() => isLoaded(page.locator("#lightbox figure img:first-child"))).toBe(true);
@@ -747,13 +771,13 @@ test("public photos and the places of the private ones are there before the answ
   await expect(visibility(page)).toBeVisible();
   const total = await page.locator(".gallery > li").count();
   await expect(count(page)).toHaveText(`${total} photos`);
-  const boxes = () => page.locator(".gallery > li, .gallery-filter > *").evaluateAll((all: HTMLElement[]) => all.map(({ offsetTop, offsetLeft, offsetWidth, offsetHeight }) => [offsetTop, offsetLeft, offsetWidth, offsetHeight]));
+  const boxes = (): Promise<number[][]> => page.locator(".gallery > li, .gallery-filter > *").evaluateAll((all: HTMLElement[]) => all.map(({ offsetTop, offsetLeft, offsetWidth, offsetHeight }) => [offsetTop, offsetLeft, offsetWidth, offsetHeight]));
   const before = await boxes();
   release();
   await expect(privatePhotos(page)).toHaveCount(PHOTOS.length);
   await expect(places(page)).toHaveCount(0);
   // Safari 15 rounds the height of a photo to whole pixels.
-  const moved = (await boxes()).flat().map((value, index) => Math.abs(value - before.flat()[index]!));
+  const moved = (await boxes()).flat().map((value, index) => Math.abs(value - defined(before.flat()[index])));
   expect(Math.max(...moved)).toBeLessThanOrEqual(PHOTOS.length);
 });
 
@@ -762,14 +786,14 @@ test("empty place keeps its height under the pointer @desktop", async ({ page })
   await page.setViewportSize({ width: 600, height: 800 });
   await unlock(page);
   await keySaved(page);
-  await page.route(`**${FOLDER}**`, () => {});
+  await page.route(`**${FOLDER}**`, () => undefined);
   await page.goto(GALLERY);
   const place = places(page).first();
-  const height = () => place.evaluate(({ offsetHeight }: HTMLElement) => offsetHeight);
+  const height = (): Promise<number> => place.evaluate(({ offsetHeight }: HTMLElement) => offsetHeight);
   const before = await height();
   const { left, top } = await box(place);
   await page.mouse.move(left + 50, top + 50);
-  await page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)); }));
+  await nextFrame(page);
   expect(await height()).toBe(before);
 });
 
@@ -822,8 +846,8 @@ test("original of a private photo is decrypted and opened in full size, and Back
   await privatePhotos(page).first().click();
   await expect(originalLink(page)).toHaveText("Original");
   await originalLink(page).click();
-  await page.waitForURL(/^blob:/);
-  expect(await page.evaluate(() => document.images[0]!.naturalWidth)).toBeGreaterThan(2000);
+  await page.waitForURL(/^blob:/u);
+  expect(await page.evaluate(() => document.images[0]?.naturalWidth)).toBeGreaterThan(2000);
   await page.goBack();
   await expect(viewer(page)).toBeVisible();
   await expect(originalLink(page)).toHaveText("Original");
@@ -851,7 +875,7 @@ test("original that could not be loaded says so and can be tried again", async (
   await expect(originalLink(page)).toHaveText("Original (could not be loaded)");
   await page.route(`**${FOLDER}${PHOTOS[0].original.file}`, serve);
   await originalLink(page).click();
-  await page.waitForURL(/^blob:/);
+  await page.waitForURL(/^blob:/u);
 });
 
 test("photos published before there were originals have no link to one", async ({ page }) => {
@@ -868,7 +892,7 @@ for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 800 });
     await unlock(page);
     await expect(visibility(page)).toBeVisible();
-    const [country, shown, label, text] = await Promise.all([filterButton(page, "country"), visibility(page), page.locator("#country-label"), count(page)].map(box)) as [Box, Box, Box, Box];
+    const [country, shown, label, text] = await Promise.all([box(filterButton(page, "country")), box(visibility(page)), box(page.locator("#country-label")), box(count(page))]);
     expect(shown.top).toBe(country.top);
     expect(Math.abs(shown.width - country.width)).toBeLessThan(1);
     expect(label.bottom).toBeLessThanOrEqual(country.top);
@@ -880,9 +904,9 @@ for (const width of [320, 390]) {
 test("dialog closes with its button, Escape and a click beside it, and fits the screen", async ({ page }) => {
   await page.goto(GALLERY);
   const closeWays = [
-    () => dialog(page).locator(".private-close").click(),
-    () => page.keyboard.press("Escape"),
-    () => page.mouse.click(5, 5),
+    (): Promise<void> => dialog(page).locator(".private-close").click(),
+    (): Promise<void> => page.keyboard.press("Escape"),
+    (): Promise<void> => page.mouse.click(5, 5),
   ];
   for (const close of closeWays) {
     await openButton(page).click();

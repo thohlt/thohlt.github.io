@@ -22,5 +22,5 @@ test("print shows only the text, in black on white, with link addresses @desktop
   await expect(page.locator("article")).toBeVisible();
   await expect(page.locator("body")).toHaveCSS("background-color", "rgb(255, 255, 255)");
   await expect(page.locator("body")).toHaveCSS("color", "rgb(0, 0, 0)");
-  expect(await styleOf(page.locator('.prose a[href^="http"]').first(), "content", "::after")).toMatch(/http|attr\(href\)/);
+  expect(await styleOf(page.locator('.prose a[href^="http"]').first(), "content", "::after")).toMatch(/http|attr\(href\)/u);
 });

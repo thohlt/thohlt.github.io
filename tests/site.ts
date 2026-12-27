@@ -4,4 +4,4 @@ export const PUBLIC = process.env.PUBLIC ?? new URL("../public", import.meta.url
 
 const sitemap = readFileSync(`${PUBLIC}/sitemap.xml`, "utf8");
 
-export const paths = [...[...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, url]) => new URL(url!).pathname), "/404.html"];
+export const paths = [...[...sitemap.matchAll(/<loc>([^<]+)<\/loc>/gu)].map(([, url = ""]) => new URL(url).pathname), "/404.html"];

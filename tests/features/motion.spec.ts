@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { POST, POST_WITH_IMAGES, animationsDone, box, deviceFor, expect, largeFiles, styleOf, test } from "../helpers.ts";
+import { POST, POST_WITH_IMAGES, animationsDone, attributeOf, box, createSignal, defined, deviceFor, expect, finishAnimationsIn, largeFiles, styleOf, test } from "../helpers.ts";
 
 interface Point {
   x: number;
@@ -12,42 +12,43 @@ const GALLERY = "/photography/";
 const CHEAP = ["transform", "opacity", "display", "overlay", "contentVisibility"];
 const CHEAP_IF_SMALL = ["--tilt", "--size", "--waiting", "clipPath", "strokeDasharray", "strokeDashoffset", "backgroundColor", "textDecorationColor", "borderTopColor", "borderRightColor", "borderBottomColor", "borderLeftColor"];
 
-const photo = (page: Page) => page.locator("#lightbox figure img:first-child");
+const photo = (page: Page): Locator => page.locator("#lightbox figure img:first-child");
 
-const animatedProperties = (page: Page) => page.evaluate(() => {
-  const isRunning = ({ timeline, playState }: Animation) => timeline === document.timeline && playState !== "finished";
-  const keyframes = document.getAnimations().filter(isRunning).flatMap(({ effect }) => (effect as KeyframeEffect).getKeyframes());
-  const meta = ["offset", "computedOffset", "easing", "composite"];
-  return [...new Set(keyframes.flatMap((keyframe) => Object.keys(keyframe).filter((key) => !meta.includes(key))))];
+const animatedProperties = (page: Page): Promise<string[]> => page.evaluate(() => {
+  const isRunning = ({ timeline, playState }: Animation): boolean => timeline === document.timeline && playState !== "finished";
+  const keyframes = document.getAnimations().filter(isRunning).flatMap(({ effect }) => (effect instanceof KeyframeEffect ? effect.getKeyframes() : []));
+  const meta = new Set(["offset", "computedOffset", "easing", "composite"]);
+  return [...new Set(keyframes.flatMap((keyframe) => Object.keys(keyframe).filter((key) => !meta.has(key))))];
 });
 
-const recordAnimations = (page: Page) => page.addInitScript(() => {
-  window.photoMoves = [];
-  const { animate } = Element.prototype;
-  Element.prototype.animate = function record(...options) {
-    const animation = animate.apply(this, options);
-    animation.pause();
-    window.photoMoves.push(animation);
-    return animation;
-  };
-});
+const recordAnimations = async (page: Page): Promise<void> => {
+  await page.addInitScript(() => {
+    window.photoMoves = [];
+    HTMLElement.prototype.animate = function record(...options): Animation {
+      const animation = Element.prototype.animate.apply(this, options);
+      animation.pause();
+      window.photoMoves.push(animation);
+      return animation;
+    };
+  });
+};
 
 // How far the middle of a photo is from the middle of the viewer.
-const centerOf = (image: Locator) => image.evaluate((element) => {
+const centerOf = (image: Locator): Promise<number> => image.evaluate((element) => {
   const { left, width } = element.getBoundingClientRect();
-  return left + width / 2 - element.closest("dialog")!.clientWidth / 2;
+  return left + width / 2 - (element.closest("dialog")?.clientWidth ?? Number.NaN) / 2;
 });
 
-const move = (page: Page, index: number) => page.evaluate((at) => window.photoMoves[at]!.finish(), index);
+const move = (page: Page, index: number): Promise<void> => page.evaluate((at) => { window.photoMoves[at]?.finish(); }, index);
 
 // The middle, because entries can change their size and straighten.
-const middleOf = async (locator: Locator) => {
+const middleOf = async (locator: Locator): Promise<Point> => {
   const { left, top, width, height } = await box(locator);
   return { x: left + width / 2, y: top + height / 2 };
 };
-const distance = (from: Point, to: Point) => Math.hypot(from.x - to.x, from.y - to.y);
+const distance = (from: Point, to: Point): number => Math.hypot(from.x - to.x, from.y - to.y);
 
-const expectOnThumbnail = async (page: Page, index: number) => {
+const expectOnThumbnail = async (page: Page, index: number): Promise<void> => {
   const thumbnail = page.locator(".gallery a img").nth(index);
   expect(distance(await middleOf(photo(page)), await middleOf(thumbnail))).toBeLessThan(3);
   expect((await box(photo(page))).width / (await box(thumbnail)).width).toBeCloseTo(1, 1);
@@ -56,7 +57,7 @@ const expectOnThumbnail = async (page: Page, index: number) => {
 test("drawings wait while the browser prepares the page in the background", async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(document, "prerendering", { value: true }));
   await page.goto("/uses/");
-  const states = () => page.evaluate(() => [".title-line", ".doodle path", ".sketch path"].map((path) => getComputedStyle(document.querySelector(path)!).animationPlayState.split(", ")[0]));
+  const states = (): Promise<(string | undefined)[]> => Promise.all([".title-line", ".doodle path", ".sketch path"].map(async (path) => (await styleOf(page.locator(path).first(), "animation-play-state")).split(", ")[0]));
   expect(await states()).toEqual(["paused", "paused", "paused"]);
   await page.evaluate(() => document.dispatchEvent(new Event("prerenderingchange")));
   expect(await states()).toEqual(["running", "running", "running"]);
@@ -72,7 +73,9 @@ test("photo grows from its thumbnail and shrinks back to it", async ({ page }) =
   await move(page, 0);
   await page.keyboard.press("Escape");
   await expect.poll(() => page.evaluate(() => window.photoMoves.length)).toBe(2);
-  await page.evaluate(() => { window.photoMoves[1]!.currentTime = Number(window.photoMoves[1]!.effect!.getTiming().duration) - 0.01; });
+  await page.evaluate(() => { const [, closing] = window.photoMoves;
+    if (closing) closing.currentTime = Number(closing.effect?.getTiming().duration) - 0.01;
+  });
   await expectOnThumbnail(page, 0);
   await expect(page.locator("#lightbox")).toBeVisible();
   await move(page, 1);
@@ -89,32 +92,31 @@ test("page behind the viewer comes back while the photo shrinks", async ({ page 
   await expect(page.locator("#lightbox[data-closing]")).toBeVisible();
   const closeButton = page.locator(".lightbox-close");
   expect(await closeButton.evaluate((button) => button.getAnimations().length)).toBe(1);
-  await closeButton.evaluate((button) => button.getAnimations().forEach((animation) => animation.finish()));
+  await closeButton.evaluate((button) => { button.getAnimations().forEach((animation) => { animation.finish(); }); });
   await expect(closeButton).toHaveCSS("opacity", "0");
 });
 
 test("photo closed before it is loaded still shrinks to its thumbnail", async ({ page }) => {
-  let sendLarge!: () => void;
-  const isClosed = new Promise<void>((resolve) => { sendLarge = resolve; });
+  const closed = createSignal();
   await page.goto(GALLERY);
   const files = await largeFiles(page.locator(".gallery a").first());
   await page.route((url) => files.includes(url.href), async (route) => {
-    await isClosed;
-    await route.continue().catch(() => {});
+    await closed.given;
+    await route.continue().catch(() => undefined);
   });
   await page.addStyleTag({ content: ".lightbox { transition-duration: 60s !important }" });
   await page.locator(".gallery a").first().click();
   await expect(page.locator("#lightbox")).toBeVisible();
-  const thumbnail = await photo(page).getAttribute("src");
+  const thumbnail = await attributeOf(photo(page), "src");
   await page.keyboard.press("Escape");
   await expect(page.locator("#lightbox[data-closing]")).toHaveCount(1);
 
   const loaded = page.waitForResponse((response) => files.includes(response.url()));
-  sendLarge();
+  closed.give();
   const large = await loaded;
   await large.finished();
   await page.evaluate((src) => Object.assign(new Image(), { src }).decode(), large.url());
-  await expect(photo(page)).toHaveAttribute("src", thumbnail!);
+  await expect(photo(page)).toHaveAttribute("src", thumbnail);
 });
 
 test("next photo slides in from the side it comes from, while the old one leaves to the other", async ({ page }) => {
@@ -126,27 +128,27 @@ test("next photo slides in from the side it comes from, while the old one leaves
   const leaving = page.locator("#lightbox .leaving");
   for (const [key, number, side] of [["ArrowRight", 2, 1], ["ArrowLeft", 1, -1]] as const) {
     await page.keyboard.press(key);
-    await expect(page.locator(".lightbox-position")).toHaveText(new RegExp(`^${number} of `));
+    await expect(page.locator(".lightbox-position")).toHaveText(new RegExp(`^${number} of `, "u"));
     await expect(leaving).toHaveCount(1);
     await expect(leaving).toHaveAttribute("alt", "");
     expect(Math.sign(await centerOf(photo(page)))).toBe(side);
-    await page.evaluate(() => document.querySelectorAll("#lightbox img").forEach((image) => image.getAnimations().forEach((animation) => { animation.currentTime = 59_000; })));
+    await page.evaluate(() => { document.querySelectorAll("#lightbox img").forEach((image) => { image.getAnimations().forEach((animation) => { animation.currentTime = 59_000; }); }); });
     expect(Math.sign(await centerOf(leaving))).toBe(-side);
-    await page.evaluate(() => document.querySelectorAll("#lightbox img").forEach((image) => image.getAnimations().forEach((animation) => animation.finish())));
+    await page.evaluate(() => { document.querySelectorAll("#lightbox img").forEach((image) => { image.getAnimations().forEach((animation) => { animation.finish(); }); }); });
     await expect(leaving).toHaveCount(0);
     expect(Math.abs(await centerOf(photo(page)))).toBeLessThan(1);
   }
 });
 
 // With the time set too, because pause() alone takes effect only a moment later.
-const pauseAt = (image: Locator, time: number) => image.evaluate((element, currentTime) => {
+const pauseAt = (image: Locator, time: number): Promise<void> => image.evaluate((element, currentTime) => {
   for (const animation of element.getAnimations()) {
     animation.pause();
     animation.currentTime = currentTime;
   }
 }, time);
 
-const touch = (page: Page, type: string, clientX: number) => page.locator("#lightbox").evaluate((dialog, [name, x]) => {
+const touch = (page: Page, type: string, clientX: number): Promise<void> => page.locator("#lightbox").evaluate((dialog, [name, x]) => {
   dialog.dispatchEvent(new PointerEvent(name, { pointerType: "touch", isPrimary: true, bubbles: true, clientX: x, clientY: 100 }));
 }, [type, clientX] as const);
 
@@ -161,7 +163,7 @@ test("swiped photo leaves in the direction of the finger, also after a long way"
   await touch(page, "pointerup", 50);
   const leaving = page.locator("#lightbox .leaving");
   await expect(leaving).toHaveCount(1);
-  await leaving.evaluate((image) => image.getAnimations().forEach((animation) => { animation.currentTime = 59_000; }));
+  await leaving.evaluate((image) => { image.getAnimations().forEach((animation) => { animation.currentTime = 59_000; }); });
   expect(await centerOf(leaving)).toBeLessThan(-350);
 });
 
@@ -186,7 +188,7 @@ test("photo caught on its way stays under the finger", async ({ page }) => {
   // Back where the finger started, the photo still has to return to its place.
   await touch(page, "pointermove", 200);
   await touch(page, "pointerup", 200);
-  await page.evaluate(() => document.querySelectorAll("#lightbox img").forEach((image) => image.getAnimations().forEach((animation) => animation.finish())));
+  await page.evaluate(() => { document.querySelectorAll("#lightbox img").forEach((image) => { image.getAnimations().forEach((animation) => { animation.finish(); }); }); });
   expect(Math.abs(await centerOf(photo(page)))).toBeLessThan(1);
 });
 
@@ -208,41 +210,50 @@ test("paging fast leaves one photo, in its place", async ({ page }) => {
   await expect(page.locator("#lightbox")).toBeVisible();
   for (let index = 2; index <= 5; index += 1) {
     await page.keyboard.press("ArrowRight");
-    await expect(page.locator(".lightbox-position")).toHaveText(new RegExp(`^${index} of `));
+    await expect(page.locator(".lightbox-position")).toHaveText(new RegExp(`^${index} of `, "u"));
   }
   await page.keyboard.press("ArrowLeft");
-  await expect(page.locator(".lightbox-position")).toHaveText(/^4 of /);
+  await expect(page.locator(".lightbox-position")).toHaveText(/^4 of /u);
   await animationsDone(page);
   await expect(page.locator("#lightbox figure img")).toHaveCount(1);
   await expect(photo(page)).toHaveCSS("opacity", "1");
   expect(Math.abs(await centerOf(photo(page)))).toBeLessThan(1);
 });
 
-const expectMovesFrom = async (page: Page, entry: Locator, before: Point) => {
-  await expect.poll(() => entry.evaluate((element) => window.photoMoves.some(({ effect }) => (effect as KeyframeEffect).target === element))).toBe(true);
+const expectMovesFrom = async (page: Page, entry: Locator, before: Point): Promise<void> => {
+  await expect.poll(() => entry.evaluate((element) => window.photoMoves.some(({ effect }) => effect instanceof KeyframeEffect && effect.target === element))).toBe(true);
   expect(distance(await middleOf(entry), before)).toBeLessThan(2);
   await expect(entry).toHaveCSS("opacity", "1");
-  await page.evaluate(() => window.photoMoves.forEach((animation) => animation.finish()));
+  await page.evaluate(() => { window.photoMoves.forEach((animation) => { animation.finish(); }); });
   expect(distance(await middleOf(entry), before)).toBeGreaterThan(10);
 };
 
+interface TwoCountries {
+  first: Locator;
+  second: Locator;
+  countries: [string, string];
+  choose: (country: string) => Promise<void>;
+}
+
 // Keeps one photo of each of two countries, so that the second one has to move.
-const openTwoCountries = async (page: Page) => {
+const openTwoCountries = async (page: Page): Promise<TwoCountries> => {
   await recordAnimations(page);
   await page.goto(GALLERY);
-  const countries = await page.evaluate(() => {
-    const first = new Map<string, HTMLElement>();
-    for (const item of document.querySelectorAll<HTMLElement>(".gallery > li")) {
-      if (first.size < 2 && !first.has(item.dataset.country!)) first.set(item.dataset.country!, item);
+  const names = await page.locator(".gallery > li").evaluateAll((items) => {
+    const kept = new Set<string>();
+    for (const item of items) {
+      const { country = "" } = item.dataset;
+      if (kept.size < 2 && !kept.has(country)) kept.add(country);
       else item.remove();
     }
-    return [...first.keys()] as [string, string];
+    return [...kept];
   });
+  const countries: [string, string] = [defined(names[0]), defined(names[1])];
   const [first, second] = [page.locator(".gallery > li").first(), page.locator(".gallery > li").last()];
   await second.scrollIntoViewIfNeeded();
   await page.mouse.move(0, 0);
   // Picked by hand, the filter would scroll the page back up first.
-  const choose = (country: string) => page.locator(`[data-filter="country"] [value="${country}"]`).evaluate((choice: HTMLElement) => choice.click());
+  const choose = (country: string): Promise<void> => page.locator(`[data-filter="country"] [value="${country}"]`).evaluate((choice: HTMLElement) => { choice.click(); });
   return { first, second, choose, countries };
 };
 
@@ -262,14 +273,14 @@ test("photo that becomes larger when filtered starts at its old size and never m
   await choose(countries[1]);
   expect((await box(second)).width / before.width).toBeCloseTo(1, 1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
-  await page.evaluate(() => window.photoMoves.forEach((animation) => animation.finish()));
+  await page.evaluate(() => { window.photoMoves.forEach((animation) => { animation.finish(); }); });
   expect((await box(second)).width).toBeGreaterThan(before.width * 1.5);
 });
 
 test("photos filtered again on their way go on from there", async ({ page }) => {
   const { second, choose, countries } = await openTwoCountries(page);
   await choose(countries[1]);
-  await page.evaluate(() => window.photoMoves.forEach((animation) => { animation.currentTime = Number(animation.effect!.getTiming().duration) / 2; }));
+  await page.evaluate(() => { window.photoMoves.forEach((animation) => { animation.currentTime = Number(animation.effect?.getTiming().duration) / 2; }); });
   const onTheWay = await middleOf(second);
   await choose("");
   expect(distance(await middleOf(second), onTheWay)).toBeLessThan(2);
@@ -280,7 +291,7 @@ test("photo that is still fading in goes on from there when filtered again", asy
   const { first, choose, countries } = await openTwoCountries(page);
   await choose(countries[1]);
   await choose("");
-  await first.evaluate((item) => item.getAnimations().forEach((animation) => { animation.currentTime = 40; }));
+  await first.evaluate((item) => { item.getAnimations().forEach((animation) => { animation.currentTime = 40; }); });
   const opacity = Number(await styleOf(first, "opacity"));
   expect(opacity).toBeGreaterThan(0);
   expect(opacity).toBeLessThan(1);
@@ -295,9 +306,9 @@ test("search results that stay move to their new place, and new ones fade in", a
   await input.fill("privac");
   const results = page.locator(".search-results > li");
   await expect(results.first()).toHaveCSS("opacity", "0");
-  await page.evaluate(() => window.photoMoves.forEach((animation) => animation.finish()));
+  await page.evaluate(() => { window.photoMoves.forEach((animation) => { animation.finish(); }); });
   await expect(results.first()).toHaveCSS("opacity", "1");
-  const kept = await results.first().locator("a").getAttribute("href");
+  const kept = await attributeOf(results.first().locator("a"), "href");
   const before = await middleOf(results.first());
   await input.fill("privacy");
   const entry = page.locator(".search-results > li", { has: page.locator(`a[href="${kept}"]`) });
@@ -321,7 +332,7 @@ for (const [name, path, buttonClass, menuId] of [["theme menu", "/uses/", ".them
     const closing = await box(menu);
     expect(Math.abs(closing.left - left)).toBeLessThan(1);
     expect(Math.abs(closing.top - top)).toBeLessThan(2);
-    await menu.evaluate((element) => element.getAnimations().forEach((animation) => animation.finish()));
+    await menu.evaluate((element) => { element.getAnimations().forEach((animation) => { animation.finish(); }); });
     await expect(menu).toBeHidden();
   });
 
@@ -334,7 +345,7 @@ for (const [name, path, buttonClass, menuId] of [["theme menu", "/uses/", ".them
     await page.keyboard.press("Escape");
     await expect(page.locator(menuId)).toHaveAttribute("data-closing", "");
     await page.clock.runFor(1000);
-    expect(await page.locator(menuId).evaluate((element) => element.getAnimations().map((animation) => (animation as CSSAnimation).animationName))).toContain("menu-close");
+    expect(await page.locator(menuId).evaluate((element) => element.getAnimations().map((animation) => (animation instanceof CSSAnimation ? animation.animationName : "")))).toContain("menu-close");
   });
 }
 
@@ -353,7 +364,7 @@ test("image zoomed while it opens stays on the screen @phone", async ({ page }) 
   await page.goto(POST_WITH_IMAGES);
   await page.locator(".post-image").first().click();
   await expect(page.locator("#lightbox")).toBeVisible();
-  await page.locator(".lightbox-zoom").evaluate((button: HTMLElement) => button.click());
+  await page.locator(".lightbox-zoom").evaluate((button: HTMLElement) => { button.click(); });
   const { top, bottom } = await box(photo(page));
   expect(top).toBeLessThan(800);
   expect(bottom).toBeGreaterThan(0);
@@ -371,7 +382,7 @@ test("image grows from its old size when zoomed @phone", async ({ page }) => {
   const start = await box(photo(page));
   expect(start.width / fitted.width).toBeCloseTo(1, 1);
   expect(Math.abs(start.top - fitted.top)).toBeLessThan(20);
-  await page.evaluate(() => document.getAnimations().forEach((animation) => (animation.effect as KeyframeEffect).target!.matches("#lightbox img") && animation.finish()));
+  await finishAnimationsIn(page, "#lightbox img");
   expect((await box(photo(page))).width).toBeGreaterThan(fitted.width * 1.1);
 });
 
@@ -381,10 +392,9 @@ test("large image waits until the zoom has ended @desktop", async ({ page }) => 
   await page.goto(POST_WITH_IMAGES);
   const link = page.locator(".post-image").first();
   const large = await link.evaluate(({ href }: HTMLAnchorElement) => href);
-  let release!: () => void;
-  const released = new Promise<void>((resolve) => { release = resolve; });
+  const released = createSignal();
   await page.route(large, async (route) => {
-    await released;
+    await released.given;
     await route.continue();
   });
   // Only a loaded image has the smaller version to show first.
@@ -395,10 +405,10 @@ test("large image waits until the zoom has ended @desktop", async ({ page }) => 
   await animationsDone(page);
   await page.addStyleTag({ content: ".lightbox { transition-duration: 60s !important }" });
   await page.locator(".lightbox-zoom").click();
-  release();
+  released.give();
   await page.evaluate((src) => Object.assign(new Image(), { src }).decode(), large);
   await expect(photo(page)).not.toHaveAttribute("src", large);
-  await photo(page).evaluate((image) => image.getAnimations().forEach((animation) => animation.finish()));
+  await photo(page).evaluate((image) => { image.getAnimations().forEach((animation) => { animation.finish(); }); });
   await expect(photo(page)).toHaveAttribute("src", large);
 });
 
@@ -438,14 +448,13 @@ for (const [name, path, selector, edges] of [["recent photo", "/", ".recent-phot
 test("page fades to the other theme, but switches at once with reduced motion", async ({ page }) => {
   await page.addInitScript(() => {
     window.fades = 0;
-    if (!document.startViewTransition) return;
-    const { startViewTransition } = Document.prototype;
-    document.startViewTransition = function count(...options) {
+    if (!("startViewTransition" in document)) return;
+    document.startViewTransition = function count(...options): ViewTransition {
       window.fades += 1;
-      return startViewTransition.apply(this, options);
+      return Document.prototype.startViewTransition.apply(this, options);
     };
   });
-  const chooseDark = async () => {
+  const chooseDark = async (): Promise<number> => {
     await page.goto("/uses/");
     await page.locator(".theme-button").click();
     await page.locator('[data-theme-choice="dark"]').click();
@@ -467,14 +476,14 @@ test("menu icons tilt under the pointer without turning into a blurry bitmap", a
   const icon = page.locator(".theme-button .icon:visible");
   await page.locator(".theme-button").hover();
   // Chrome only draws an icon anew for each frame if the animated property is not the transform itself.
-  expect(await icon.evaluate((element) => element.getAnimations().map((animation) => (animation as CSSTransition).transitionProperty))).toEqual(["--tilt"]);
-  await icon.evaluate((element) => element.getAnimations().forEach((animation) => animation.finish()));
-  await expect(icon).toHaveCSS("transform", /^matrix\(0\.99/);
+  expect(await icon.evaluate((element) => element.getAnimations().map((animation) => (animation instanceof CSSTransition ? animation.transitionProperty : "")))).toEqual(["--tilt"]);
+  await icon.evaluate((element) => { element.getAnimations().forEach((animation) => { animation.finish(); }); });
+  await expect(icon).toHaveCSS("transform", /^matrix\(0\.99/u);
 });
 
 test("icons shrink while pressed @desktop", async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 800 });
-  const pressed = async (button: Locator) => {
+  const pressed = async (button: Locator): Promise<string> => {
     await button.hover();
     await page.mouse.down();
     await animationsDone(page);
@@ -503,14 +512,13 @@ for (const [name, path, selector] of [["recent photos", "/", ".recent-photos li"
 
 test("linked photo is there at once", async ({ page }) => {
   await page.goto(GALLERY);
-  const id = await page.locator(".gallery a").nth(3).getAttribute("id");
+  const id = await attributeOf(page.locator(".gallery a").nth(3), "id");
   await recordAnimations(page);
   await page.addInitScript(() => {
     window.transitions = [];
     addEventListener("transitionrun", ({ target, propertyName }) => {
       // Chrome 141 rests the pointer on the close button at the top left.
-      const element = target as Element;
-      if (element.closest(".lightbox") && !element.matches(":hover")) window.transitions.push(propertyName);
+      if (target instanceof Element && target.closest(".lightbox") && !target.matches(":hover")) window.transitions.push(propertyName);
     }, true);
   });
   await page.goto(`${GALLERY}?linked#${id}`);
@@ -526,11 +534,11 @@ test("table of contents unrolls and rolls up again, with its entries in place @p
   test.skip(!canUnroll, "opens without animation in this browser");
   await page.addStyleTag({ content: ".toc details > ul, .toc details::details-content { transition-duration: 60s !important }" });
   const list = page.locator(".toc details > ul");
-  const isUncovered = () => list.evaluate((element) => {
+  const isUncovered = (): Promise<boolean> => list.evaluate((element) => {
     const { left, top, width, height } = element.getBoundingClientRect();
     return Boolean(document.elementFromPoint(left + width / 2, top + height / 2)?.closest(".toc ul"));
   });
-  const finish = () => page.evaluate(() => document.getAnimations().forEach((animation) => (animation.effect as KeyframeEffect).target!.closest(".toc") && animation.finish()));
+  const finish = (): Promise<void> => finishAnimationsIn(page, ".toc");
   await page.locator(".toc summary").click();
   await expect(page.locator(".toc details[open]")).toHaveCount(1);
   expect(await isUncovered()).toBe(false);
@@ -552,10 +560,10 @@ for (const [name, width] of [["bar", 390], ["sidebar", 1440]] as const) {
     await page.goto(POST);
     await page.addStyleTag({ content: ".toc-chevron { transition-duration: 60s !important }" });
     await page.locator(".toc summary").click();
-    await page.evaluate(() => document.querySelector(".toc-chevron")!.getAnimations().forEach((animation) => { animation.currentTime = 15_000; }));
-    const scrollers = await page.evaluate(() => [document.documentElement, document.querySelector(".toc")!].filter((element) => {
+    await page.locator(".toc-chevron").evaluate((arrow) => { arrow.getAnimations().forEach((animation) => { animation.currentTime = 15_000; }); });
+    const scrollers = await page.evaluate(() => [document.documentElement, ...document.querySelectorAll(".toc")].filter((element) => {
       const { overflowX } = getComputedStyle(element);
-      const canScroll = element === document.documentElement ? overflowX !== "hidden" : /auto|scroll/.test(overflowX);
+      const canScroll = element === document.documentElement ? overflowX !== "hidden" : /auto|scroll/u.test(overflowX);
       return canScroll && element.scrollWidth > element.clientWidth;
     }).length);
     expect(scrollers).toBe(0);
@@ -563,49 +571,48 @@ for (const [name, width] of [["bar", 390], ["sidebar", 1440]] as const) {
 }
 
 test("pages fade into each other", async ({ page }) => {
-  await page.addInitScript(() => addEventListener("pagereveal", ({ viewTransition }) => { window.hasFade = Boolean(viewTransition); }));
+  await page.addInitScript(() => { addEventListener("pagereveal", ({ viewTransition }) => { window.hasFade = Boolean(viewTransition); }); });
   await page.goto("/uses/");
   test.skip(!(await page.evaluate(() => "CSSViewTransitionRule" in window)), "changes pages without a fade in this browser");
   await page.locator('.site-header a[href$="/favorites/"]').click();
-  await expect(page).toHaveURL(/\/favorites\/$/);
+  await expect(page).toHaveURL(/\/favorites\/$/u);
   await expect.poll(() => page.evaluate(() => window.hasFade)).toBe(true);
 });
 
-// Not in the types of TypeScript, because only Chromium has it.
-type LayoutShift = PerformanceEntry & { value: number };
 type Action = [path: string, act: (page: Page) => Promise<void>];
 
 const actions: Record<string, Action> = {
-  "home page": ["/", async () => {}],
-  "theme menu": ["/uses/", (page) => page.locator(".theme-button").click()],
-  "table of contents": [POST, (page) => page.locator(".toc summary").click()],
-  "photo viewer": [GALLERY, async (page) => {
+  "home page": ["/", (): Promise<void> => Promise.resolve()],
+  "theme menu": ["/uses/", (page): Promise<void> => page.locator(".theme-button").click()],
+  "table of contents": [POST, (page): Promise<void> => page.locator(".toc summary").click()],
+  "photo viewer": [GALLERY, async (page): Promise<void> => {
     await page.locator(".gallery a").first().click();
     await expect(page.locator("#lightbox")).toBeVisible();
   }],
-  paging: [GALLERY, async (page) => {
+  paging: [GALLERY, async (page): Promise<void> => {
     await page.locator(".gallery a").first().click();
     await expect(page.locator("#lightbox")).toBeVisible();
     await animationsDone(page);
     await page.keyboard.press("ArrowRight");
-    await expect(page.locator(".lightbox-position")).toHaveText(/^2 of /);
+    await expect(page.locator(".lightbox-position")).toHaveText(/^2 of /u);
   }],
 };
 
 // They move the page on purpose, right after an input.
 const listChanges: Record<string, Action> = {
-  "country filter": [GALLERY, (page) => page.locator('[data-filter="country"] [value]').nth(1).evaluate((choice: HTMLElement) => choice.click())],
-  "search results": ["/search/", async (page) => {
+  "country filter": [GALLERY, (page): Promise<void> => page.locator('[data-filter="country"] [value]').nth(1).evaluate((choice: HTMLElement) => { choice.click(); })],
+  "search results": ["/search/", async (page): Promise<void> => {
     await page.locator("#search-input").fill("privacy");
     await expect(page.locator(".search-results > li").first()).toBeVisible();
   }],
 };
 
-const recordShifts = (page: Page) => page.evaluate(() => {
+const recordShifts = (page: Page): Promise<void> => page.evaluate(() => {
   window.shifts = 0;
   if (!window.PerformanceObserver.supportedEntryTypes.includes("layout-shift")) return;
   new PerformanceObserver((list) => {
-    for (const { value } of list.getEntries() as LayoutShift[]) window.shifts += value;
+    // Not in the types of TypeScript, because only Chromium has it.
+    for (const entry of list.getEntries()) if ("value" in entry) window.shifts += Number(entry.value);
   }).observe({ type: "layout-shift" });
 });
 

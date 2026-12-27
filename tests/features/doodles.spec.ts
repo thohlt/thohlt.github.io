@@ -1,15 +1,22 @@
-import type { Page } from "@playwright/test";
-import { POST, box, deviceFor, expect, test } from "../helpers.ts";
+import type { Locator, Page } from "@playwright/test";
+import { POST, box, deviceFor, expect, styleOf, test } from "../helpers.ts";
 import { paths } from "../site.ts";
 
-const drawing = (page: Page) => page.locator(".page-header .doodle");
-const line = (page: Page) => page.locator(".page-header .title-line");
+const drawing = (page: Page): Locator => page.locator(".page-header .doodle");
+const line = (page: Page): Locator => page.locator(".page-header .title-line");
+
+interface Measures {
+  points: { x: number; y: number }[];
+  texts: { left: number; right: number; top: number; bottom: number }[];
+  width: number;
+}
 
 // Points along the lines, and the lines of text they must not touch, on the screen.
-const measure = (page: Page) => page.evaluate(() => {
-  const points = [...document.querySelectorAll<SVGPathElement>(".page-header path")].filter((path) => path.getClientRects().length).flatMap((path) => {
-    const { left } = path.ownerSVGElement!.getBoundingClientRect();
-    const matrix = path.getScreenCTM()!;
+const measure = (page: Page): Promise<Measures> => page.evaluate(() => {
+  const points = [...document.querySelectorAll(".page-header path")].flatMap((path) => {
+    if (!(path instanceof SVGPathElement) || !path.ownerSVGElement || path.getClientRects().length === 0) return [];
+    const { left } = path.ownerSVGElement.getBoundingClientRect();
+    const matrix = path.getScreenCTM() ?? undefined;
     const length = path.getTotalLength();
     return Array.from({ length: 401 }, (_, step) => {
       const point = path.getPointAtLength((length * step) / 400).matrixTransform(matrix);
@@ -17,7 +24,7 @@ const measure = (page: Page) => page.evaluate(() => {
     }).filter(({ x }) => x >= left);
   });
   const texts = [...document.querySelectorAll(".page-header, .page-header :not(svg, svg *)")].flatMap(({ childNodes }) => [...childNodes]).flatMap((node) => {
-    if (!(node instanceof Text) || !node.data.trim()) return [];
+    if (!(node instanceof Text) || node.data.trim() === "") return [];
     const range = document.createRange();
     range.selectNodeContents(node);
     return [...range.getClientRects()].map(({ left, right, top, bottom }) => ({ left, right, top, bottom }));
@@ -43,23 +50,28 @@ for (const path of paths) {
   });
 }
 
+type Point = Record<"x" | "y", number>;
+
+const endsOf = (path: Locator): Promise<readonly [Point, Point]> => path.evaluate((element: SVGPathElement) => {
+  const pointAt = (length: number): Point => {
+    const { x, y } = element.getPointAtLength(length).matrixTransform(element.getScreenCTM() ?? undefined);
+    return { x, y };
+  };
+  return [pointAt(0), pointAt(element.getTotalLength())] as const;
+});
+
 for (const width of [320, 390, 820, 1440, 2560]) {
   test(`line under the title reaches from its start to the drawing (${width}px) ${deviceFor({ width })}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await page.goto("/uses/");
-    const ends = await page.evaluate(() => {
-      const [stroke, ground] = [".title-line path", ".doodle path"].map((selector) => document.querySelector<SVGPathElement>(selector)!) as [SVGPathElement, SVGPathElement];
-      const pointAt = (path: SVGPathElement, length: number) => path.getPointAtLength(length).matrixTransform(path.getScreenCTM()!);
-      const header = document.querySelector(".page-header")!.getBoundingClientRect();
-      const visible = document.querySelector(".title-line")!.getBoundingClientRect();
-      const next = ground.getBoundingClientRect().width ? pointAt(ground, 0) : { x: header.right, y: null };
-      const [start, end] = [pointAt(stroke, 0), pointAt(stroke, stroke.getTotalLength())] as const;
-      return { start: start.x, visible: visible.left, header: header.left, end: end.x, next: next.x, step: next.y === null ? 0 : end.y - next.y };
-    });
-    expect(ends.visible).toBeCloseTo(ends.header, 0);
-    expect(ends.start).toBeLessThanOrEqual(ends.header);
-    expect(Math.abs(ends.end - ends.next)).toBeLessThan(4);
-    expect(Math.abs(ends.step)).toBeLessThan(0.5);
+    const header = await box(page.locator(".page-header"));
+    const [start, end] = await endsOf(line(page).locator("path"));
+    // On small screens there is no drawing.
+    const [next] = await drawing(page).isVisible() ? await endsOf(drawing(page).locator("path").first()) : [{ x: header.right, y: end.y }];
+    expect((await box(line(page))).left).toBeCloseTo(header.left, 0);
+    expect(start.x).toBeLessThanOrEqual(header.left);
+    expect(Math.abs(end.x - next.x)).toBeLessThan(4);
+    expect(Math.abs(end.y - next.y)).toBeLessThan(0.5);
   });
 }
 
@@ -93,11 +105,8 @@ test("sections have different drawings, in the color that marks their menu entry
   const sections = ["/blog/", "/photography/", "/uses/", "/favorites/"];
   for (const path of sections) {
     await page.goto(path);
-    const [mark, accent] = await page.evaluate(() => [
-      getComputedStyle(document.querySelector('.menu [aria-current="page"]')!).borderBottomColor,
-      getComputedStyle(document.querySelector(".doodle .accent")!).stroke,
-    ]);
-    expect(accent).toBe(mark);
+    const mark = await styleOf(page.locator('.menu [aria-current="page"]'), "border-bottom-color");
+    expect(await styleOf(drawing(page).locator(".accent").first(), "stroke")).toBe(mark);
     seen.add(await drawing(page).locator("path").first().getAttribute("d"));
   }
   expect(seen.size).toBe(sections.length);
@@ -128,8 +137,8 @@ for (const path of ["/uses/", "/favorites/"]) {
   test(`small drawings of ${path} start when the one in the header is complete`, async ({ page }) => {
     await page.goto(path);
     const [end, start] = await page.evaluate(() => {
-      const seconds = (value: string) => parseFloat(value.split(", ")[0]!);
-      const strokes = (selector: string) => [...document.querySelectorAll(selector)].map((stroke) => getComputedStyle(stroke));
+      const seconds = (value: string): number => Number.parseFloat(value);
+      const strokes = (selector: string): CSSStyleDeclaration[] => [...document.querySelectorAll(selector)].map((stroke) => getComputedStyle(stroke));
       return [
         Math.max(...strokes(".doodle path").map(({ animationDelay, animationDuration }) => seconds(animationDelay) + seconds(animationDuration))),
         Math.min(...strokes(".sketch path").map(({ animationDelay }) => seconds(animationDelay))),
@@ -144,16 +153,16 @@ test("small drawings further down appear and disappear with the scrolling @phone
   await page.setViewportSize({ width: 390, height: 700 });
   await page.goto("/uses/");
   test.skip(!(await page.evaluate(() => CSS.supports("animation-timeline: view()"))), "draws all of them at the start in this browser");
-  await page.evaluate(() => document.getAnimations().forEach((animation) => animation.timeline === document.timeline && animation.finish()));
+  await page.evaluate(() => { for (const animation of document.getAnimations()) if (animation.timeline === document.timeline) animation.finish(); });
   const stroke = page.locator(".sketch").last().locator("path").first();
   await expect(stroke).toHaveCSS("opacity", "0");
-  await page.locator(".sketch").last().evaluate((sketch) => sketch.scrollIntoView({ block: "center" }));
+  await page.locator(".sketch").last().evaluate((sketch) => { sketch.scrollIntoView({ block: "center" }); });
   await expect(stroke).toHaveCSS("opacity", "1");
-  await expect(stroke).toHaveCSS("stroke-dashoffset", /^0(px|%)?$/);
+  await expect(stroke).toHaveCSS("stroke-dashoffset", /^0(px|%)?$/u);
   // Half drawn on the way in, which Firefox once left out.
-  await page.locator(".sketch").last().evaluate((sketch) => scrollBy(0, sketch.getBoundingClientRect().bottom - innerHeight));
-  await expect(stroke).toHaveCSS("stroke-dashoffset", /^0\.\d+(px)?$/);
-  await page.evaluate(() => scrollTo(0, 0));
+  await page.locator(".sketch").last().evaluate((sketch) => { scrollBy(0, sketch.getBoundingClientRect().bottom - innerHeight); });
+  await expect(stroke).toHaveCSS("stroke-dashoffset", /^0\.\d+(px)?$/u);
+  await page.evaluate(() => { scrollTo(0, 0); });
   await expect(stroke).toHaveCSS("opacity", "0");
 });
 
@@ -163,11 +172,11 @@ test("underlines of the headings vary, and no two alike follow each other @deskt
     await page.goto(path);
     const lines = await page.locator(":is(.prose, .preview) > h2 > a").evaluateAll((links) => links.map((link) => {
       const style = getComputedStyle(link, "::after");
-      return style.getPropertyValue("mask-image") || style.getPropertyValue("-webkit-mask-image");
+      return style.getPropertyValue("mask-image") + style.getPropertyValue("-webkit-mask-image");
     }));
-    expect(lines.filter((line) => !line.includes("svg"))).toEqual([]);
-    expect(lines.filter((line, index) => line === lines[index - 1]), path).toEqual([]);
-    for (const line of lines) seen.add(line);
+    expect(lines.filter((underline) => !underline.includes("svg"))).toEqual([]);
+    expect(lines.filter((underline, index) => underline === lines[index - 1]), path).toEqual([]);
+    for (const underline of lines) seen.add(underline);
   }
   expect(seen.size).toBeGreaterThanOrEqual(6);
 });

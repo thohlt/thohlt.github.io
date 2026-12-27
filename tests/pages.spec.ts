@@ -1,4 +1,4 @@
-import { expect, test } from "./helpers.ts";
+import { defined, expect, test } from "./helpers.ts";
 import { paths } from "./site.ts";
 
 for (const path of paths) {
@@ -30,7 +30,7 @@ for (const path of paths) {
     const fonts: string[] = [];
     page.on("request", (request) => request.url().endsWith(".woff2") && fonts.push(new URL(request.url()).pathname));
     await page.goto(path);
-    await page.evaluate(() => document.fonts.ready.then(() => {}));
+    await page.evaluate(async () => { await document.fonts.ready; });
     expect(fonts).toContain("/fonts/atkinson-hyperlegible-next-basic.woff2");
     expect(fonts.filter((font) => font.includes("-more"))).toEqual([]);
   });
@@ -38,14 +38,15 @@ for (const path of paths) {
 
 test("accented letters outside the basic font file still have the font of the site @desktop", async ({ page }) => {
   await page.goto("/");
-  const loaded = page.waitForResponse(/atkinson-hyperlegible-next-more\.woff2$/);
+  const loaded = page.waitForResponse(/atkinson-hyperlegible-next-more\.woff2$/u);
   await page.locator("h1").evaluate((heading) => { heading.textContent = "Çalışkan Ångström"; });
   expect((await loaded).status()).toBe(200);
 });
 
 test("site works from another address, such as a tunnel to a local server", async ({ page, baseURL }) => {
-  test.skip(!baseURL!.includes("localhost"), "needs a second address of the same server");
-  const tunnel = baseURL!.replace("localhost", "127.0.0.1");
+  const address = defined(baseURL);
+  test.skip(!address.includes("localhost"), "needs a second address of the same server");
+  const tunnel = address.replace("localhost", "127.0.0.1");
   const elsewhere: string[] = [];
   page.on("request", (request) => request.url().startsWith("http") && !request.url().startsWith(tunnel) && elsewhere.push(request.url()));
   await page.goto(`${tunnel}/`);
@@ -58,12 +59,12 @@ test("site works from another address, such as a tunnel to a local server", asyn
 
   await page.goto(`${tunnel}/search/?q=nixos`);
   await page.locator(".search-results a").first().click();
-  await expect(page).toHaveURL(/^http:\/\/127\.0\.0\.1:\d+\/blog\//);
+  await expect(page).toHaveURL(/^http:\/\/127\.0\.0\.1:\d+\/blog\//u);
   expect(elsewhere).toEqual([]);
 });
 
 test("footer of the search stays below the fold while results load", async ({ page }) => {
-  await page.route("**/search_index*", () => {});
+  await page.route("**/search_index*", () => undefined);
   await page.goto("/search/?q=email", { waitUntil: "domcontentloaded" });
   const top = await page.locator(".site-footer").evaluate((footer) => footer.getBoundingClientRect().top);
   expect(top).toBeGreaterThanOrEqual(await page.evaluate(() => innerHeight));

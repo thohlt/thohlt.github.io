@@ -2,10 +2,12 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { paths } from "./site.ts";
 
-const loadAllImages = (page: Page) => page.evaluate(() => Promise.all([...document.images].map((image) => {
-  image.loading = "eager";
-  return image.decode().catch(() => {});
-})));
+const loadAllImages = (page: Page): Promise<void> => page.evaluate(async () => {
+  await Promise.allSettled([...document.images].map((image) => {
+    image.loading = "eager";
+    return image.decode();
+  }));
+});
 
 for (const colorScheme of ["light", "dark"] as const) {
   test.describe(colorScheme, () => {
@@ -15,7 +17,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       test(path, async ({ page }) => {
         await page.goto(path);
         await loadAllImages(page);
-        await expect(page).toHaveScreenshot(`${path.replace(/\W+/g, "-")}${colorScheme}.png`, { fullPage: true });
+        await expect(page).toHaveScreenshot(`${path.replaceAll(/\W+/gu, "-")}${colorScheme}.png`, { fullPage: true });
       });
     }
 

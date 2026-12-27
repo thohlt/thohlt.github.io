@@ -1,18 +1,19 @@
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { type Server, type ServerResponse, createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { expect, test } from "@playwright/test";
-import type { Photo, PrivateIndex, SealedFile } from "../ts/js/private-photos.mts";
-import { derive, idOf, open } from "./sealing.ts";
+import { photosFrom } from "../public/js/photo-index.mjs";
+import type { Photo, SealedFile } from "../ts/js/photo-index.mts";
+import { defined, portOf } from "./helpers.ts";
+import { derive, idOf, open, readIndex } from "./sealing.ts";
 import { problemOf } from "../public/js/photo-key.mjs";
 
 const SCRIPT = new URL("../private-photos/manage.sh", import.meta.url).pathname;
 // Version 7 of ImageMagick has one command for everything, version 6 one for each task.
 const HAS_MAGICK = spawnSync("magick", ["-version"]).status === 0;
-const magick = (...options: string[]) => {
+const magick = (...options: string[]): string => {
   const { status, stdout, stderr } = spawnSync(HAS_MAGICK ? "magick" : "convert", options, { encoding: "utf8" });
   if (status !== 0) throw new Error(stderr);
   return stdout;
@@ -47,7 +48,7 @@ test.beforeEach(async () => {
   chmodSync(join(work, "bin/gh"), 0o755);
   if (!HAS_MAGICK) symlinkSync(spawnSync("which", ["convert"], { encoding: "utf8" }).stdout.trim(), join(work, "bin/magick"));
   website = createServer((request, response) => {
-    const isIndex = request.url!.startsWith("/photography/private/index.json?") && existsSync(join(work, "live.json"));
+    const isIndex = request.url?.startsWith("/photography/private/index.json?") === true && existsSync(join(work, "live.json"));
     response.end(isIndex ? readFileSync(join(work, "live.json")) : "");
   });
   await new Promise<void>((resolve) => { website.listen(0, "127.0.0.1", resolve); });
@@ -61,7 +62,7 @@ test.afterEach(() => {
 // Taken upright, with a place in the metadata.
 const EXIF = Buffer.from("45786966000049492a0008000000020012010300010000000600000025880400010000002600000000000000010000000200020000004e00000000000000", "hex");
 
-const addPhoto = (place: string, name: string) => {
+const addPhoto = (place: string, name: string): void => {
   const path = join(folder, "photos", place, name);
   mkdirSync(join(folder, "photos", place), { recursive: true });
   magick("-size", "3000x2000", "gradient:teal-navy", path);
@@ -70,12 +71,18 @@ const addPhoto = (place: string, name: string) => {
   writeFileSync(path, Buffer.concat([jpeg.subarray(0, 2), length, EXIF, jpeg.subarray(2)]));
 };
 
-const manage = (options: string[], { fails = "" } = {}) => new Promise<{ status: number | null; stdout: string; stderr: string }>((resolve) => {
+interface Result {
+  status: number | null;
+  stdout: string;
+  stderr: string;
+}
+
+const manage = (options: string[], { fails = "" } = {}): Promise<Result> => new Promise((resolve) => {
   const env = {
     ...process.env,
-    PATH: join(work, "bin") + delimiter + process.env.PATH!,
+    PATH: join(work, "bin") + delimiter + defined(process.env.PATH),
     PRIVATE_PHOTOS_FOLDER: folder,
-    PRIVATE_PHOTOS_SITE: `http://127.0.0.1:${(website.address() as AddressInfo).port}`,
+    PRIVATE_PHOTOS_SITE: `http://127.0.0.1:${portOf(website)}`,
     GH_WORK: work,
     GH_FAILS: fails,
   };
@@ -83,11 +90,11 @@ const manage = (options: string[], { fails = "" } = {}) => new Promise<{ status:
   running = script;
   const output = { stdout: "", stderr: "" };
   for (const name of ["stdout", "stderr"] as const) script[name].on("data", (text: Buffer) => { output[name] += String(text); });
-  script.on("close", (status) => resolve({ status, ...output }));
+  script.on("close", (status) => { resolve({ status, ...output }); });
 });
 
-const add = async (name: string) => (await manage(["add", name])).stdout.match(/^photos_\w+$/m)![0];
-const calls = () => readFileSync(join(work, "calls"), "utf8");
+const add = async (name: string): Promise<string> => defined(/^photos_\w+$/mu.exec((await manage(["add", name])).stdout)?.[0]);
+const calls = (): string => readFileSync(join(work, "calls"), "utf8");
 
 const published = (): Files => {
   const output = mkdtempSync(join(work, "site-"));
@@ -95,18 +102,24 @@ const published = (): Files => {
   return Object.fromEntries(readdirSync(output).map((name) => [name, readFileSync(join(output, name))]));
 };
 
-const photosFor = (key: string, files: Files) => {
-  const { salt, access, photos } = JSON.parse(String(files["index.json"])) as PrivateIndex;
+const photosFor = (key: string, files: Files): Photo[] | undefined => {
+  const { salt, access, photos } = readIndex(files["index.json"]);
   const saltBytes = Buffer.from(salt, "base64");
   const id = idOf(key, saltBytes);
-  if (!access[id]) return undefined;
-  const secret = open(derive(key, saltBytes, "encryption").toString("hex"), id, Buffer.from(access[id], "base64")).toString();
-  return JSON.parse(String(open(secret, "photos", Buffer.from(photos, "base64")))) as [Photo, ...Photo[]];
+  const sealed = access[id];
+  if (sealed === undefined) return undefined;
+  const secret = open(derive(key, saltBytes, "encryption").toString("hex"), id, Buffer.from(sealed, "base64")).toString();
+  return photosFrom(JSON.parse(String(open(secret, "photos", Buffer.from(photos, "base64")))));
 };
 
-const openImage = ({ file, key, size }: SealedFile, files: Files) => open(key, file, files[file]!).subarray(0, size);
+const firstPhotoFor = (key: string, files: Files): Required<Photo> => {
+  const photo = defined(photosFor(key, files)?.[0]);
+  return { ...photo, original: defined(photo.original) };
+};
 
-const summaryOf = (image: Buffer) => {
+const openImage = ({ file, key, size }: SealedFile, files: Files): Buffer<ArrayBuffer> => open(key, file, defined(files[file])).subarray(0, size);
+
+const summaryOf = (image: Buffer): string => {
   const path = join(work, "image");
   writeFileSync(path, image);
   return magick(path, "-format", "%m %w %h %[EXIF:*]", "info:").trim();
@@ -118,7 +131,7 @@ test("photos are published encrypted, upright, smaller and without metadata", as
   const anna = await add("Anna");
   const files = published();
   expect(Object.keys(files)).toHaveLength(2 * 3 + 1);
-  const photos = photosFor(anna, files)!;
+  const photos = defined(photosFor(anna, files));
   expect(photos.map(({ year, caption, name }) => [year, caption, name])).toEqual([["2026", "Rügen, Germany", "DSC00001"], ["2025", "Oslo, Norway", "DSC00002"]]);
   for (const { thumbnail, large, width, height } of photos) {
     expect([width, height]).toEqual([2000, 3000]);
@@ -131,7 +144,7 @@ test("originals are published encrypted and unchanged", async () => {
   addPhoto("2026/Oslo, Norway", "DSC00001.JPG");
   const anna = await add("Anna");
   const files = published();
-  const [{ original }] = photosFor(anna, files)!;
+  const { original } = firstPhotoFor(anna, files);
   expect(original.type).toBe("image/jpeg");
   expect(openImage(original, files).equals(readFileSync(join(folder, "photos/2026/Oslo, Norway/DSC00001.JPG")))).toBe(true);
 });
@@ -140,7 +153,7 @@ test("browser opens what the script published", async ({ page }) => {
   addPhoto("2026/Köln \"Süd\", Germany", "DSC 1.JPG");
   const anna = await add("Anna");
   const files = published();
-  await page.route("**/photography/private/**", (route) => route.fulfill({ body: files[route.request().url().split("/").pop()!]! }));
+  await page.route("**/photography/private/**", (route) => route.fulfill({ body: defined(files[route.request().url().replace(/.*\//u, "")]) }));
   await page.goto("/photography/");
   await page.locator("#enter-key").click();
   await page.locator("#private-key").fill(anna);
@@ -150,8 +163,8 @@ test("browser opens what the script published", async ({ page }) => {
   await page.locator('.gallery [data-visibility="Private"] a').click();
   await expect(page.locator(".lightbox-caption")).toHaveText('Köln "Süd", Germany, 2026 (private)');
   await page.locator(".lightbox-original a").click();
-  await page.waitForURL(/^blob:/);
-  expect(await page.evaluate(() => document.images[0]!.naturalHeight)).toBe(3000);
+  await page.waitForURL(/^blob:/u);
+  expect(await page.evaluate(() => document.images[0]?.naturalHeight)).toBe(3000);
 });
 
 test("other users of the computer cannot see a secret in the options of a command", async () => {
@@ -163,7 +176,7 @@ test("other users of the computer cannot see a secret in the options of a comman
   const anna = await add("Anna");
   const options = readFileSync(join(work, "options"), "utf8");
   expect(options).toContain("aes-256-cbc");
-  const [{ thumbnail, large, original }] = photosFor(anna, published())!;
+  const { thumbnail, large, original } = firstPhotoFor(anna, published());
   for (const secret of [anna, "Oslo", ...[thumbnail, large, original].flatMap(({ key }) => [key.slice(0, 64), key.slice(64)])]) expect(options).not.toContain(secret);
 });
 
@@ -173,24 +186,24 @@ test("nothing readable leaves the computer", async () => {
   const { [`index.json`]: index } = published();
   const visible = readFileSync(join(work, "private-photos.tar"), "latin1") + calls().replaceAll(work, "");
   for (const secret of [anna, "Anna", "Oslo", "2026", "DSC00001", "WEBP", "JFIF", "Exif", process.env.USER ?? "Anna"]) expect(visible).not.toContain(secret);
-  expect(Object.keys(JSON.parse(String(index)) as PrivateIndex)).toEqual(["salt", "access", "photos"]);
+  expect(JSON.parse(String(index))).toEqual({ ...readIndex(index) });
 });
 
 test("removed person cannot open anything that is published, and everyone else can", async () => {
   addPhoto("2026/Oslo, Norway", "DSC00001.JPG");
   const [anna, ben] = [await add("Anna"), await add("Ben")];
   const before = published();
-  const oldPhotos = photosFor(ben, before)!;
-  expect(photosFor(anna, before)).toEqual(oldPhotos);
+  const oldPhoto = firstPhotoFor(ben, before);
+  expect(firstPhotoFor(anna, before)).toEqual(oldPhoto);
 
   expect((await manage(["remove", "Ben"])).stdout).toContain("People with access: 1");
   const after = published();
   expect(photosFor(ben, after)).toBe(undefined);
-  const [photo] = photosFor(anna, after)!;
+  const photo = firstPhotoFor(anna, after);
   expect(openImage(photo.large, after).length).toBeGreaterThan(0);
   // Not even with what Ben kept: every file has a new name and a new key.
   expect(Object.keys(after).filter((name) => name in before)).toEqual(["index.json"]);
-  expect(() => openImage({ ...photo.large, key: oldPhotos[0].large.key }, after)).toThrow();
+  expect(() => openImage({ ...photo.large, key: oldPhoto.large.key }, after)).toThrow();
   expect(calls()).toContain("--clobber");
   // The copies of the site from earlier deploys.
   for (const id of [41, 42]) expect(calls()).toContain(`actions/artifacts/${id} --method DELETE`);
@@ -201,9 +214,10 @@ test("no key, salt or file name is ever used twice", async () => {
   const anna = await add("Anna");
   const seen: string[] = [];
   for (const files of [published(), await manage(["publish"]).then(published)]) {
-    const { salt, access, photos } = JSON.parse(String(files["index.json"])) as PrivateIndex;
+    const { salt, access, photos } = readIndex(files["index.json"]);
     seen.push(salt, photos.slice(0, 20), ...Object.values(access).map((sealed) => sealed.slice(0, 20)));
-    for (const { thumbnail, large, original } of photosFor(anna, files)!) seen.push(thumbnail.key, large.key, original.key, ...[thumbnail, large, original].map(({ file }) => files[file]!.subarray(0, 16).toString("base64")));
+    const { thumbnail, large, original } = firstPhotoFor(anna, files);
+    seen.push(thumbnail.key, large.key, original.key, ...[thumbnail, large, original].map(({ file }) => defined(files[file]).subarray(0, 16).toString("base64")));
   }
   expect(new Set(seen).size).toBe(seen.length);
 });
@@ -214,7 +228,7 @@ test("keys are long, random and have a checksum that finds every typo", () => {
   expect(keys).toHaveLength(100);
   expect(new Set(keys).size).toBe(keys.length);
   for (const key of keys) {
-    expect(key).toMatch(/^photos_[0-9A-Za-z]{92}$/);
+    expect(key).toMatch(/^photos_[0-9A-Za-z]{92}$/u);
     expect(problemOf(key)).toBe(undefined);
     const changed = 7 + Math.floor(Math.random() * 92);
     const other = key[changed] === "x" ? "y" : "x";
@@ -285,7 +299,7 @@ test("animation is published with the size of its first picture", async () => {
   mkdirSync(join(folder, "photos/2026/Oslo, Norway"), { recursive: true });
   magick("-size", "300x200", "xc:teal", "xc:navy", join(folder, "photos/2026/Oslo, Norway/a.webp"));
   const anna = await add("Anna");
-  expect(photosFor(anna, published())![0]).toMatchObject({ width: 300, height: 200 });
+  expect(firstPhotoFor(anna, published())).toMatchObject({ width: 300, height: 200 });
 });
 
 test("only one command publishes at a time", async () => {
@@ -317,7 +331,7 @@ test("command ends only when the website shows the new version", async () => {
 test("mistakes are explained and publish nothing", async () => {
   await add("Anna");
   rmSync(join(work, "calls"));
-  const messageFor = async (...options: string[]) => {
+  const messageFor = async (...options: string[]): Promise<string> => {
     const { status, stderr } = await manage(options);
     expect(status).toBe(1);
     expect(existsSync(join(work, "calls"))).toBe(false);

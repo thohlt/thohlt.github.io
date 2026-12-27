@@ -1,26 +1,38 @@
 import type { Page } from "@playwright/test";
-import { POST, box, deviceFor, expect, test } from "../helpers.ts";
+import { POST, box, defined, deviceFor, expect, styleOf, test } from "../helpers.ts";
 import { paths } from "../site.ts";
 
 const WIDTHS = [320, 390, 820, 1440, 2560];
 
+interface Standing {
+  left: number;
+  right: number;
+  top: number;
+  foot: number;
+  ground: number;
+}
+
+interface Measures {
+  points: { x: number; y: number }[];
+  standing: Standing[];
+  width: number;
+}
+
 // The line on the screen, and where the trees and the flag stand.
-const measure = (page: Page) => page.evaluate(() => {
-  const line = document.querySelector<SVGPathElement>(".ground path:last-child")!;
-  const matrix = line.getScreenCTM()!;
+const measure = (page: Page): Promise<Measures> => page.locator(".ground path:last-child").evaluate((line: SVGPathElement) => {
+  const matrix = line.getScreenCTM() ?? undefined;
   const length = line.getTotalLength();
   const points = Array.from({ length: 2001 }, (_, step) => {
     const { x, y } = line.getPointAtLength((length * step) / 2000).matrixTransform(matrix);
     return { x, y };
   });
-  const standing = [...document.querySelectorAll(".tree, .flag")].filter((drawing) => drawing.getClientRects().length).map((drawing) => {
-    const stem = drawing.querySelector("path")!;
-    const foot = stem.getPointAtLength(0).matrixTransform(stem.getScreenCTM()!);
+  const standing = [...document.querySelectorAll(".tree, .flag")].filter((drawing) => drawing.getClientRects().length > 0).map((drawing) => {
+    const stem = drawing.querySelector("path");
+    const foot = stem?.getPointAtLength(0).matrixTransform(stem.getScreenCTM() ?? undefined) ?? new DOMPoint(Number.NaN, Number.NaN);
     const { left, right, top } = drawing.getBoundingClientRect();
-    return { left, right, top, foot: foot.y, ground: points.find(({ x }) => x >= foot.x)!.y };
+    return { left, right, top, foot: foot.y, ground: points.find(({ x }) => x >= foot.x)?.y ?? Number.NaN };
   });
-  const { left, right } = document.querySelector(".site-footer .container")!.getBoundingClientRect();
-  return { points, standing, column: { left, right }, footer: document.querySelector(".site-footer")!.getBoundingClientRect().top, width: document.documentElement.clientWidth };
+  return { points, standing, width: document.documentElement.clientWidth };
 });
 
 for (const width of WIDTHS) {
@@ -29,8 +41,9 @@ for (const width of WIDTHS) {
   test(`footer rises from the left to the right edge of the screen (${width}px) ${device}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await page.goto("/uses/");
-    const { points, footer, width: screen } = await measure(page);
-    const [start, end] = [points[0]!, points[points.length - 1]!];
+    const { points, width: screen } = await measure(page);
+    const { top: footer } = await box(page.locator(".site-footer"));
+    const [start, end] = [defined(points[0]), defined(points[points.length - 1])];
     expect(start.x).toBeCloseTo(0, 0);
     expect(end.x).toBeCloseTo(screen, 0);
     expect(Math.abs(start.y - footer)).toBeLessThan(1);
@@ -42,7 +55,8 @@ for (const width of WIDTHS) {
     test(`trees and the flag stand on the slope above the column of ${path} (${width}px) ${device}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       await page.goto(path);
-      const { standing, column } = await measure(page);
+      const { standing } = await measure(page);
+      const column = await box(page.locator(".site-footer .container"));
       expect(standing).toHaveLength(width < 640 ? 4 : 5);
       for (const { left, right, foot, ground } of standing) {
         expect(left).toBeGreaterThan(column.left);
@@ -77,17 +91,8 @@ test("slope has the color of the footer, and the flag that of the current menu e
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
     await page.goto("/uses/");
-    const colors = await page.evaluate(() => {
-      const style = (selector: string) => getComputedStyle(document.querySelector(selector)!);
-      return {
-        earth: style(".earth").fill,
-        footer: style(".site-footer").backgroundColor,
-        flag: style(".flag .accent").stroke,
-        mark: style('.menu [aria-current="page"]').borderBottomColor,
-      };
-    });
-    expect(colors.earth).toBe(colors.footer);
-    expect(colors.flag).toBe(colors.mark);
+    expect(await styleOf(page.locator(".earth").first(), "fill")).toBe(await styleOf(page.locator(".site-footer"), "background-color"));
+    expect(await styleOf(page.locator(".flag .accent").first(), "stroke")).toBe(await styleOf(page.locator('.menu [aria-current="page"]'), "border-bottom-color"));
   }
 });
 
