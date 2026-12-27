@@ -1,8 +1,8 @@
 // The keys for private photos: a prefix, 86 random characters (512 bits) and a checksum that finds typos.
-// Also used by private-photos/, which makes them.
+// private-photos/manage.sh makes them.
 export const PREFIX = "photos_";
-export const ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
-export const RANDOM_LENGTH = 86;
+const ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+const RANDOM_LENGTH = 86;
 const CHECKSUM_LENGTH = 6;
 export const KEY_LENGTH = PREFIX.length + RANDOM_LENGTH + CHECKSUM_LENGTH;
 
@@ -25,8 +25,8 @@ export const checksum = (text) => {
   return digits;
 };
 
-// The key in what someone typed or pasted: a personal link, or a key that a messenger broke into lines.
-export const findKey = (text) => text.slice(text.lastIndexOf("=") + 1).replace(/\s/g, "");
+// Without the spaces and line breaks that a messenger may have added.
+export const cleanKey = (text) => text.replace(/\s/g, "");
 
 // What is wrong with a key as far as it is typed, or nothing.
 export const problemOf = (key) => {

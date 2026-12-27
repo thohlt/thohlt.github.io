@@ -4,9 +4,17 @@
     <h2 id="private-title">Private photos</h2>
     <p id="private-hint">Some photos are only for people I know. If I gave you a key, paste it here. This browser remembers it.</p>
     <label for="private-key">Key</label>
-    <textarea id="private-key" rows="5" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="private-hint private-state"></textarea>
+    <input id="private-key" type="password" autocomplete="off" aria-describedby="private-hint private-state">
     <p id="private-state" class="private-state" role="status"></p>
     <button type="submit" disabled>Check the key</button>
+    <button type="button" class="private-close" aria-label="Close" title="Close (Esc)">{{<icon name="close"/>}}</button>
+  </form>
+</dialog>
+<dialog class="private-photos" aria-labelledby="saved-title">
+  <form class="private-panel" method="dialog">
+    <h2 id="saved-title">Private photos</h2>
+    <p>This browser remembers your key. If you remove it, the private photos are hidden here until you enter it again.</p>
+    <button type="submit" value="remove">Remove the key</button>
     <button type="button" class="private-close" aria-label="Close" title="Close (Esc)">{{<icon name="close"/>}}</button>
   </form>
 </dialog>

@@ -18,9 +18,3 @@ updates:
     groups:
       tests:
         patterns: ["*"]
-  - package-ecosystem: npm
-    directory: /private-photos
-    schedule:
-      interval: monthly
-    cooldown:
-      default-days: 7

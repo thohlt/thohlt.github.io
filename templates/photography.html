@@ -24,7 +24,7 @@
   }
   // Ask for the list of private photos now, so it is there when private-photos.mjs runs.
   try {
-    if (location.hash.startsWith("#key=") || localStorage.getItem("private-photos")) {
+    if (localStorage.getItem("private-photos")) {
       window.privateIndex = fetch("/photography/private/index.json", { cache: "no-cache" });
       window.privateIndex.catch(() => {});
     }
@@ -43,8 +43,11 @@
   {{<filter name="country" label="Country" all="All countries" choices={countries}/>}}
   {{<filter name="visibility" label="Visibility" all="All photos" choices={[]} hidden={true}/>}}
   {{<filter name="year" label="Year" all="All years" choices={years} hidden={years | length == 1}/>}}
-  <button type="button" class="private-button" aria-label="Private photos" title="Private photos" aria-haspopup="dialog">{{<icon name="lock-closed"/>}}<span>Private photos</span></button>
   <p class="gallery-count" role="status">{{ photos | length }} photos</p>
+  <div class="private-buttons">
+    <button type="button" id="enter-key" class="private-button" aria-label="Private photos" title="Private photos" aria-haspopup="dialog">{{<icon name="lock-closed"/>}}</button>
+    <button type="button" id="saved-key" class="private-button" aria-label="Key for the private photos" title="Key for the private photos" aria-haspopup="dialog" hidden>{{<icon name="lock-open"/>}}</button>
+  </div>
 </form>
 
 <ul class="gallery" role="list">
@@ -83,7 +86,9 @@
       Object.assign(place.dataset, details);
       document.querySelector(".gallery").insertBefore(place, document.getElementById(before)?.parentElement ?? null);
     }
-    document.querySelector(".private-button").hidden = places.length > 0;
+    const isUnlocked = localStorage.getItem("private-photos") !== null;
+    document.getElementById("enter-key").hidden = isUnlocked;
+    document.getElementById("saved-key").hidden = !isUnlocked;
     document.querySelector('[data-filter="visibility"]').hidden = !places.length;
   } catch {}
   // Without private-photos.mjs, they would stay empty.

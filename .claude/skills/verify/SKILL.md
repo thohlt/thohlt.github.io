@@ -14,7 +14,6 @@ git lfs pull --include="static/photography/optimized/*"   # once per clone, abou
 zola check --skip-external-links
 zola build --base-url http://localhost:8080
 npm ci --prefix tests
-npm ci --ignore-scripts --prefix private-photos
 npm run lint --prefix tests
 npm run html --prefix tests
 npm run coverage --prefix tests   # tests that use the scripts, and whether they call every function in static/js

@@ -11,24 +11,38 @@
   }
 }
 
-:root[data-asking-for-key] {
+:root[data-private-dialog] {
   overflow: hidden;
   scrollbar-gutter: stable;
 }
 
-.private-button {
+.private-buttons {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  min-inline-size: 2.75rem;
-  min-block-size: 2.75rem;
-  padding: 0.25rem 0.75rem;
-  white-space: nowrap;
+  gap: 0.75rem;
+
+  @media not all and (min-width: $filter-row) {
+    justify-self: end;
+  }
+}
+
+.private-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  padding: 0;
   background: none;
   border: var(--border);
   border-radius: var(--radius);
   cursor: pointer;
+
+  // Larger for fingers than it looks.
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -0.25rem;
+  }
 
   &[hidden] {
     display: none;
@@ -38,15 +52,9 @@
     background-color: var(--color-bg-hover);
   }
 
-  @media not all and (min-width: $filter-row) {
-    justify-self: end;
-  }
-
-  // Only the icon fits beside the filter.
-  @media not all and (min-width: 21em) {
-    span {
-      display: none;
-    }
+  .icon {
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
   }
 }
 
@@ -81,15 +89,13 @@
     margin-block: 1rem 0.25rem;
   }
 
-  textarea {
+  input {
     inline-size: 100%;
     padding: 0.5rem 0.75rem;
     font-family: var(--font-mono);
     color: inherit;
-    overflow-wrap: anywhere;
     background-color: var(--color-bg);
     border: var(--border);
-    resize: none;
 
     &[aria-invalid="true"] {
       border-color: var(--color-text);
@@ -97,7 +103,7 @@
   }
 
   // With a key that works, only the message and the button stay.
-  &[data-done] :is(h2 + p, label, textarea) {
+  &[data-done] :is(h2 + p, label, input) {
     display: none;
   }
 

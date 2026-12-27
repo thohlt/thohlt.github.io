@@ -1,4 +1,4 @@
-import { animationsDone, box, expect, styleOf, test } from "../helpers.mjs";
+import { animationsDone, box, deviceFor, expect, styleOf, test } from "../helpers.mjs";
 
 const GALLERY = "/photography/";
 
@@ -67,6 +67,16 @@ test("country filter shows only that country and keeps it in the address", async
   await expect(visibleItems(page)).toHaveCount(total);
   expect(new URL(page.url()).search).toBe("");
 });
+
+for (const width of [390, 820, 1440]) {
+  test(`filters are as wide as the title above them (${width}px) ${deviceFor({ width })}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(GALLERY);
+    const [form, title] = await Promise.all([page.locator(".gallery-filter"), page.locator(".page-header")].map(box));
+    expect(Math.abs(form.left - title.left)).toBeLessThan(1);
+    expect(Math.abs(form.right - title.right)).toBeLessThan(1);
+  });
+}
 
 test("viewer pages through the filtered photos only", async ({ page }) => {
   await page.goto(GALLERY);

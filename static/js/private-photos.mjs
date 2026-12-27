@@ -1,5 +1,5 @@
 import { animateListChange } from "./motion.mjs";
-import { KEY_LENGTH, PREFIX, findKey, problemOf } from "./photo-key.mjs";
+import { KEY_LENGTH, PREFIX, cleanKey, problemOf } from "./photo-key.mjs";
 
 const FOLDER = "/photography/private/";
 // Tells the page that a key is saved, and where the photos will stand. The key itself is in the database.
@@ -14,7 +14,7 @@ const HINTS = {
   typo: () => "A character is wrong or missing. Copy the whole key again.",
   complete: () => "Complete. Now check if it works.",
   checking: () => "Checking the key…",
-  works: () => successText(countPrivate()),
+  works: () => successText(privateItems().length),
   unknown: () => "This key does not work, or not anymore. Ask me for a new one.",
   failed: () => "The photos could not be loaded. Check your connection and try again.",
 };
@@ -27,16 +27,19 @@ const successText = (count) => {
 
 const root = document.documentElement;
 const gallery = document.querySelector(".gallery");
-const openButton = document.querySelector(".private-button");
-const dialog = document.querySelector(".private-photos");
+const openButton = document.getElementById("enter-key");
+const savedButton = document.getElementById("saved-key");
+const [dialog, savedDialog] = document.querySelectorAll(".private-photos");
 const form = dialog.querySelector("form");
-const input = form.querySelector("textarea");
+const input = form.querySelector("input");
 const hint = form.querySelector("[role=status]");
 const submitButton = form.querySelector("[type=submit]");
 
 let isUnlocked = false;
+let removals = 0;
 
-const countPrivate = () => gallery.querySelectorAll('[data-visibility="Private"]').length;
+// Also the empty places for them.
+const privateItems = () => gallery.querySelectorAll('[data-visibility="Private"]');
 
 const finished = (request) => new Promise((resolve, reject) => {
   request.onsuccess = () => resolve(request.result);
@@ -80,23 +83,34 @@ const deleteKey = async () => {
   } catch {}
 };
 
-// The format of the files is in private-photos/seal.mjs.
+// private-photos/manage.sh writes the files.
 const toBytes = (text) => new TextEncoder().encode(text);
+const fromHex = (text) => Uint8Array.from(text.match(/../g), (byte) => parseInt(byte, 16));
 const fromBase64 = (text) => Uint8Array.from(atob(text), (character) => character.charCodeAt(0));
 const toHex = (buffer) => [...new Uint8Array(buffer)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 
-const importKey = async (text) => crypto.subtle.importKey("raw", toBytes(text), "HKDF", false, ["deriveBits", "deriveKey"]);
-const derivation = (salt, purpose) => ({ name: "HKDF", hash: "SHA-512", salt, info: toBytes(purpose) });
+const importKey = async (text) => crypto.subtle.importKey("raw", toBytes(text), "HKDF", false, ["deriveBits"]);
+const derive = async (key, salt, purpose) => toHex(await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-512", salt, info: toBytes(purpose) }, key, 512));
 
-const split = (sealed, context) => ({
-  algorithm: { name: "AES-GCM", iv: sealed.subarray(0, 12), additionalData: toBytes(context) },
-  content: sealed.subarray(12),
-});
+const SIGNATURE_LENGTH = 64;
 
-const decrypt = (key, context, sealed) => {
-  const { algorithm, content } = split(sealed, context);
-  return crypto.subtle.decrypt(algorithm, key, content);
+// The first half of the secret signs the content and its context, the other half encrypts it like `openssl enc`.
+const isGenuine = async (secret, context, box, signature) => {
+  const key = await crypto.subtle.importKey("raw", fromHex(secret.slice(0, 64)), { name: "HMAC", hash: "SHA-512" }, false, ["verify"]);
+  const signed = await new Blob([`${context}\n`, box]).arrayBuffer();
+  return crypto.subtle.verify("HMAC", key, signature, signed);
 };
+
+const decrypt = async (secret, context, sealed) => {
+  const box = sealed.subarray(0, -SIGNATURE_LENGTH);
+  if (!await isGenuine(secret, context, box, sealed.subarray(-SIGNATURE_LENGTH))) throw new Error("Not genuine");
+  const password = await crypto.subtle.importKey("raw", toBytes(secret.slice(64)), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-512", salt: box.subarray(8, 16), iterations: 10000 }, password, 384);
+  const key = await crypto.subtle.importKey("raw", bits.slice(0, 32), "AES-CBC", false, ["decrypt"]);
+  return crypto.subtle.decrypt({ name: "AES-CBC", iv: bits.slice(32) }, key, box.subarray(16));
+};
+
+const toText = (buffer) => new TextDecoder().decode(buffer);
 
 const download = async (name, options) => {
   const response = await fetch(FOLDER + name, options);
@@ -124,12 +138,11 @@ const readBody = async (body, onProgress) => {
   return new Uint8Array(await new Blob(parts).arrayBuffer());
 };
 
-const loadImage = async ({ file, key, size, type = "image/webp" }, { signal, onProgress = () => {} } = {}) => {
+const loadImage = async ({ file, key, size, type }, { signal, onProgress = () => {} } = {}) => {
   const { body } = await download(file, { signal });
   // It is filled up a little beyond its size.
   const sealed = await readBody(body, (length) => onProgress(Math.min(length / size, 1)));
-  const imageKey = await crypto.subtle.importKey("raw", fromBase64(key), "AES-GCM", false, ["decrypt"]);
-  const image = (await decrypt(imageKey, file, sealed)).slice(0, size);
+  const image = (await decrypt(key, file, sealed)).slice(0, size);
   return URL.createObjectURL(new Blob([image], { type }));
 };
 
@@ -137,12 +150,11 @@ const loadImage = async ({ file, key, size, type = "image/webp" }, { signal, onP
 const loadPhotos = async (key) => {
   const index = await downloadIndex();
   const salt = fromBase64(index.salt);
-  const id = toHex(await crypto.subtle.deriveBits(derivation(salt, "id"), key, 128));
+  const id = (await derive(key, salt, "id")).slice(0, 32);
   if (!Object.keys(index.access).includes(id)) return undefined;
-  const ownKey = await crypto.subtle.deriveKey(derivation(salt, "encryption"), key, { name: "AES-GCM", length: 256 }, false, ["unwrapKey"]);
-  const { algorithm, content } = split(fromBase64(index.access[id]), id);
-  const listKey = await crypto.subtle.unwrapKey("raw", content, ownKey, algorithm, "AES-GCM", false, ["decrypt"]);
-  return JSON.parse(new TextDecoder().decode(await decrypt(listKey, "photos", fromBase64(index.photos))));
+  const secret = toText(await decrypt(await derive(key, salt, "encryption"), id, fromBase64(index.access[id])));
+  // Normalized, because folder names from a Mac have accents as separate characters.
+  return JSON.parse(toText(await decrypt(secret, "photos", fromBase64(index.photos))).normalize());
 };
 
 // Returns the address of the photo in the browser's memory. A failed photo is tried again the next time.
@@ -208,10 +220,11 @@ const placeOf = ({ caption, year, width, height }, next) => ({
 });
 
 const changeGallery = (change) => {
-  for (const place of gallery.querySelectorAll(".gallery-place")) place.remove();
+  for (const item of privateItems()) item.remove();
   change();
-  // The filter for public and private photos takes the place of the padlock.
-  openButton.hidden = countPrivate() > 0;
+  openButton.hidden = isUnlocked;
+  // Also when the photos could not be loaded, so the key can still be removed.
+  savedButton.hidden = !isUnlocked && savedPlaces() === null;
   gallery.dispatchEvent(new Event("photoschange"));
 };
 
@@ -233,7 +246,9 @@ const addPhotos = (photos) => {
 };
 
 const showPrivatePhotos = async (key) => {
+  const removalsBefore = removals;
   const photos = await loadPhotos(key);
+  if (removals > removalsBefore) return "empty";
   if (!photos) return "unknown";
   // Another key was entered while this one was still being checked.
   if (!isUnlocked) await saveKey(key, addPhotos(photos));
@@ -257,18 +272,15 @@ const showState = (state, key) => {
 };
 
 const checkInput = () => {
-  const key = findKey(input.value);
+  const key = cleanKey(input.value);
   showState(key ? problemOf(key) ?? "complete" : "empty", key);
 };
 
-const openDialog = () => {
-  root.dataset.askingForKey = "";
-  dialog.showModal();
-};
-
-// The padlock, which had the focus before the dialog, is gone.
-const focusFilter = () => {
-  if (openButton.hidden) document.querySelector('[data-filter="visibility"] .filter-button').focus();
+const resetForm = () => {
+  input.value = "";
+  submitButton.textContent = "Check the key";
+  delete form.dataset.done;
+  checkInput();
 };
 
 const showSuccess = () => {
@@ -278,7 +290,7 @@ const showSuccess = () => {
   submitButton.textContent = "See the photos";
   form.dataset.done = "";
   showState("works");
-  if (!dialog.open) focusFilter();
+  if (!dialog.open) savedButton.focus();
 };
 
 const unlockFromForm = async (event) => {
@@ -292,7 +304,7 @@ const unlockFromForm = async (event) => {
   form.setAttribute("aria-busy", "true");
   showState("checking");
   // The field is empty when the photos for the saved key could not be loaded.
-  const problem = await unlock(text ? importKey(findKey(text)) : savedKey());
+  const problem = await unlock(text ? importKey(cleanKey(text)) : savedKey());
   form.removeAttribute("aria-busy");
   if (!problem) {
     showSuccess();
@@ -302,67 +314,63 @@ const unlockFromForm = async (event) => {
   }
 };
 
-const onClose = () => {
-  delete root.dataset.askingForKey;
-  focusFilter();
+const hidePrivatePhotos = () => {
+  isUnlocked = false;
+  animateListChange(gallery, () => changeGallery(() => {}));
 };
 
-const answerKeys = (event) => {
-  // Safari 15.4 keeps the dialog open while the focus is in the text field.
-  if (event.key === "Escape") dialog.close();
-  if (event.key !== "Enter") return;
-  event.preventDefault();
-  submitButton.click();
+const removeKey = async () => {
+  removals += 1;
+  await deleteKey();
+  resetForm();
+  hidePrivatePhotos();
+  openButton.focus();
 };
 
 const unlockWithSavedKey = async () => {
   if (!savedPlaces()) return;
   const key = await savedKey();
   const problem = key ? await unlock(key) : "empty";
+  // Its old answer must not decide about a key that is entered later.
+  delete window.privateIndex;
   // Another key was entered and saved while this one was still being checked.
   if (!problem || isUnlocked) return;
-  animateListChange(gallery, () => changeGallery(() => {}));
   if (problem !== "failed") await deleteKey();
+  hidePrivatePhotos();
   if (!input.value) showState(problem);
 };
 
-const unlockWithLink = async (text) => {
-  const problem = problemOf(text) ? "incomplete" : await unlock(importKey(text));
-  // It may be an old link of someone who has a newer key.
-  if (problem) await unlockWithSavedKey();
-  // Someone who is already entering another key is not interrupted.
-  if (isUnlocked || input.value) return;
-  input.value = text;
-  if (problem === "incomplete") checkInput();
-  else showState(problem);
-  if (!dialog.open) openDialog();
+const setUpDialog = (element, button) => {
+  button.addEventListener("click", () => {
+    root.dataset.privateDialog = "";
+    element.returnValue = "";
+    element.showModal();
+  });
+  element.addEventListener("close", () => delete root.dataset.privateDialog);
+  element.addEventListener("click", ({ target }) => {
+    if (target === element || target.closest(".private-close")) element.close();
+  });
+  // Safari 15 scrolls the page behind a dialog although its overflow is hidden.
+  element.addEventListener("touchmove", (event) => {
+    const needsScrolling = element.scrollHeight > element.clientHeight;
+    if (event.touches.length === 1 && !needsScrolling) event.preventDefault();
+  }, { passive: false });
 };
 
-const unlockOnArrival = async () => {
-  const linkedKey = location.hash.startsWith("#key=") ? findKey(location.hash) : undefined;
-  // Out of the address, so nobody shares the key along with it.
-  if (linkedKey !== undefined) history.replaceState(null, "", location.pathname + location.search);
-  await (linkedKey ? unlockWithLink(linkedKey) : unlockWithSavedKey());
-  // An old answer must not decide about a key that is entered later.
-  delete window.privateIndex;
-};
-
-openButton.addEventListener("click", openDialog);
+setUpDialog(dialog, openButton);
+setUpDialog(savedDialog, savedButton);
+dialog.addEventListener("close", () => {
+  // It takes the place of the padlock, which had the focus before.
+  if (isUnlocked) savedButton.focus();
+});
+savedDialog.addEventListener("close", () => {
+  if (savedDialog.returnValue === "remove") removeKey();
+});
 form.addEventListener("submit", unlockFromForm);
 input.addEventListener("input", checkInput);
-input.addEventListener("keydown", answerKeys);
-dialog.addEventListener("click", ({ target }) => {
-  if (target === dialog || target.closest(".private-close")) dialog.close();
-});
-// Safari 15 scrolls the page behind a dialog although its overflow is hidden.
-dialog.addEventListener("touchmove", (event) => {
-  const needsScrolling = event.target === input || dialog.scrollHeight > dialog.clientHeight;
-  if (event.touches.length === 1 && !needsScrolling) event.preventDefault();
-}, { passive: false });
-dialog.addEventListener("close", onClose);
-// A personal link opened while the page is already there.
-addEventListener("hashchange", () => {
-  if (location.hash.startsWith("#key=")) location.reload();
+// Safari 15.4 keeps the dialog open while the focus is in the text field.
+input.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") dialog.close();
 });
 dialog.dataset.ready = "";
-unlockOnArrival();
+unlockWithSavedKey();
