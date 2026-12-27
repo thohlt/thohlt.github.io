@@ -68,6 +68,108 @@ test("country filter shows only that country and keeps it in the address", async
   expect(new URL(page.url()).search).toBe("");
 });
 
+const holdBack = async (page, module) => {
+  let release;
+  const released = new Promise((resolve) => { release = resolve; });
+  await page.route(module, async (route) => {
+    await released;
+    await route.continue();
+  });
+  return release;
+};
+
+const savedFilters = (page) => page.evaluate(() => localStorage.getItem("photo-filters"));
+
+test("chosen country is still chosen after visiting another page, until all are chosen again", async ({ page }) => {
+  await page.goto(GALLERY);
+  const total = await items(page).count();
+  const country = await choices(page).nth(1).getAttribute("value");
+  await pick(page, 1);
+  const shown = await visibleItems(page).count();
+  await expect.poll(() => savedFilters(page)).not.toBe(null);
+
+  await page.goto("/blog/");
+  await page.locator('nav a[href$="/photography/"]').first().click();
+  await expect(filterButton(page, "country")).toHaveText(country);
+  await expect(pressed(page)).toHaveText(country);
+  await expect(visibleItems(page)).toHaveCount(shown);
+  await expect(count(page)).toHaveText(`${shown} of ${total} photos`);
+
+  await pick(page, 0);
+  await expect.poll(() => savedFilters(page)).toBe(null);
+  await page.goto("/blog/");
+  await page.goto(GALLERY);
+  await expect(visibleItems(page)).toHaveCount(total);
+});
+
+test("saved country is applied before the script has loaded, so no other photos flash up", async ({ page }) => {
+  await page.goto(GALLERY);
+  const country = await choices(page).nth(1).getAttribute("value");
+  await pick(page, 1);
+  await expect.poll(() => savedFilters(page)).not.toBe(null);
+  const shown = await visibleItems(page).count();
+  const release = await holdBack(page, /gallery-filter/);
+  await page.goto("/blog/");
+  await page.goto(GALLERY, { waitUntil: "commit" });
+  await expect(count(page)).toHaveText(/photos$/);
+  await expect(filterButton(page, "country")).toHaveText(country);
+  await expect(visibleItems(page)).toHaveCount(shown);
+  release();
+  await expect(pressed(page)).toHaveText(country);
+});
+
+test("address with a country wins over the saved one and does not replace it", async ({ page }) => {
+  await page.goto(GALLERY);
+  const [saved, linked] = await choices(page).evaluateAll((all) => [all[1].value, all[2].value]);
+  await pick(page, 1);
+  await expect.poll(() => savedFilters(page)).toContain(saved);
+  await page.goto(`${GALLERY}?country=${encodeURIComponent(linked)}`);
+  await expect(pressed(page)).toHaveText(linked);
+  await page.goto("/blog/");
+  await page.goto(GALLERY);
+  await expect(pressed(page)).toHaveText(saved);
+  await page.goto(`${GALLERY}?utm_source=letter`);
+  await expect(pressed(page)).toHaveText(saved);
+});
+
+test("link to a photo opens it although the saved country would hide it", async ({ page }) => {
+  await page.goto(GALLERY);
+  const total = await items(page).count();
+  await pick(page, 1);
+  await expect.poll(() => savedFilters(page)).not.toBe(null);
+  const hidden = await page.locator(".gallery > li[hidden] a").first().getAttribute("id");
+  await page.goto("/blog/");
+  await page.goto(`${GALLERY}#${hidden}`);
+  await expect(page.locator("#lightbox")).toBeVisible();
+  await expect(visibleItems(page)).toHaveCount(total);
+});
+
+test("damaged saved filters are ignored", async ({ page }) => {
+  await page.goto(GALLERY);
+  for (const text of ["{", "{}", "[1]", JSON.stringify({ address: "", values: { country: "Atlantis" } })]) {
+    await page.evaluate((saved) => localStorage.setItem("photo-filters", saved), text);
+    await page.goto("/blog/");
+    await page.goto(GALLERY);
+    await expect(filterButton(page, "country")).toHaveText("All countries");
+    await expect(visibleItems(page)).toHaveCount(await items(page).count());
+  }
+});
+
+test("filters work without a place to save them", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(window, "localStorage", { get() { throw new Error("blocked"); } }));
+  await page.goto(GALLERY);
+  const country = await choices(page).nth(1).getAttribute("value");
+  await pick(page, 1);
+  await expect(filterButton(page, "country")).toHaveText(country);
+});
+
+test("names in the filters keep a distance from the edge of the field @phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto(GALLERY);
+  const [field, name] = await Promise.all([filterButton(page, "country"), page.locator("#country-value")].map(box));
+  expect(name.left - field.left).toBeGreaterThanOrEqual(8);
+});
+
 for (const width of [390, 820, 1440]) {
   test(`filters are as wide as the title above them (${width}px) ${deviceFor({ width })}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
@@ -108,16 +210,6 @@ test("keyboard opens the filter, moves through the countries and closes it with 
   await expect(visibleItems(page)).toHaveCount(await items(page).count());
 });
 
-const holdBack = async (page, module) => {
-  let release;
-  const released = new Promise((resolve) => { release = resolve; });
-  await page.route(module, async (route) => {
-    await released;
-    await route.continue();
-  });
-  return release;
-};
-
 test("country picked before the script has loaded is kept", async ({ page }) => {
   const release = await holdBack(page, /gallery-filter/);
   await page.goto(GALLERY, { waitUntil: "commit" });
@@ -128,6 +220,39 @@ test("country picked before the script has loaded is kept", async ({ page }) => 
   release();
   await expect(filterButton(page, "country")).toHaveText(country);
   await expect(count(page)).toHaveText(/^\d+ of \d+ photos$/);
+  await expect.poll(() => savedFilters(page)).toContain(country);
+});
+
+test("all countries picked before the script has loaded replace the saved one", async ({ page }) => {
+  await page.goto(GALLERY);
+  await pick(page, 1);
+  await expect.poll(() => savedFilters(page)).not.toBe(null);
+  const release = await holdBack(page, /gallery-filter/);
+  await page.goto("/blog/");
+  await page.goto(GALLERY, { waitUntil: "commit" });
+  await choices(page).first().evaluate((choice) => choice.click());
+  await page.waitForURL(`**${GALLERY}?country=`, { waitUntil: "commit" });
+  release();
+  await expect(page).toHaveURL(new RegExp(`${GALLERY}$`));
+  await page.reload();
+  await expect(filterButton(page, "country")).toHaveText("All countries");
+  await expect(visibleItems(page)).toHaveCount(await items(page).count());
+});
+
+test("page prepared by the browser takes over a country chosen in the meantime @desktop", async ({ page }) => {
+  await page.goto(GALLERY);
+  const [first, second] = await choices(page).evaluateAll((all) => [all[1].value, all[2].value]);
+  await pick(page, 1);
+  await expect.poll(() => savedFilters(page)).toContain(first);
+  await page.goto("/blog/");
+  await page.goto(GALLERY);
+  await expect(pressed(page)).toHaveText(first);
+  await page.evaluate((country) => {
+    localStorage.setItem("photo-filters", JSON.stringify({ country }));
+    document.dispatchEvent(new Event("prerenderingchange"));
+  }, second);
+  await expect(pressed(page)).toHaveText(second);
+  await expect(filterButton(page, "country")).toHaveText(second);
 });
 
 test("filter opened before the script has loaded works like one opened later", async ({ page }) => {

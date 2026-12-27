@@ -98,7 +98,7 @@
     border: var(--border);
 
     &[aria-invalid="true"] {
-      border-color: var(--color-text);
+      border-color: var(--color-wrong);
     }
   }
 
@@ -136,14 +136,18 @@
   &[data-state="works"] {
     font-size: 1rem;
     font-weight: bold;
-    color: var(--color-link);
+    color: var(--color-right);
 
     &::before {
       content: "✓ ";
     }
   }
 
-  &:is([data-state="unknown"], [data-state="failed"]) {
+  [aria-invalid="true"] + & {
+    color: var(--color-wrong);
+  }
+
+  &:is([data-state="typo"], [data-state="unknown"], [data-state="failed"]) {
     font-weight: bold;
   }
 }

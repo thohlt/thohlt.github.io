@@ -11,10 +11,10 @@ const HINTS = {
   characters: () => `After “${PREFIX}”, a key has only letters and digits.`,
   short: (key) => `${key.length} of ${KEY_LENGTH} characters`,
   long: (key) => `${key.length - KEY_LENGTH} too many: a key has ${KEY_LENGTH} characters.`,
-  typo: () => "A character is wrong or missing. Copy the whole key again.",
-  complete: () => "Complete. Now check if it works.",
+  complete: () => `${KEY_LENGTH} of ${KEY_LENGTH} characters. Now check if the key works.`,
   checking: () => "Checking the key…",
   works: () => successText(privateItems().length),
+  typo: () => "This key does not work, because a character in it is wrong. Copy the whole key again.",
   unknown: () => "This key does not work, or not anymore. Ask me for a new one.",
   failed: () => "The photos could not be loaded. Check your connection and try again.",
 };
@@ -264,6 +264,11 @@ const unlock = async (key) => {
   }
 };
 
+const unlockWithText = async (text) => {
+  const key = cleanKey(text);
+  return problemOf(key) ?? unlock(importKey(key));
+};
+
 const showState = (state, key) => {
   hint.textContent = HINTS[state](key);
   hint.dataset.state = state;
@@ -273,7 +278,9 @@ const showState = (state, key) => {
 
 const checkInput = () => {
   const key = cleanKey(input.value);
-  showState(key ? problemOf(key) ?? "complete" : "empty", key);
+  const problem = key ? problemOf(key) : "empty";
+  // A typo is only reported after submitting. Before, it would look like the answer to whether the key works.
+  showState(!problem || problem === "typo" ? "complete" : problem, key);
 };
 
 const resetForm = () => {
@@ -305,7 +312,7 @@ const unlockFromForm = async (event) => {
   form.setAttribute("aria-busy", "true");
   showState("checking");
   // The field is empty when the photos for the saved key could not be loaded.
-  const problem = await unlock(text ? importKey(cleanKey(text)) : savedKey());
+  const problem = await (text ? unlockWithText(text) : unlock(savedKey()));
   form.removeAttribute("aria-busy");
   if (!problem) {
     showSuccess();

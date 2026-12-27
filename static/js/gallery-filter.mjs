@@ -4,7 +4,7 @@ import { setUpMenu } from "./popover-menu.mjs";
 const root = document.documentElement;
 const count = document.querySelector(".gallery-count");
 const gallery = document.querySelector(".gallery");
-const params = new URLSearchParams(location.search);
+const SAVED = "photo-filters";
 const filters = [...document.querySelectorAll(".filter")].map((element) => ({
   element,
   name: element.dataset.filter,
@@ -12,8 +12,8 @@ const filters = [...document.querySelectorAll(".filter")].map((element) => ({
   menu: element.querySelector(".filter-menu"),
 }));
 
-// Values from the address. A photo that has one may arrive later, because it is private.
-const wantedValues = new Map(filters.map((filter) => [filter, params.get(filter.name)]));
+// From the address or the last visit. A photo that has one may arrive later, because it is private.
+const wantedValues = new Map();
 
 const choicesOf = ({ menu }) => [...menu.children];
 const pressedChoice = (filter) => choicesOf(filter).find((choice) => choice.getAttribute("aria-pressed") === "true");
@@ -50,6 +50,36 @@ const applyFilters = () => {
   history.replaceState(null, "", location.pathname + (String(query) ? `?${query}` : "") + location.hash);
 };
 
+const hasSavedKey = () => {
+  try {
+    return localStorage.getItem("private-photos") !== null;
+  } catch {
+    return false;
+  }
+};
+
+const save = (choices) => {
+  try {
+    if (choices.length) localStorage.setItem(SAVED, JSON.stringify(Object.fromEntries(choices)));
+    else localStorage.removeItem(SAVED);
+  } catch {}
+};
+
+const saveFilters = () => {
+  // Also what waits for private photos that could not be loaded this time.
+  const waiting = (filter) => hasSavedKey() && wantedValues.get(filter);
+  save(filters.map((filter) => [filter.name, valueOf(filter) || waiting(filter)]).filter(([, value]) => value));
+};
+
+const forgetPrivateChoices = () => {
+  wantedValues.clear();
+  const items = [...gallery.children];
+  try {
+    const saved = Object.entries(JSON.parse(localStorage.getItem(SAVED)) ?? {});
+    save(saved.filter(([name, value]) => name !== "visibility" && !isSecret(items, name, value)));
+  } catch {}
+};
+
 const setUpFilter = (filter) => {
   // Absolute, so the menu scrolls along with its button: from the page in the top layer, otherwise from the filter.
   const closeMenu = setUpMenu(filter.button, filter.menu, ({ bottom, left, right }, inTopLayer) => {
@@ -75,6 +105,7 @@ const setUpFilter = (filter) => {
       // The new text can wrap the line above the photos, which moves them too.
       select(filter, choice.value);
       applyFilters();
+      saveFilters();
     });
   });
 };
@@ -101,19 +132,39 @@ const updateChoices = (filter) => {
   if (added.length || kept.length < choices.length) {
     filter.menu.replaceChildren(all, ...[...kept, ...added].sort(compareChoices(filter)));
   }
-  if (!pressedChoice(filter)) select(filter, "");
   // With one choice there is nothing to choose.
   filter.element.hidden = kept.length + added.length < 2;
+  if (filter.element.hidden || !pressedChoice(filter)) select(filter, "");
 };
 
 const update = () => {
   for (const filter of filters) {
     updateChoices(filter);
-    select(filter, wantedValues.get(filter));
+    if (!filter.element.hidden) select(filter, wantedValues.get(filter));
   }
+  applyFilters();
+  // A linked photo is shown whatever was chosen.
+  if (!document.getElementById(location.hash.slice(1))?.closest(".gallery > [hidden]")) return;
+  wantedValues.clear();
+  for (const filter of filters) select(filter, "");
   applyFilters();
 };
 
+const restoreFilters = () => {
+  const wanted = window.wantedFilters?.() ?? {};
+  for (const filter of filters) {
+    wantedValues.set(filter, wanted[filter.name]);
+    select(filter, "");
+  }
+  update();
+};
+
 for (const filter of filters) setUpFilter(filter);
-gallery.addEventListener("photoschange", update);
-update();
+gallery.addEventListener("photoschange", () => {
+  const isLocked = !hasSavedKey() && !gallery.querySelector('[data-visibility="Private"]');
+  if (isLocked) forgetPrivateChoices();
+  update();
+});
+// Chrome prepares the page when the pointer is on a link to it. Another choice may be saved since then.
+document.addEventListener("prerenderingchange", restoreFilters);
+restoreFilters();
