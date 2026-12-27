@@ -76,6 +76,20 @@ test("large files are not stored @desktop", async ({ page, site }) => {
   expect(await storedFiles(page)).not.toContain("/processed_images/large.webp");
 });
 
+test("private photos are never stored, so an ended access stays ended @desktop", async ({ page, site }) => {
+  await visit(page, "/");
+  await page.reload();
+  const path = "/photography/private/list";
+  const status = () => page.evaluate(async (url) => (await fetch(url)).status, path);
+  site.replaced.set(path, "encrypted");
+  expect(await status()).toBe(200);
+  site.replaced.delete(path);
+  expect(await status()).toBe(404);
+  await page.goto("/uses/");
+  await expect.poll(() => storedFiles(page)).toContain("/uses/");
+  expect(await storedFiles(page)).not.toContain(path);
+});
+
 test("a page that was not visited fails without a connection @desktop", async ({ page, site }) => {
   await visit(page, "/");
   site.isDown = true;
