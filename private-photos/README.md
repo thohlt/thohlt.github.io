@@ -1,6 +1,6 @@
 # Private photos
 
-Private photos appear on the photography page only for people with a key. They are encrypted on your computer, and GitHub only ever gets the encrypted files.
+Private photos appear on the photos page only for people with a key. They are encrypted on your computer, and GitHub only ever gets the encrypted files.
 
 ## Once
 
@@ -30,7 +30,7 @@ Together, the encrypted files can have 800 MB, because GitHub Pages allows 1 GB 
 
 - Each command waits until the website shows the change. Someone is removed only when it says "Done".
 - Give everyone a key of their own, so you can remove one person later. Send it in an encrypted messenger such as Signal.
-- They paste it on the photography page behind the padlock. The browser remembers it until they remove it there.
+- They paste it on the photos page behind the padlock. The browser remembers it until they remove it there.
 - Whoever has the key has the access. If one gets into the wrong hands, remove the person and add them again.
 - Use only one computer for this, and keep a copy of `~/private-photos` in a safe place. It has all keys: without it, everyone needs a new one.
 

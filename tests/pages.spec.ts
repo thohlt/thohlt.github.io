@@ -50,8 +50,8 @@ test("site works from another address, such as a tunnel to a local server", asyn
   const elsewhere: string[] = [];
   page.on("request", (request) => request.url().startsWith("http") && !request.url().startsWith(tunnel) && elsewhere.push(request.url()));
   await page.goto(`${tunnel}/`);
-  await page.locator('.site-header a[href$="/photography/"]').click();
-  await expect(page).toHaveURL(`${tunnel}/photography/`);
+  await page.locator('.site-header a[href$="/photos/"]').click();
+  await expect(page).toHaveURL(`${tunnel}/photos/`);
   const photo = page.locator(".gallery img").first();
   await expect.poll(() => photo.evaluate(({ naturalWidth }: HTMLImageElement) => naturalWidth)).toBeGreaterThan(0);
   await page.locator(".gallery a").first().click();

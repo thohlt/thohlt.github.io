@@ -1,8 +1,8 @@
 ---
 paths:
-  - "content/photography/**"
+  - "content/photos/**"
   - "static/photography/**"
-  - "templates/photography.html"
+  - "templates/photos.html"
   - "templates/components/lightbox.html"
   - "ts/js/lightbox.mts"
   - "ts/js/gallery-filter.mts"
@@ -21,7 +21,8 @@ paths:
 
 ## Files
 
-- Add a photo: copy the JPG to `static/photography/`, run `./optimize-images.sh`, append an `[[extra.photos]]` entry to `content/photography/index.md`. The last entry shows first. The extension stays uppercase `.JPG`.
+- Add a photo: copy the JPG to `static/photography/`, run `./optimize-images.sh`, append an `[[extra.photos]]` entry to `content/photos/index.md`. The last entry shows first. The extension stays uppercase `.JPG`.
+- The page was `/photography/` until December 2026. That address leads to `/photos/` and keeps the filter and the photo (`templates/internal/alias.html`, and `ts/sw.ts` without a connection). The files stay in `static/photography/` and `/photography/private/`: links to single photos, the copies on devices and `manage.sh` use these addresses.
 - Originals and WebPs are in Git LFS. The originals are not published (Pages allows 1 GB); the viewer links to them on `media.githubusercontent.com`, which shows them in the browser (raw links and release assets would download). That works once the commit is on `main`, and each view counts against 10 GiB of free LFS bandwidth a month.
 - `optimize-images.sh` stays, although Zola could do the same: the build would need all originals then, over 900 MB, and each pull counts against that bandwidth.
 - Zola makes the thumbnails (AVIF, and one WebP for older browsers) and the 1600px version for the viewer from the large WebP. AVIF takes about a second per photo, so the first build takes two minutes; after that they are in `static/processed_images/`.

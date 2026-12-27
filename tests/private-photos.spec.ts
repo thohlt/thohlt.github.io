@@ -154,7 +154,7 @@ test("browser opens what the script published", async ({ page }) => {
   const anna = await add("Anna");
   const files = published();
   await page.route("**/photography/private/**", (route) => route.fulfill({ body: defined(files[route.request().url().replace(/.*\//u, "")]) }));
-  await page.goto("/photography/");
+  await page.goto("/photos/");
   await page.locator("#enter-key").click();
   await page.locator("#private-key").fill(anna);
   await page.keyboard.press("Enter");

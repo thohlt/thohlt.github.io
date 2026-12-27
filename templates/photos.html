@@ -14,7 +14,7 @@
 {#- Makes it harder for code that got in here by mistake to send a photo or a key to another site. The live reload of `zola serve` needs one. #}
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'self'">
 {%- endif %}
-{{<inline_script name="photography-head"/>}}
+{{<inline_script name="photos-head"/>}}
 {% endblock head %}
 
 {% block content %}
@@ -59,7 +59,7 @@
   </li>
   {%- endfor %}
 </ul>
-{{<inline_script name="photography-gallery"/>}}
+{{<inline_script name="photos-gallery"/>}}
 
 {{<lightbox noun="photo" caption={true}/>}}
 {{<private_photos/>}}

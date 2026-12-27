@@ -29,7 +29,7 @@ runs:
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: static/processed_images
-        key: thumbnails-${{ hashFiles('.lfs-assets-id', 'content/photography/index.md', 'content/**/*.png', 'templates/photography.html', 'templates/components/*image.html', '.github/actions/setup-zola/action.yml') }}
+        key: thumbnails-${{ hashFiles('.lfs-assets-id', 'content/photos/index.md', 'content/**/*.png', 'templates/photos.html', 'templates/components/*image.html', '.github/actions/setup-zola/action.yml') }}
     # Zola makes thumbnails again that are older than their photo, and a checkout makes every photo new.
     - name: Mark the thumbnails as current
       if: steps.thumbnails.outputs.cache-hit == 'true'

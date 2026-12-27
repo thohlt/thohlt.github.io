@@ -33,7 +33,7 @@ paths:
 - Without a connection, any stored size of a photo stands in for the others, found by its file name.
 - `filesOf` reads from the HTML what a page needs. A file that no `src` or `href` names, or a new file type, has to be added there. `offline.spec.ts` opens the pages without a server.
 - A local build has no `version.txt`, so the app keeps nothing there.
-- Browsers check `sw.js` itself on every visit, and a new version takes over at once. Change the number in `CACHE` to throw away all copies.
+- Browsers check `sw.js` itself on every visit, and a new version takes over at once. The page is still answered by the old one, though, so the app waits for the new one before "keep site": an old worker would not find moved pages and delete their copies. Change the number in `CACHE` to throw away all copies.
 - To remove the worker, do not delete `sw.js`: browsers would keep the old one. Replace its content for some months with `self.addEventListener("install", () => self.skipWaiting()); self.addEventListener("activate", (event) => event.waitUntil(Promise.all([self.registration.unregister(), caches.keys().then((names) => Promise.all(names.map((name) => caches.delete(name))))])));`, and delete `offline.mts`.
 - `helpers.ts` blocks the worker, so tests can replace requests. `offline.spec.ts` allows it (`usesServiceWorker`) and brings its own server.
 - What it stores is described in the privacy policy.
