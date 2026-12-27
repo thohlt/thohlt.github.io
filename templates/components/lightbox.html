@@ -2,7 +2,7 @@
 <dialog id="lightbox" class="lightbox" aria-label="{{ noun | capitalize }} viewer">
   <figure>
     {%- if caption %}
-    <figcaption><span class="lightbox-caption"></span><span class="lightbox-original"> | <a>Original</a></span></figcaption>
+    <figcaption><span class="lightbox-caption"></span><span class="lightbox-original"> | <a>Original</a></span><span class="lightbox-share app-only"> | <button type="button">Share</button></span></figcaption>
     {%- endif %}
   </figure>
   <button type="button" class="lightbox-close" aria-label="Close" title="Close (Esc)" autofocus>{{<icon name="close"/>}}</button>

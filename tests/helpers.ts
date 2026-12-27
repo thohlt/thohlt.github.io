@@ -55,6 +55,17 @@ export const withoutAnchors = (): void => {
   CSS.supports = (query: string, value?: string): boolean => !query.includes("anchor-name") && (value === undefined ? supports(query) : supports(query, value));
 };
 
+// For addInitScript: the installed site. No test browser can install one or pretend to have its display mode,
+// so the styles for it get another media query. The script in the head reads it from there.
+export const asApp = (media: string | undefined): void => {
+  new MutationObserver((_changes, observer) => {
+    const styles = document.querySelector("#installed-styles");
+    if (!styles) return;
+    styles.setAttribute("media", media ?? "all");
+    observer.disconnect();
+  }).observe(document, { childList: true, subtree: true });
+};
+
 // What a change or an end of scrolling causes, the browser does only with the next frame.
 export const nextFrame = (page: Page): Promise<void> => page.evaluate(() => new Promise<void>((resolve) => { requestAnimationFrame(() => { requestAnimationFrame(() => { resolve(); }); }); }));
 

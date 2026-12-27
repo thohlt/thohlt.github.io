@@ -49,7 +49,7 @@ $colors: (
   --radius: 0.25rem;
   --icon-size: 1.5rem;
   --nav-item-padding: 0.5rem;
-  --nav-size: calc(var(--icon-size) + 2 * var(--nav-item-padding) + var(--underline));
+  --nav-size: calc(var(--icon-size) + 2 * var(--nav-item-padding) + var(--underline) + var(--status-bar, 0px));
   --content-width: 70ch;
   --gutter: max(1rem, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
   --column-width: min(100% - 2 * var(--gutter), var(--content-width));

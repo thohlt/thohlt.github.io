@@ -122,6 +122,17 @@ html[data-opening-photo] {
     }
   }
 
+  .lightbox-share button {
+    position: static;
+    display: inline;
+    inline-size: auto;
+    block-size: auto;
+    color: var(--color-link);
+    text-decoration: underline;
+    background: none;
+    border: none;
+  }
+
   .lightbox-close {
     inset-block-start: 0;
     inset-inline-start: 0;

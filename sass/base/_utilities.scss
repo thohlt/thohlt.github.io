@@ -42,3 +42,9 @@
     transition: transform 0.2s var(--ease-out);
   }
 }
+
+// The installed site, in a window of its own. An inline script in the head sets data-app.
+:root:not([data-app]) .app-only,
+:root[data-app] .site-only {
+  display: none;
+}

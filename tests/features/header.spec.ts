@@ -8,7 +8,7 @@ for (const [name, viewport, hasLabel] of [["only icons on phones", PHONE, false]
   test(`shows ${name}, always with a name ${deviceFor(viewport)}`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.goto("/");
-    const link = page.locator(".menu-item").first();
+    const link = page.locator(".menu-item:visible").first();
     await expect(link).toHaveText("Blog");
     expect((await box(link.locator(".icon"))).width > 0).toBe(!hasLabel);
     expect((await box(link.locator(".menu-label"))).width > 1).toBe(hasLabel);

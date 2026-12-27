@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import type { Locator, Page, Route } from "@playwright/test";
 import type { Photo, SealedFile } from "../../ts/js/photo-index.mts";
 import { createKey, readIndex, sealImage, sealIndex } from "../sealing.ts";
-import { type Box, animationsDone, box, createSignal, defined, expect, hiddenFocusFrame, nextFrame, test } from "../helpers.ts";
+import { type Box, animationsDone, asApp, box, createSignal, defined, expect, hiddenFocusFrame, nextFrame, test } from "../helpers.ts";
 import { PUBLIC } from "../site.ts";
 
 const GALLERY = "/photography/";
@@ -929,4 +929,17 @@ test("focus frames in the dialog are not cut off", async ({ page }) => {
     await page.keyboard.press("Tab");
     expect(await hiddenFocusFrame(page.locator(selector))).toBe(0);
   }
+});
+
+test("the app does not offer to share a private photo, because its address leads nowhere without the key", async ({ page }) => {
+  await page.addInitScript(asApp);
+  await unlock(page);
+  const share = page.locator(".lightbox-share");
+  await page.locator('.gallery a:not([id^="private-"])').first().click();
+  await expect(share).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(viewer(page)).toBeHidden();
+  await privatePhotos(page).first().click();
+  await expect(viewer(page)).toBeVisible();
+  await expect(share).toBeHidden();
 });
