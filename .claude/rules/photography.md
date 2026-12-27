@@ -22,6 +22,8 @@ paths:
 
 - Add a photo: copy the JPG to `static/photography/`, run `./optimize-images.sh`, append an `[[extra.photos]]` entry to `content/photography/index.md`. The last entry shows first. The extension stays uppercase `.JPG`.
 - Originals and WebPs are in Git LFS. The originals are not published (Pages allows 1 GB); the viewer links to them on `media.githubusercontent.com`, which shows them in the browser (raw links and release assets would download). That works once the commit is on `main`, and each view counts against 10 GiB of free LFS bandwidth a month.
+- `optimize-images.sh` stays, although Zola could do the same: the build would need all originals then, over 900 MB, and each pull counts against that bandwidth.
+- Zola makes the thumbnails (AVIF, and one WebP for older browsers) and the 1600px version for the viewer from the large WebP. AVIF takes about a second per photo, so the first build takes two minutes; after that they are in `static/processed_images/`.
 - Country is the part of `caption` after the last comma.
 
 ## Private photos (`private-photos/`, `private-photos.mjs`)
@@ -41,6 +43,7 @@ paths:
 ## Viewer (`lightbox.mjs`, also for images in posts)
 
 - The current photo stays until the next one is decoded, so there is never an empty frame. Only the neighbors are preloaded.
+- The link has both sizes for the viewer in `data-srcset`, and the browser takes one by `data-sizes`. Zooming with two fingers raises `sizes`, which loads the larger file. They are WebP, because with AVIF the first build would take three minutes more for 17% smaller files.
 - `data-controls` is decided for the widest photo of the set, so the buttons stay put while paging: `side` if the arrows fit beside it, else `below` in a bar, and the photo shrinks by its height.
 - A photo grows from its thumbnail and shrinks back to it, for the time the CSS gives the dialog's fade (0 with reduced motion). Closing goes through `close()`, which closes the dialog only after that. A linked photo is there at once, because the page is covered until then.
 - While paging there are two images in the figure for a moment. The one on its way out has the class `leaving` and comes second, so `figure img` finds the current one and the caption stays on top.
