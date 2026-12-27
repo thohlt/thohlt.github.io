@@ -1,8 +1,13 @@
 {% component image(path: string, alt: string) %}
 {%- set meta = get_image_metadata(path=path) -%}
 {#- Without a quality the WebP is lossless, which keeps small text in screenshots sharp. -#}
+{%- set webp = path | replace(from=".png", to=".webp") -%}
+{%- if get_image_metadata(path=webp, allow_missing=true) -%}
+{#- The address of a post leaves out the date in its folder name. -#}
+{%- set full = {"url": get_url(path=webp | regex_replace(pattern="/[0-9]{4}-[0-9]{2}-[0-9]{2}_", rep="/")), "width": meta.width, "height": meta.height} -%}
+{%- else -%}
 {%- set full = resize_image(path=path, width=meta.width, op="fit_width", format="webp") -%}
-{%- set medium = resize_image(path=path, width=1400, op="fit_width", format="webp") if meta.width > 1400 else full -%}
+{%- endif -%}
 <a class="post-image" href="{{ full.url | safe }}" data-width="{{ full.width }}" data-height="{{ full.height }}"><picture>
 {#- From 1800px the text column has a fixed width, so one image pixel per screen pixel is possible: no blur from rescaling. Same values in _post-image.scss. -#}
 {%- for screen in [{"density": 1, "width": 907}, {"density": 1.25, "width": 1133}, {"density": 1.5, "width": 1360}] -%}
@@ -11,5 +16,5 @@
 <source media="(min-width: 1800px) and (resolution: {{ screen.density }}dppx)" srcset="{{ exact.url | safe }}" width="{{ exact.width }}" height="{{ exact.height }}">
 {%- endif -%}
 {%- endfor -%}
-<img src="{{ medium.url | safe }}" srcset="{{ medium.url | safe }} {{ medium.width }}w{% if full.width > medium.width %}, {{ full.url | safe }} {{ full.width }}w{% endif %}" sizes="min(100vw - 2rem, 907px)" width="{{ full.width }}" height="{{ full.height }}" alt="{{ alt }}" loading="lazy" decoding="async"></picture></a>
+<img src="{{ full.url | safe }}" width="{{ full.width }}" height="{{ full.height }}" alt="{{ alt }}" loading="lazy" decoding="async"></picture></a>
 {%- endcomponent image %}

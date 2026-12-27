@@ -74,6 +74,19 @@ test("links and images leave out the host, but addresses for search engines keep
   }
 });
 
+test("images in published posts have a WebP from optimize-images.sh, and the pages use it", () => {
+  for (const { file } of published) {
+    const folder = file.replace("/index.md", "");
+    const images = readdirSync(folder).filter((name) => name.endsWith(".png"));
+    const path = `/blog/${folder.match(/([^/]+)$/)[1].replace(/^[\d-]+_/, "")}/`;
+    for (const webp of images.map((name) => name.replace(".png", ".webp"))) {
+      expect(existsSync(`${folder}/${webp}`), `${webp} is missing, run ./optimize-images.sh`).toBe(true);
+      expect(existsSync(PUBLIC + path + webp), path + webp).toBe(true);
+      expect(read(`${path}index.html`)).toContain(`<img src="${path}${webp}"`);
+    }
+  }
+});
+
 const importsOf = (name) => {
   const direct = [...read(`js/${name}`).matchAll(/from\s*"\.\/([^"]+)"/g)].map(([, file]) => file);
   return direct.flatMap((file) => [file, ...importsOf(file)]);
