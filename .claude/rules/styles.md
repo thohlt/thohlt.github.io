@@ -32,6 +32,7 @@ paths:
 ## Hand-drawn details
 
 - `abstracts/_pen.scss` has the pen strokes (underlines, circle, bar), as masks in the link color. A heading gets its underline by the length of its id (`data-pen`), from one list if it is odd in the order and from another if it is even. `abstracts/_print.scss` has the white frame and the tilt of photos.
+- The slope above the footer climbs by a share of the width (`--steepness`), because CSS in older browsers cannot divide two lengths. That way the trees and the flag find their height at any width: percentages of a margin refer to the width, too.
 - The tilt is on the list item, not on the link, so the viewer can read it and the link's frame and icon turn with it.
 
 ## Fallbacks for older browsers

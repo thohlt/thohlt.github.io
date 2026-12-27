@@ -122,8 +122,12 @@ $page-edge: 1rem;
 }
 
 @media (min-width: $toc-sidebar) {
+  .has-toc {
+    --column-start: clamp(#{$page-edge}, (100% - var(--content-width)) / 2, 100% - var(--content-width) - #{$sidebar-width + $sidebar-gap + $page-edge});
+  }
+
   .has-toc :is(.site-header nav, main > *, .site-footer > .container) {
-    margin-inline-start: clamp(#{$page-edge}, (100% - var(--content-width)) / 2, 100% - var(--content-width) - #{$sidebar-width + $sidebar-gap + $page-edge});
+    margin-inline-start: var(--column-start);
   }
 
   .has-toc .post {

@@ -249,6 +249,17 @@ test("photos move to their new place when filtered, and new ones fade in", async
   await expect(first).toHaveCSS("opacity", "0");
 });
 
+test("photo that becomes larger when filtered starts at its old size and never makes the page wider @desktop", async ({ page }) => {
+  await page.setViewportSize({ width: 810, height: 1080 });
+  const { second, choose, countries } = await openTwoCountries(page);
+  const before = await box(second);
+  await choose(countries[1]);
+  expect((await box(second)).width / before.width).toBeCloseTo(1, 1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  await page.evaluate(() => window.photoMoves.forEach((animation) => animation.finish()));
+  expect((await box(second)).width).toBeGreaterThan(before.width * 1.5);
+});
+
 test("photos filtered again on their way go on from there", async ({ page }) => {
   const { second, choose, countries } = await openTwoCountries(page);
   await choose(countries[1]);

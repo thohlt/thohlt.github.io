@@ -5,7 +5,7 @@ paths:
 
 # JavaScript
 
-- One ES module per feature, no build step, loaded at the end of `<body>` by the `module` component. Keep modules independent of each other.
+- One ES module per feature, no build step, loaded in the `<head>` (block `modules`) by the `module` component, so photos do not delay it. Modules run after the whole page is parsed anyway. `imports` lists what a module imports, also indirectly. Keep modules independent of each other.
 - Modules enhance HTML that already works. Text goes in through `textContent`, never as HTML.
 - State lives in the DOM as ARIA attributes or `data-*`, and the CSS reads it from there.
 - A module may load late: keep what the visitor typed, opened or focused before it ran.
