@@ -122,8 +122,7 @@ test("without a connection, a page that was not visited names those that were, a
   await expect(page.locator("h1")).toHaveText(/NixOS/u);
 });
 
-test("the list of stored pages stays if the visitor stops the missing page from loading @desktop", async ({ page, site, browserName }) => {
-  test.skip(browserName === "webkit", "in Playwright, Safari 15.4 never answers once a page starts to load");
+test("the list of stored pages stays if the visitor stops the missing page from loading @desktop", async ({ page, site }) => {
   await visit(page, "/uses/");
   await expect.poll(() => storedFiles(page)).toContain("/offline/");
   site.isDown = true;
