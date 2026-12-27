@@ -481,7 +481,7 @@ test("menu icons tilt under the pointer without turning into a blurry bitmap", a
   await expect(icon).toHaveCSS("transform", /^matrix\(0\.99/u);
 });
 
-test("icons shrink while pressed @desktop", async ({ page }) => {
+test("icons outside the menu shrink while pressed @desktop", async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 800 });
   const pressed = async (button: Locator): Promise<string> => {
     await button.hover();
@@ -493,7 +493,6 @@ test("icons shrink while pressed @desktop", async ({ page }) => {
     return transform;
   };
   await page.goto(GALLERY);
-  expect(await pressed(page.locator(".theme-button"))).toBe("matrix(0.8, 0, 0, 0.8, 0, 0)");
   await page.locator(".gallery a").first().click();
   await animationsDone(page);
   expect(await pressed(page.locator(".lightbox-next"))).toBe("matrix(0.8, 0, 0, 0.8, 0, 0)");

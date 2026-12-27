@@ -1,4 +1,4 @@
-import { POST, box, deviceFor, expect, styleOf, test } from "../helpers.ts";
+import { POST, asApp, box, deviceFor, expect, styleOf, test } from "../helpers.ts";
 
 const SMALL_PHONE = { width: 320, height: 640 };
 const PHONE = { width: 390, height: 800 };
@@ -35,6 +35,33 @@ test("on very small screens the icons scroll and the logo stays @phone", async (
   await expect.poll(async () => (await box(button)).right).toBeLessThanOrEqual(SMALL_PHONE.width);
   expect(await box(logo)).toEqual(logoBefore);
 });
+
+for (const isApp of [false, true]) {
+  test(`icons keep their size while they are pressed ${isApp ? "in the app" : "on the website"} @phone`, async ({ page }) => {
+    if (isApp) await page.addInitScript(asApp);
+    await page.setViewportSize(PHONE);
+    await page.goto("/");
+    for (const selector of ['.menu-item[href="/blog/"]', '.menu a[href="/search/"]', ".theme-button"]) {
+      const icon = page.locator(`${selector} .icon:visible`);
+      await icon.hover();
+      await page.mouse.down();
+      const sizes = await icon.evaluate(async (element) => {
+        const measured: number[] = [];
+        const start = performance.now();
+        while (performance.now() - start < 300) {
+          await new Promise<void>((resolve) => { requestAnimationFrame(() => { resolve(); }); });
+          const { a, b } = new DOMMatrix(getComputedStyle(element).transform);
+          measured.push(Math.hypot(a, b));
+        }
+        return measured;
+      });
+      for (const size of sizes) expect(size).toBeCloseTo(1, 2);
+      // Released elsewhere, so no page opens.
+      await page.mouse.move(195, 400);
+      await page.mouse.up();
+    }
+  });
+}
 
 test("stays at the top while scrolling", async ({ page }) => {
   await page.goto(POST);
