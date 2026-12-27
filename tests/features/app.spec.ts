@@ -171,7 +171,9 @@ test.describe("as an app", () => {
 
   test("a tap on the current tab scrolls to the top without loading the page again @phone", async ({ page }) => {
     await page.setViewportSize(PHONE);
-    await page.goto("/uses/");
+    await page.goto("/");
+    await tab(page, "/uses/").click();
+    await expect(page).toHaveURL(/\/uses\/$/u);
     await page.evaluate(() => { document.title = "same page"; });
     await scrollDown(page);
     await tab(page, "/uses/").click();
