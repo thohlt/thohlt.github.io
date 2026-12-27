@@ -1,5 +1,7 @@
+import { readFile } from "node:fs/promises";
 import type { Locator, Page } from "@playwright/test";
 import { POST, asApp, box, expect, nextFrame, scrollToEnd, test } from "../helpers.ts";
+import { PUBLIC } from "../site.ts";
 
 const PHONE = { width: 390, height: 800 };
 const SMALL_PHONE = { width: 320, height: 568 };
@@ -7,6 +9,7 @@ const DESKTOP = { width: 1280, height: 800 };
 
 const tabs = (page: Page): Locator => page.locator(".tabs a");
 const tab = (page: Page, path: string): Locator => page.locator(`.tabs a[href="${path}"]`);
+const shareButton = (page: Page): Locator => page.locator(".share-button");
 const scrolled = (page: Page): Promise<number> => page.evaluate(() => scrollY);
 const scrollDown = async (page: Page): Promise<void> => {
   await page.evaluate(() => { scrollTo(0, 600); });
@@ -91,6 +94,9 @@ test.describe("as an app", () => {
       await shown.goto("/uses/");
       await nextFrame(shown);
     }
+    await expect(shareButton(page)).toBeVisible();
+    // The only difference.
+    await shareButton(page).evaluate((button) => { button.remove(); });
     expect((await page.screenshot()).equals(await website.screenshot())).toBe(true);
     await website.close();
   });
@@ -125,15 +131,15 @@ test.describe("as an app", () => {
     await expect(page.locator(".tabs")).toHaveCSS("box-shadow", "none");
   });
 
-  test("the header keeps the logo, search, feed and theme of the website @phone", async ({ page }) => {
+  test("the header has the logo, search, feed and theme of the website, and a button to share @phone", async ({ page }) => {
     await page.setViewportSize(PHONE);
     await page.goto(POST);
     const header = await box(page.locator(".site-header"));
-    for (const selector of [".home", '.menu a[href="/search/"]', '.menu a[href="/rss.xml"]', ".theme-button"]) {
+    for (const selector of [".home", '.menu a[href="/search/"]', '.menu a[href="/rss.xml"]', ".share-button", ".theme-button"]) {
       await expect(page.locator(selector)).toBeVisible();
       expect((await box(page.locator(selector))).bottom).toBeLessThanOrEqual(header.bottom);
     }
-    await expect(page.locator(".site-header :is(a, button):visible")).toHaveCount(9);
+    await expect(page.locator(".site-header :is(a, button):visible")).toHaveCount(10);
   });
 
   test("back leads from every tab to the home page @phone", async ({ page, baseURL }) => {
@@ -161,7 +167,6 @@ test.describe("as an app", () => {
     });
   }
 
-
   test("the home tab leads home if the app opened elsewhere @phone", async ({ page, baseURL }) => {
     await page.setViewportSize(PHONE);
     await page.goto("/uses/");
@@ -174,6 +179,46 @@ test.describe("as an app", () => {
     await page.goto("/");
     await tab(page, "/uses/").click();
     await expect(page).toHaveURL(/\/uses\/$/u);
+    await page.evaluate(() => { document.title = "same page"; });
+    await scrollDown(page);
+    await tab(page, "/uses/").click();
+    await expect.poll(() => scrolled(page)).toBe(0);
+    await expect(page).toHaveTitle("same page");
+  });
+
+  test("the share button opens the menu of the system with the address of the page", async ({ page }) => {
+    await page.addInitScript(() => {
+      Navigator.prototype.share = ({ url = "" } = {}): Promise<void> => { document.documentElement.setAttribute("data-shared", url); return Promise.reject(new Error("closed")); };
+    });
+    await page.goto(POST);
+    await shareButton(page).click();
+    await expect(page.locator("html")).toHaveAttribute("data-shared", page.url());
+  });
+
+  for (const [name, isAllowed, message] of [["copies the address", true, "Link copied"], ["says that copying failed", false, "Copy failed"]] as const) {
+    test(`without such a menu, the share button ${name}`, async ({ page }) => {
+      await page.addInitScript((canCopy) => {
+        Reflect.deleteProperty(Navigator.prototype, "share");
+        Object.defineProperty(navigator, "clipboard", { value: { writeText: (text: string) => {
+          document.documentElement.setAttribute("data-copied-text", text);
+          return canCopy ? Promise.resolve() : Promise.reject(new Error("denied"));
+        } } });
+      }, isAllowed);
+      await page.goto(POST);
+      await shareButton(page).click();
+      await expect(page.locator(".share-status")).toHaveText(message);
+      await expect(shareButton(page)).toHaveAttribute("title", message);
+      await expect(page.locator("html")).toHaveAttribute("data-copied-text", page.url());
+      await expect(shareButton(page)).toHaveAttribute("title", "Share");
+      await expect(page.locator(".share-status")).toHaveText("");
+    });
+  }
+
+  test("the menu works on an old page without the share button @phone", async ({ page }) => {
+    const html = (await readFile(`${PUBLIC}/uses/index.html`, "utf8")).replaceAll(/ class="share-(?:button|status)[^"]*"/gu, "");
+    await page.route("**/uses/", (route) => route.fulfill({ contentType: "text/html", body: html }));
+    await page.setViewportSize(PHONE);
+    await page.goto("/uses/");
     await page.evaluate(() => { document.title = "same page"; });
     await scrollDown(page);
     await tab(page, "/uses/").click();
