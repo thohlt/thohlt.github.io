@@ -1,10 +1,12 @@
-const searchLink = document.querySelector<HTMLAnchorElement>('[aria-keyshortcuts="/"]')!;
+import { find } from "./elements.mjs";
 
-const isTyping = (target: Element) => target.closest("input, textarea, select, [contenteditable]");
-const hasModifier = (event: KeyboardEvent) => event.ctrlKey || event.metaKey || event.altKey;
+const searchLink = find(HTMLAnchorElement, '[aria-keyshortcuts="/"]');
+
+const isTyping = ({ target }: Event): boolean => target instanceof Element && target.closest("input, textarea, select, [contenteditable]") !== null;
+const hasModifier = (event: KeyboardEvent): boolean => event.ctrlKey || event.metaKey || event.altKey;
 
 addEventListener("keydown", (event) => {
-  if (event.key !== "/" || hasModifier(event) || event.defaultPrevented || isTyping(event.target as Element)) return;
+  if (event.key !== "/" || hasModifier(event) || event.defaultPrevented || isTyping(event)) return;
   event.preventDefault();
 
   const searchInput = document.getElementById("search-input");

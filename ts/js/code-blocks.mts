@@ -1,9 +1,13 @@
+import { find, findAll } from "./elements.mjs";
+
 const RESET_AFTER_MS = 2000;
 
-const [copyIcon, copiedIcon] = (document.getElementById("copy-icons") as HTMLTemplateElement).content.children as unknown as [Element, Element];
-const status = document.querySelector(".copy-status")!;
+const icons = find(HTMLTemplateElement, "#copy-icons").content;
+const copyIcon = find(SVGElement, "svg", icons);
+const copiedIcon = find(SVGElement, ".copied-icon", icons);
+const status = find(HTMLElement, ".copy-status");
 
-const createCopyButton = (pre: HTMLElement) => {
+const createCopyButton = (pre: HTMLElement): HTMLButtonElement => {
   const button = Object.assign(document.createElement("button"), {
     type: "button",
     className: "copy-button",
@@ -13,13 +17,13 @@ const createCopyButton = (pre: HTMLElement) => {
   button.append(copyIcon.cloneNode(true));
 
   let resetTimer: number | undefined;
-  const reset = () => {
+  const reset = (): void => {
     button.replaceChildren(copyIcon.cloneNode(true));
     button.title = "Copy code";
     status.textContent = "";
   };
 
-  button.addEventListener("click", async () => {
+  const copy = async (): Promise<void> => {
     let message = "Copied";
     try {
       await navigator.clipboard.writeText(pre.innerText.trimEnd());
@@ -27,22 +31,26 @@ const createCopyButton = (pre: HTMLElement) => {
     } catch {
       message = "Copy failed";
     }
-    button.title = status.textContent = message;
+    status.textContent = message;
+    button.title = message;
     clearTimeout(resetTimer);
     resetTimer = setTimeout(reset, RESET_AFTER_MS);
-  });
+  };
+  button.addEventListener("click", () => { void copy(); });
 
   return button;
 };
 
-const makeScrollableByKeyboard = (pre: HTMLElement) => {
+const makeScrollableByKeyboard = (pre: HTMLElement): void => {
   if (pre.scrollWidth > pre.clientWidth) pre.tabIndex = 0;
   else pre.removeAttribute("tabindex");
 };
 
-const resizeObserver = new ResizeObserver((entries) => entries.forEach(({ target }) => makeScrollableByKeyboard(target as HTMLElement)));
+const resizeObserver = new ResizeObserver((entries) => {
+  for (const { target } of entries) if (target instanceof HTMLElement) makeScrollableByKeyboard(target);
+});
 
-const blocks = [...document.querySelectorAll<HTMLElement>(".prose pre")];
+const blocks = findAll(HTMLElement, ".prose pre");
 for (const pre of blocks) {
   const wrapper = Object.assign(document.createElement("div"), { className: "code-block" });
   pre.replaceWith(wrapper);
@@ -50,4 +58,4 @@ for (const pre of blocks) {
   resizeObserver.observe(pre);
 }
 // The code font changes the width of the lines, not of the block.
-void document.fonts.ready.then(() => blocks.forEach(makeScrollableByKeyboard));
+void document.fonts.ready.then(() => { blocks.forEach(makeScrollableByKeyboard); });

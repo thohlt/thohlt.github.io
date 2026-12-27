@@ -1,3 +1,5 @@
+import { findAll } from "./elements.mjs";
+
 type Insets = Partial<Pick<CSSStyleDeclaration, "position" | "insetBlockStart" | "insetInlineStart" | "insetInlineEnd">>;
 
 const hasPopover = "popover" in HTMLElement.prototype;
@@ -6,12 +8,12 @@ const LATEST_END = 300;
 
 // Makes a button open a menu of choices, and returns how to close it.
 // `insetsFor` places the menu in browsers without CSS anchor positioning (Safari before 26).
-export const setUpMenu = (button: HTMLElement, menu: HTMLElement, insetsFor: (button: DOMRect, inTopLayer: boolean) => Insets) => {
-  const focusPressedChoice = () => menu.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
-  const place = (inTopLayer: boolean) => Object.assign(menu.style, insetsFor(button.getBoundingClientRect(), inTopLayer));
+export const setUpMenu = (button: HTMLElement, menu: HTMLElement, insetsFor: (button: DOMRect, inTopLayer: boolean) => Insets): (() => void) => {
+  const focusPressedChoice = (): void => { findAll(HTMLElement, '[aria-pressed="true"]', menu)[0]?.focus(); };
+  const place = (inTopLayer: boolean): void => { Object.assign(menu.style, insetsFor(button.getBoundingClientRect(), inTopLayer)); };
 
   // Without the popover API (before Chrome 114, Firefox 125, Safari 17).
-  const toggle = (open: boolean) => {
+  const toggle = (open: boolean): void => {
     if (open) place(false);
     menu.toggleAttribute("data-open", open);
     button.toggleAttribute("data-active", open);
@@ -19,48 +21,51 @@ export const setUpMenu = (button: HTMLElement, menu: HTMLElement, insetsFor: (bu
     if (open) focusPressedChoice();
   };
 
-  const moveFocusWithArrows = (event: KeyboardEvent) => {
+  const moveFocusWithArrows = (event: KeyboardEvent): void => {
     const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
-    if (!step) return;
+    if (step === undefined) return;
     event.preventDefault();
     const choices = [...menu.querySelectorAll("button")];
-    choices[(choices.indexOf(document.activeElement as HTMLButtonElement) + step + choices.length) % choices.length]!.focus();
+    const focused = choices.findIndex((choice) => choice === document.activeElement);
+    choices[(focused + step + choices.length) % choices.length]?.focus();
   };
 
   menu.addEventListener("keydown", moveFocusWithArrows);
 
   if (hasPopover) {
     const needsPlacing = !CSS.supports("anchor-name: --a");
-    const endOpening = () => {
+    const endOpening = (): void => {
       // Not finish(), which Safari 26.0 ignores then.
-      if (menu.matches(":popover-open")) menu.getAnimations().forEach((animation) => animation.cancel());
+      if (!menu.matches(":popover-open")) return;
+      for (const animation of menu.getAnimations()) animation.cancel();
     };
-    const follow = (open: boolean) => {
+    const follow = (open: boolean): void => {
       if (needsPlacing) place(open);
       menu.toggleAttribute("data-closing", !open);
       button.toggleAttribute("data-active", open);
       if (open) setTimeout(endOpening, LATEST_END);
     };
-    menu.addEventListener("beforetoggle", ({ newState }) => follow(newState === "open"));
-    menu.addEventListener("animationend", () => menu.removeAttribute("data-closing"));
-    menu.addEventListener("toggle", ({ newState }) => newState === "open" && focusPressedChoice());
+    menu.addEventListener("beforetoggle", ({ newState }) => { follow(newState === "open"); });
+    menu.addEventListener("animationend", () => { menu.removeAttribute("data-closing"); });
+    menu.addEventListener("toggle", ({ newState }) => { if (newState === "open") focusPressedChoice(); });
     // Opened before this module ran.
     if (menu.matches(":popover-open")) {
       follow(true);
       if (!menu.contains(document.activeElement)) focusPressedChoice();
     }
-    return () => menu.hidePopover();
+    return () => { menu.hidePopover(); };
   }
 
   toggle(false);
-  button.addEventListener("click", () => toggle(!menu.hasAttribute("data-open")));
+  button.addEventListener("click", () => { toggle(!menu.hasAttribute("data-open")); });
   document.addEventListener("click", ({ target }) => {
-    if (!button.contains(target as Node) && !menu.contains(target as Node)) toggle(false);
+    const isInside = target instanceof Node && (button.contains(target) || menu.contains(target));
+    if (!isInside) toggle(false);
   });
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || !menu.hasAttribute("data-open")) return;
     toggle(false);
     button.focus();
   });
-  return () => toggle(false);
+  return () => { toggle(false); };
 };

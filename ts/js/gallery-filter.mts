@@ -1,63 +1,73 @@
+import { optionalTextIn } from "./data.mjs";
+import { find, findAll, findAround } from "./elements.mjs";
 import { animateListChange } from "./motion.mjs";
 import { setUpMenu } from "./popover-menu.mjs";
 
 interface Filter {
   element: HTMLElement;
   name: FilterName;
-  button: HTMLButtonElement;
+  button: HTMLElement;
+  value: HTMLElement;
   menu: HTMLElement;
 }
 
 const root = document.documentElement;
-const count = document.querySelector(".gallery-count")!;
-const gallery = document.querySelector<HTMLElement>(".gallery")!;
+const count = find(HTMLElement, ".gallery-count");
+const gallery = find(HTMLElement, ".gallery");
 const SAVED = "photo-filters";
-const filters = [...document.querySelectorAll<HTMLElement>(".filter")].map((element): Filter => ({
-  element,
-  name: element.dataset.filter as FilterName,
-  button: element.querySelector(".filter-button")!,
-  menu: element.querySelector(".filter-menu")!,
-}));
+const NAMES: readonly FilterName[] = ["country", "visibility", "year"];
+const filters = findAll(HTMLElement, ".filter").flatMap((element): Filter[] => {
+  const name = NAMES.find((known) => known === element.dataset.filter);
+  if (name === undefined) return [];
+  return [{
+    element,
+    name,
+    button: find(HTMLElement, ".filter-button", element),
+    value: find(HTMLElement, ".filter-button > span", element),
+    menu: find(HTMLElement, ".filter-menu", element),
+  }];
+});
 
 // From the address or the last visit. A photo that has one may arrive later, because it is private.
 const wantedValues = new Map<Filter, string | undefined>();
 
-const choicesOf = ({ menu }: Filter) => [...menu.children] as HTMLButtonElement[];
-const pressedChoice = (filter: Filter) => choicesOf(filter).find((choice) => choice.getAttribute("aria-pressed") === "true");
-const valueOf = (filter: Filter) => pressedChoice(filter)!.value;
+const itemsOfGallery = (): HTMLElement[] => findAll(HTMLElement, ".gallery > li");
+const choicesOf = ({ menu }: Filter): HTMLButtonElement[] => findAll(HTMLButtonElement, "button", menu);
+const pressedChoice = (filter: Filter): HTMLButtonElement | undefined => choicesOf(filter).find((choice) => choice.getAttribute("aria-pressed") === "true");
+const valueOf = (filter: Filter): string => pressedChoice(filter)?.value ?? "";
 
-const select = (filter: Filter, value: string | undefined) => {
+const select = (filter: Filter, value: string | undefined): void => {
   const choices = choicesOf(filter);
   const picked = choices.find((choice) => choice.value === value);
   if (!picked) return;
   for (const choice of choices) choice.setAttribute("aria-pressed", String(choice === picked));
-  filter.button.firstElementChild!.textContent = picked.textContent;
+  filter.value.textContent = picked.textContent;
 };
 
-const countText = (visible: number, total: number) => (visible === total ? `${total} photos` : `${visible} of ${total} photos`);
+const countText = (visible: number, total: number): string => (visible === total ? `${total} photos` : `${visible} of ${total} photos`);
 
 // GitHub sees the address, but must not see the places and years that only private photos have.
-const isSecret = (items: HTMLElement[], name: FilterName, value: string) => name !== "visibility" && items.every(({ dataset }) => dataset[name] !== value || dataset.visibility === "Private");
+const isSecret = (items: HTMLElement[], name: FilterName, value: string): boolean => name !== "visibility" && items.every(({ dataset }) => dataset[name] !== value || dataset.visibility === "Private");
 
-const applyFilters = () => {
-  const items = [...gallery.children] as HTMLElement[];
+const applyFilters = (): void => {
+  const items = itemsOfGallery();
   const query = new URLSearchParams(location.search);
   for (const filter of filters) {
     const value = valueOf(filter);
-    if (value && !isSecret(items, filter.name, value)) query.set(filter.name, value);
+    if (value !== "" && !isSecret(items, filter.name, value)) query.set(filter.name, value);
     else query.delete(filter.name);
   }
 
   for (const item of items) {
-    item.hidden = filters.some((filter) => valueOf(filter) && item.dataset[filter.name] !== valueOf(filter));
+    item.hidden = filters.some((filter) => valueOf(filter) !== "" && item.dataset[filter.name] !== valueOf(filter));
   }
 
-  const visible = items.filter((item) => !item.hidden).length;
+  const visible = items.filter((item) => item.hidden === false).length;
   count.textContent = countText(visible, items.length);
-  history.replaceState(null, "", location.pathname + (String(query) ? `?${query}` : "") + location.hash);
+  history.replaceState(null, "", location.pathname + (String(query) === "" ? "" : `?${String(query)}`) + location.hash);
 };
 
-const hasSavedKey = () => {
+const hasSavedKey = (): boolean => {
   try {
     return localStorage.getItem("private-photos") !== null;
   } catch {
@@ -65,29 +75,39 @@ const hasSavedKey = () => {
   }
 };
 
-const save = (choices: [FilterName, string][]) => {
+const save = (choices: WantedFilters): void => {
   try {
-    if (choices.length) localStorage.setItem(SAVED, JSON.stringify(Object.fromEntries(choices)));
+    if (Object.keys(choices).length > 0) localStorage.setItem(SAVED, JSON.stringify(choices));
     else localStorage.removeItem(SAVED);
   } catch {}
 };
 
-const saveFilters = () => {
-  // Also what waits for private photos that could not be loaded this time.
-  const waiting = (filter: Filter) => hasSavedKey() && wantedValues.get(filter);
-  save(filters.map((filter) => [filter.name, valueOf(filter) || waiting(filter)]).filter(([, value]) => value) as [FilterName, string][]);
+const saveFilters = (): void => {
+  const choices: WantedFilters = {};
+  for (const filter of filters) {
+    // Also what waits for private photos that could not be loaded this time.
+    const waiting = hasSavedKey() ? wantedValues.get(filter) ?? "" : "";
+    const value = valueOf(filter) === "" ? waiting : valueOf(filter);
+    if (value !== "") choices[filter.name] = value;
+  }
+  save(choices);
 };
 
-const forgetPrivateChoices = () => {
+const forgetPrivateChoices = (): void => {
   wantedValues.clear();
-  const items = [...gallery.children] as HTMLElement[];
+  const items = itemsOfGallery();
   try {
-    const saved = Object.entries(JSON.parse(localStorage.getItem(SAVED)!) as WantedFilters | null ?? {}) as [FilterName, string][];
-    save(saved.filter(([name, value]) => name !== "visibility" && !isSecret(items, name, value)));
+    const saved: unknown = JSON.parse(localStorage.getItem(SAVED) ?? "{}");
+    const choices: WantedFilters = {};
+    for (const { name } of filters) {
+      const value = optionalTextIn(saved, name);
+      if (value !== undefined && name !== "visibility" && !isSecret(items, name, value)) choices[name] = value;
+    }
+    save(choices);
   } catch {}
 };
 
-const setUpFilter = (filter: Filter) => {
+const setUpFilter = (filter: Filter): void => {
   // Absolute, so the menu scrolls along with its button: from the page in the top layer, otherwise from the filter.
   const closeMenu = setUpMenu(filter.button, filter.menu, ({ bottom, left, right }, inTopLayer) => {
     const origin = (inTopLayer ? root : filter.element).getBoundingClientRect();
@@ -101,7 +121,7 @@ const setUpFilter = (filter: Filter) => {
     };
   });
   filter.menu.addEventListener("click", (event) => {
-    const choice = (event.target as Element).closest("button");
+    const choice = findAround(HTMLButtonElement, event, "button");
     if (!choice) return;
     wantedValues.delete(filter);
     // Before this module runs, a choice submits the form and arrives in the address.
@@ -118,25 +138,23 @@ const setUpFilter = (filter: Filter) => {
 };
 
 // Countries from A to Z, years from the newest on, like the ones in the template.
-const compareChoices = ({ name }: Filter) => (a: HTMLButtonElement, b: HTMLButtonElement) => (name === "year" ? Number(b.value) - Number(a.value) : a.value.localeCompare(b.value, "en"));
+const compareChoices = ({ name }: Filter) => (a: HTMLButtonElement, b: HTMLButtonElement): number => (name === "year" ? Number(b.value) - Number(a.value) : a.value.localeCompare(b.value, "en"));
 
-const createChoice = (filter: Filter, value: string) => {
-  const choice = choicesOf(filter)[0]!.cloneNode() as HTMLButtonElement;
-  choice.value = value;
-  choice.textContent = value;
+const createChoice = ({ name }: Filter, value: string): HTMLButtonElement => {
+  const choice = Object.assign(document.createElement("button"), { type: "submit", name, value, textContent: value });
   choice.setAttribute("aria-pressed", "false");
   return choice;
 };
 
 // Private photos can add choices, and take them away again.
-const updateChoices = (filter: Filter) => {
-  const [all, ...choices] = choicesOf(filter) as [HTMLButtonElement, ...HTMLButtonElement[]];
-  const values = new Set(([...gallery.children] as HTMLElement[]).map((item) => item.dataset[filter.name]!));
+const updateChoices = (filter: Filter): void => {
+  const [all, ...choices] = choicesOf(filter);
+  const values = new Set(itemsOfGallery().flatMap(({ dataset }) => dataset[filter.name] ?? []));
   const kept = choices.filter(({ value }) => values.has(value));
   for (const { value } of kept) values.delete(value);
   const added = [...values].map((value) => createChoice(filter, value));
   // Moving the choices of an open menu would drop its focus.
-  if (added.length || kept.length < choices.length) {
+  if (all && (added.length > 0 || kept.length < choices.length)) {
     filter.menu.replaceChildren(all, ...[...kept, ...added].sort(compareChoices(filter)));
   }
   // With one choice there is nothing to choose.
@@ -144,10 +162,10 @@ const updateChoices = (filter: Filter) => {
   if (filter.element.hidden || !pressedChoice(filter)) select(filter, "");
 };
 
-const update = () => {
+const update = (): void => {
   for (const filter of filters) {
     updateChoices(filter);
-    if (!filter.element.hidden) select(filter, wantedValues.get(filter));
+    if (filter.element.hidden === false) select(filter, wantedValues.get(filter));
   }
   applyFilters();
   // A linked photo is shown whatever was chosen.
@@ -157,7 +175,7 @@ const update = () => {
   applyFilters();
 };
 
-const restoreFilters = () => {
+const restoreFilters = (): void => {
   const wanted = window.wantedFilters?.() ?? {};
   for (const filter of filters) {
     wantedValues.set(filter, wanted[filter.name]);

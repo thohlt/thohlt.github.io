@@ -36,9 +36,11 @@ interface DownloadOptions {
   onProgress?: (share: number) => void;
 }
 
+type DecryptPhoto = (size: PhotoSize, options?: DownloadOptions) => Promise<string>;
+
 interface HTMLAnchorElement {
   // private-photos.mts sets it, and lightbox.mts calls it.
-  decryptPhoto?: (size: PhotoSize, options?: DownloadOptions) => Promise<string>;
+  decryptPhoto?: DecryptPhoto;
 }
 
 interface Window {

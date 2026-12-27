@@ -10,17 +10,17 @@ const OUTPUT = join(import.meta.dirname, "static");
 const INLINE = join("js", "inline");
 const INLINE_TEMPLATE = join(import.meta.dirname, "templates/components/inline_script.html");
 
-const build = (file: string) => {
+const build = (file: string): void => {
   const source = join(SOURCES, file);
-  const output = join(OUTPUT, file).replace(/ts$/, "js");
+  const output = join(OUTPUT, file).replace(/ts$/u, "js");
   mkdirSync(dirname(output), { recursive: true });
   if (file.endsWith("ts")) writeFileSync(output, stripTypeScriptTypes(readFileSync(source, "utf8")));
   else cpSync(source, output);
 };
 
-const isScript = (file: string) => /\.m?[jt]s$/.test(file) && !/\.d\.m?ts$/.test(file);
+const isScript = (file: string): boolean => /\.m?[jt]s$/u.test(file) && !/\.d\.m?ts$/u.test(file);
 
-const rebuild = (file: string) => {
+const rebuild = (file: string): void => {
   try {
     build(file);
     // "zola serve" puts an inline script into the pages only when a template is saved.
@@ -39,7 +39,7 @@ if (process.argv.includes("--watch")) {
   // Not with "recursive", which on Linux loses every file that an editor saves by replacing it.
   for (const folder of [SOURCES, ...folders.map(({ parentPath, name }) => join(parentPath, name))]) {
     watch(folder, (_, name) => {
-      if (name && isScript(name)) rebuild(relative(SOURCES, join(folder, name)));
+      if (name !== null && isScript(name)) rebuild(relative(SOURCES, join(folder, name)));
     });
   }
 }

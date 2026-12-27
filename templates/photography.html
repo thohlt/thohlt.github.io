@@ -2,9 +2,9 @@
 
 {% block styles %}{{<css file="gallery"/>}}{{<css file="viewer"/>}}{% endblock styles %}
 {% block modules %}
-{{<module src="js/gallery-filter.mjs" imports={["js/motion.mjs"]}/>}}
+{{<module src="js/gallery-filter.mjs" imports={["js/data.mjs", "js/motion.mjs"]}/>}}
 {{<module src="js/lightbox.mjs"/>}}
-{{<module src="js/private-photos.mjs" imports={["js/motion.mjs", "js/photo-key.mjs"]}/>}}
+{{<module src="js/private-photos.mjs" imports={["js/data.mjs", "js/motion.mjs", "js/photo-index.mjs", "js/photo-key.mjs"]}/>}}
 {% endblock modules %}
 
 {% block container_class %} container-wide{% endblock container_class %}

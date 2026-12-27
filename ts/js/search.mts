@@ -1,4 +1,6 @@
-import Fuse, { type FuseResultMatch, type RangeTuple } from "./fuse-7.5.0.min.mjs";
+import { listOf, optionalTextIn, textIn } from "./data.mjs";
+import { find } from "./elements.mjs";
+import Fuse, { type FuseResult, type FuseResultMatch, type RangeTuple } from "./fuse-7.5.0.min.mjs";
 import { animateListChange } from "./motion.mjs";
 
 interface Page {
@@ -20,12 +22,20 @@ const INDEX_URL = new URL("../search_index.en.json", import.meta.url);
 const EXCERPT_BEFORE = 60;
 const EXCERPT_AFTER = 80;
 
-const input = document.getElementById("search-input") as HTMLInputElement;
-const status = document.querySelector(".search-status")!;
-const resultList = document.querySelector(".search-results")!;
+const input = find(HTMLInputElement, "#search-input");
+const status = find(HTMLElement, ".search-status");
+const resultList = find(HTMLElement, ".search-results");
 
-const index = await fetch(INDEX_URL).then((response) => response.json() as Promise<Page[]>);
-const fuse = new Fuse(index, {
+// Zola writes the index.
+const pageFrom = (data: unknown): Page => ({
+  url: textIn(data, "url"),
+  title: textIn(data, "title"),
+  description: optionalTextIn(data, "description") ?? "",
+  body: textIn(data, "body"),
+});
+
+const index: unknown = await fetch(INDEX_URL).then((response) => response.json());
+const fuse = new Fuse(listOf(index, pageFrom), {
   keys: [{ name: "title", weight: 3 }, { name: "description", weight: 2 }, "body"],
   includeMatches: true,
   includeScore: true,
@@ -38,31 +48,34 @@ let queryWords: string[] = [];
 
 const searchAllWords = (words: string[]): Result[] => {
   const resultsPerWord = words.map((word) => new Map(fuse.search(word).map((result) => [result.refIndex, result])));
-  const matchesEveryWord = ({ refIndex }: { refIndex: number }) => resultsPerWord.every((results) => results.has(refIndex));
+  const [firstWord = new Map<number, FuseResult<Page>>()] = resultsPerWord;
 
-  return [...resultsPerWord[0]!.values()]
-    .filter(matchesEveryWord)
-    .map(({ item, refIndex }) => ({
+  return [...firstWord.values()]
+    .map(({ item, refIndex }) => ({ item, results: resultsPerWord.map((results) => results.get(refIndex)).filter((result) => result !== undefined) }))
+    .filter(({ results }) => results.length === words.length)
+    .map(({ item, results }) => ({
       item,
-      score: resultsPerWord.reduce((sum, results) => sum + results.get(refIndex)!.score!, 0),
-      matches: resultsPerWord.flatMap((results) => results.get(refIndex)!.matches!),
+      score: results.reduce((sum, { score = 0 }) => sum + score, 0),
+      matches: results.flatMap(({ matches = [] }) => matches),
     }))
     .sort((a, b) => a.score - b.score);
 };
 
-const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const isWordCharacter = (character: string | undefined) => /[\p{L}\p{N}]/u.test(character ?? "");
+const escapeRegExp = (text: string): string => text.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+const isWordCharacter = (character: string | undefined): boolean => /[\p{L}\p{N}]/u.test(character ?? "");
 
-const exactRanges = (text: string) => queryWords.flatMap((word) =>
+const exactRanges = (text: string): RangeTuple[] => queryWords.flatMap((word) =>
   [...text.matchAll(new RegExp(escapeRegExp(word), "giu"))].map((match): RangeTuple => [match.index, match.index + match[0].length]));
 
-const wholeWordRanges = (text: string, fuzzyIndices: Indices) => fuzzyIndices.filter(([start, end]) => end > start).map(([start, end]): RangeTuple => {
+const wholeWordRanges = (text: string, fuzzyIndices: Indices): RangeTuple[] => fuzzyIndices.filter(([start, end]) => end > start).map(([first, last]): RangeTuple => {
+  let start = first;
+  let end = last;
   while (isWordCharacter(text[start - 1])) start--;
   while (isWordCharacter(text[end + 1])) end++;
   return [start, end + 1];
 });
 
-const mergeOverlapping = (ranges: RangeTuple[]) => [...ranges]
+const mergeOverlapping = (ranges: RangeTuple[]): RangeTuple[] => [...ranges]
   .sort((a, b) => a[0] - b[0])
   .reduce<RangeTuple[]>((merged, [start, end]) => {
     const previous = merged[merged.length - 1];
@@ -71,12 +84,12 @@ const mergeOverlapping = (ranges: RangeTuple[]) => [...ranges]
     return merged;
   }, []);
 
-const highlightRanges = (text: string, fuzzyIndices: Indices = []) => {
+const highlightRanges = (text: string, fuzzyIndices: Indices = []): RangeTuple[] => {
   const exact = exactRanges(text);
-  return mergeOverlapping(exact.length ? exact : wholeWordRanges(text, fuzzyIndices));
+  return mergeOverlapping(exact.length > 0 ? exact : wholeWordRanges(text, fuzzyIndices));
 };
 
-const highlight = (text: string, fuzzyIndices?: Indices) => {
+const highlight = (text: string, fuzzyIndices?: Indices): (string | Node)[] => {
   const nodes: (string | Node)[] = [];
   let last = 0;
   for (const [start, end] of highlightRanges(text, fuzzyIndices)) {
@@ -87,26 +100,26 @@ const highlight = (text: string, fuzzyIndices?: Indices) => {
   return nodes;
 };
 
-const excerpt = (body: string, fuzzyIndices: Indices) => {
+const excerpt = (body: string, fuzzyIndices: Indices): (string | Node)[] => {
   const [start = 0, end = 0] = highlightRanges(body, fuzzyIndices)[0] ?? [];
   const from = Math.max(0, body.lastIndexOf(" ", Math.max(0, start - EXCERPT_BEFORE)) + 1);
   const cut = body.indexOf(" ", end + EXCERPT_AFTER);
   const to = cut === -1 ? body.length : cut;
-  const text = body.slice(from, to).replace(/\s+/g, " ");
+  const text = body.slice(from, to).replaceAll(/\s+/gu, " ");
   return [from > 0 ? "…" : "", ...highlight(text), to < body.length ? "…" : ""];
 };
 
-const pageKind = (path: string) => (/\/blog\/[^/]+\/?$/.test(path) ? "Blog post" : "Page");
+const pageKind = (path: string): "Blog post" | "Page" => (/\/blog\/[^/]+\/?$/u.test(path) ? "Blog post" : "Page");
 
-const createElement = <Tag extends keyof HTMLElementTagNameMap>(tag: Tag, properties: Partial<HTMLElementTagNameMap[Tag]> = {}, children: (string | Node)[] = []) => {
+const createElement = <Tag extends keyof HTMLElementTagNameMap>(tag: Tag, properties: Partial<HTMLElementTagNameMap[Tag]> = {}, children: (string | Node)[] = []): HTMLElementTagNameMap[Tag] => {
   const element = Object.assign(document.createElement(tag), properties);
   element.append(...children);
   return element;
 };
 
-const renderResult = ({ item, matches }: Result) => {
-  const indicesFor = (key: keyof Page) => matches.filter((match) => match.key === key).flatMap((match) => match.indices);
-  const matched = (key: keyof Page) => matches.some((match) => match.key === key);
+const renderResult = ({ item, matches }: Result): HTMLLIElement => {
+  const indicesFor = (key: keyof Page): RangeTuple[] => matches.filter((match) => match.key === key).flatMap((match) => match.indices);
+  const matched = (key: keyof Page): boolean => matches.some((match) => match.key === key);
 
   // The index holds full addresses, which are wrong when the site runs somewhere else.
   const path = new URL(item.url, location.href).pathname;
@@ -114,7 +127,7 @@ const renderResult = ({ item, matches }: Result) => {
     createElement("span", { className: "search-kind", textContent: pageKind(path) }),
     createElement("h2", {}, [createElement("a", { href: path }, highlight(item.title, indicesFor("title")))]),
   ]);
-  if (item.description) {
+  if (item.description !== "") {
     result.append(createElement("p", {}, highlight(item.description, indicesFor("description"))));
   }
   if (matched("body") && !matched("title") && !matched("description")) {
@@ -123,39 +136,39 @@ const renderResult = ({ item, matches }: Result) => {
   return result;
 };
 
-const statusText = (query: string, count: number) => {
-  if (!count) return `Nothing found for “${query}”. Try a shorter or different word.`;
+const statusText = (query: string, count: number): string => {
+  if (count === 0) return `Nothing found for “${query}”. Try a shorter or different word.`;
   return `${count} ${count === 1 ? "result" : "results"} for “${query}”, best match first`;
 };
 
-const keepQueryInUrl = (query: string) => {
+const keepQueryInUrl = (query: string): void => {
   const url = new URL(location.href);
-  if (query) url.searchParams.set("q", query);
-  else url.searchParams.delete("q");
+  if (query === "") url.searchParams.delete("q");
+  else url.searchParams.set("q", query);
   history.replaceState(null, "", url);
 };
 
-const render = () => {
-  const query = input.value.trim().replace(/\s+/g, " ");
+const render = (): void => {
+  const query = input.value.trim().replaceAll(/\s+/gu, " ");
   keepQueryInUrl(query);
 
-  if (!query) {
+  if (query === "") {
     status.textContent = "";
     resultList.replaceChildren();
     return;
   }
 
   queryWords = query.split(" ").filter((word) => word.length > 1);
-  const results = queryWords.length ? searchAllWords(queryWords) : [];
+  const results = queryWords.length > 0 ? searchAllWords(queryWords) : [];
   status.textContent = statusText(query, results.length);
   resultList.replaceChildren(...results.map(renderResult));
 };
 
-input.form!.addEventListener("submit", (event) => {
+input.form?.addEventListener("submit", (event) => {
   event.preventDefault();
   resultList.querySelector("a")?.focus();
 });
-input.addEventListener("input", () => animateListChange(resultList, render, (result) => result.querySelector("a")!.href));
+input.addEventListener("input", () => { animateListChange(resultList, render, (result) => result.querySelector("a")?.href); });
 // Keeps what was typed while this module was loading.
 input.value ||= new URLSearchParams(location.search).get("q") ?? "";
 render();

@@ -17,7 +17,7 @@
 {% filter regex_replace(pattern=own_host, rep="$1/") | safe %}
 {%- block head %}{% endblock head %}
 {%- block modules %}{% endblock modules %}
-{{<module src="js/theme-switcher.mjs" imports={["js/popover-menu.mjs"]}/>}}
+{{<module src="js/theme-switcher.mjs" imports={["js/elements.mjs", "js/popover-menu.mjs"]}/>}}
 {{<module src="js/search-shortcut.mjs"/>}}
 {{<module src="js/offline.mjs"/>}}
 {%- endfilter %}
