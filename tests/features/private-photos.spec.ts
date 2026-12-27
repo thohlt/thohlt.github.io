@@ -191,14 +191,12 @@ test("key is checked while it is entered, and only a complete one can be submitt
   await page.goto(GALLERY);
   await openButton(page).click();
   await expect(submitButton(page)).toBeDisabled();
-  const last = KEY.slice(-1) === "0" ? "1" : "0";
   const WRONG = [
     ["pho", "3 of 99 characters", "false"],
     ["password", "A key starts with “photos_”.", "true"],
     [`${KEY.slice(0, 40)}-`, /only letters and digits/, "true"],
     [KEY.slice(0, 72), "72 of 99 characters", "false"],
     [`${KEY}ab`, /^2 too many/, "true"],
-    [KEY.slice(0, -1) + last, /wrong or missing/, "true"],
     ["", "", "false"],
   ] as const;
   for (const [text, message, isInvalid] of WRONG) {
@@ -209,10 +207,36 @@ test("key is checked while it is entered, and only a complete one can be submitt
     await input(page).press("Enter");
   }
   await input(page).fill(KEY);
-  await expect(state(page)).toHaveText("Complete. Now check if it works.");
+  await expect(state(page)).toHaveText("99 of 99 characters. Now check if the key works.");
   expect(requests).toBe(0);
   await submitButton(page).click();
   await expect(privatePhotos(page)).toHaveCount(PHOTOS.length);
+});
+
+test("only submitting tells a wrong key from a right one, in red or green", async ({ page }) => {
+  await page.goto(GALLERY);
+  await openButton(page).click();
+  const look = () => state(page).evaluate((element) => ({ text: element.textContent, color: getComputedStyle(element).color }));
+  const wrongKey = KEY.slice(0, -1) + (KEY.endsWith("0") ? "1" : "0");
+  const typed = [];
+  for (const key of [KEY, REMOVED_KEY, wrongKey]) {
+    await input(page).fill(key);
+    await expect(input(page)).toHaveAttribute("aria-invalid", "false");
+    await expect(submitButton(page)).toBeEnabled();
+    typed.push(await look());
+  }
+  expect(typed[1]).toEqual(typed[0]);
+  expect(typed[2]).toEqual(typed[0]);
+
+  await submitButton(page).click();
+  await expect(state(page)).toHaveText(/a character in it is wrong/);
+  await expect(input(page)).toHaveAttribute("aria-invalid", "true");
+  await expect(input(page)).toBeFocused();
+  const wrong = (await look()).color;
+  await input(page).fill(KEY);
+  await submitButton(page).click();
+  await expect(state(page)).toHaveText(/^The key works/);
+  expect(new Set([typed[0]!.color, wrong, (await look()).color]).size).toBe(3);
 });
 
 // Playwright has no wheel for emulated phones.
@@ -524,6 +548,102 @@ test("places and years that only private photos have stay out of the address", a
   await expect(page).toHaveURL(/country=Germany/);
   await pick("year", "2019");
   expect(page.url()).not.toContain("2019");
+});
+
+test("choices that only private photos have are saved too, but not once the key is removed", async ({ page }) => {
+  await unlock(page);
+  await keySaved(page);
+  await choose(page, "country", "Norway");
+  await choose(page, "visibility", "Private");
+  const saved = () => page.evaluate(() => localStorage.getItem("photo-filters"));
+  await expect.poll(saved).toContain("Private");
+  await page.goto("/blog/");
+  await page.goto(GALLERY);
+  await expect(privatePhotos(page)).toHaveCount(PHOTOS.length);
+  await expect(filterButton(page, "country")).toHaveText("Norway");
+  await expect(visibility(page)).toHaveText("Private");
+  await expect(page.locator(".gallery > li:not([hidden])")).toHaveCount(1);
+
+  await savedButton(page).click();
+  await savedDialog(page).locator("[value=remove]").click();
+  await expect(privatePhotos(page)).toHaveCount(0);
+  await expect.poll(saved).toBe(null);
+  await submitKey(page, KEY);
+  await expect(privatePhotos(page)).toHaveCount(PHOTOS.length);
+  await expect(filterButton(page, "country")).toHaveText("All countries");
+});
+
+const savedFilters = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("photo-filters")!) as WantedFilters | null);
+
+test("refresh keeps a place that only private photos have, also with one of them open", async ({ page }) => {
+  await unlock(page);
+  await keySaved(page);
+  await choose(page, "visibility", "Private");
+  await choose(page, "country", "Germany");
+  await choose(page, "year", "2019");
+  await expect.poll(() => savedFilters(page)).toEqual({ country: "Germany", visibility: "Private", year: "2019" });
+  const shown = page.locator(".gallery > li:not([hidden]) a");
+  await page.goto("/blog/");
+  await page.goto(GALLERY);
+  for (const isOpen of [false, true]) {
+    await expect(shown).toHaveCount(1);
+    await expect(shown).toHaveAttribute("id", "private-DSC90001");
+    if (isOpen) {
+      await shown.click();
+      await expect(page).toHaveURL(/#private-DSC90001$/);
+    }
+    await page.reload();
+    await expect(filterButton(page, "year")).toHaveText("2019");
+  }
+  await expect(viewer(page)).toBeVisible();
+  await expect(shown).toHaveCount(1);
+});
+
+test("link to a private photo opens it although the saved choice would hide it", async ({ page }) => {
+  await unlock(page);
+  await keySaved(page);
+  await choose(page, "visibility", "Public");
+  await expect.poll(() => savedFilters(page)).toEqual({ visibility: "Public" });
+  await page.goto("/blog/");
+  await page.goto(`${GALLERY}#private-DSC90002`);
+  await expect(viewer(page)).toBeVisible();
+  await expect(visibility(page)).toHaveText("All photos");
+});
+
+test("entering a key keeps the saved country, and removing it forgets a choice that can no longer be seen", async ({ page }) => {
+  await page.goto(GALLERY);
+  await choose(page, "country", "Germany");
+  await expect.poll(() => savedFilters(page)).toEqual({ country: "Germany" });
+  await page.goto("/blog/");
+  const other = await page.request.get(GALLERY).then((response) => response.text()).then((html) => html.match(/data-country="?(?!Germany)([^" >]+)"? /)![1]);
+  await unlock(page, { address: `${GALLERY}?country=${other}` });
+  await keySaved(page);
+  expect(await savedFilters(page)).toEqual({ country: "Germany" });
+
+  await choose(page, "visibility", "Public");
+  await expect.poll(() => savedFilters(page)).toEqual({ country: other, visibility: "Public" });
+  await savedButton(page).click();
+  await savedDialog(page).locator("[value=remove]").click();
+  await expect(openButton(page)).toBeVisible();
+  expect(await savedFilters(page)).toEqual({ country: other });
+  expect(page.url()).not.toContain("visibility");
+});
+
+test("choice of the private photos is still saved after they could not be loaded once", async ({ page }) => {
+  await unlock(page);
+  await keySaved(page);
+  await choose(page, "visibility", "Private");
+  await expect.poll(() => savedFilters(page)).toEqual({ visibility: "Private" });
+  await page.route(`**${FOLDER}**`, (route) => route.abort());
+  await page.goto("/blog/");
+  await page.goto(GALLERY);
+  await expect(visibility(page)).toBeHidden();
+  await choose(page, "country", "Germany");
+  await expect.poll(() => savedFilters(page)).toEqual({ country: "Germany", visibility: "Private" });
+  await page.route(`**${FOLDER}**`, serve);
+  await page.reload();
+  await expect(visibility(page)).toHaveText("Private");
+  await expect(filterButton(page, "country")).toHaveText("Germany");
 });
 
 test("dragging a finger on the dialog does not move the page", async ({ page }) => {

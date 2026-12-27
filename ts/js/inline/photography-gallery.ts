@@ -16,6 +16,44 @@ try {
   document.getElementById("saved-key")!.hidden = !isUnlocked;
   document.querySelector<HTMLElement>('[data-filter="visibility"]')!.hidden = !places.length;
 } catch {}
+// Filter before the first paint. gallery-filter.mts takes over from here.
+{
+  const form = document.querySelector(".gallery-filter")!;
+  const items = [...document.querySelectorAll<HTMLElement>(".gallery > li")];
+  const names = [...form.querySelectorAll<HTMLElement>(".filter")].map(({ dataset }) => dataset.filter as FilterName);
+  const fromAddress: WantedFilters = Object.fromEntries([...new URLSearchParams(location.search)].filter(([name, value]) => names.includes(name as FilterName) && value));
+  const readSaved = () => {
+    try {
+      return JSON.parse(localStorage.getItem("photo-filters")!) as WantedFilters | null ?? {};
+    } catch {
+      return {};
+    }
+  };
+  const needsKey = (name: FilterName, value: string | undefined) => name === "visibility" || !items.some(({ dataset }) => dataset[name] === value && dataset.visibility === "Public");
+  // Otherwise it is a link with other filters. What needs a key may be missing in the address.
+  const isOwnAddress = (saved: WantedFilters) => !Object.keys(fromAddress).length || names.every((name) => (
+    fromAddress[name] === saved[name] || (!fromAddress[name] && needsKey(name, saved[name]))
+  ));
+  window.wantedFilters = () => {
+    const saved = readSaved();
+    return isOwnAddress(saved) ? saved : fromAddress;
+  };
+
+  const known = (Object.entries(window.wantedFilters()) as [FilterName, string][]).filter(([name, value]) => names.includes(name) && items.some(({ dataset }) => dataset[name] === value));
+  const matches = ({ dataset }: HTMLElement) => known.every(([name, value]) => dataset[name] === value);
+  const linked = document.getElementById(location.hash.slice(1))?.closest<HTMLElement>(".gallery > li");
+  if (!linked || matches(linked)) {
+    for (const item of items) item.hidden = !matches(item);
+    for (const [name, value] of known) document.getElementById(`${name}-value`)!.textContent = value;
+  }
+  // Only a choice from before gallery-filter.mts has loaded gets here.
+  form.addEventListener("submit", (event) => {
+    const submitter = (event as SubmitEvent).submitter as HTMLButtonElement;
+    try {
+      localStorage.setItem("photo-filters", JSON.stringify({ ...window.wantedFilters!(), [submitter.name]: submitter.value }));
+    } catch {}
+  });
+}
 // Without private-photos.mts, they would stay empty.
 addEventListener("load", () => {
   if (document.querySelector(".private-photos[data-ready]")) return;

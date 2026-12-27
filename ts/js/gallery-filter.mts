@@ -3,7 +3,7 @@ import { setUpMenu } from "./popover-menu.mjs";
 
 interface Filter {
   element: HTMLElement;
-  name: "country" | "visibility" | "year";
+  name: FilterName;
   button: HTMLButtonElement;
   menu: HTMLElement;
 }
@@ -11,22 +11,22 @@ interface Filter {
 const root = document.documentElement;
 const count = document.querySelector(".gallery-count")!;
 const gallery = document.querySelector<HTMLElement>(".gallery")!;
-const params = new URLSearchParams(location.search);
+const SAVED = "photo-filters";
 const filters = [...document.querySelectorAll<HTMLElement>(".filter")].map((element): Filter => ({
   element,
-  name: element.dataset.filter as Filter["name"],
+  name: element.dataset.filter as FilterName,
   button: element.querySelector(".filter-button")!,
   menu: element.querySelector(".filter-menu")!,
 }));
 
-// Values from the address. A photo that has one may arrive later, because it is private.
-const wantedValues = new Map(filters.map((filter) => [filter, params.get(filter.name)]));
+// From the address or the last visit. A photo that has one may arrive later, because it is private.
+const wantedValues = new Map<Filter, string | undefined>();
 
 const choicesOf = ({ menu }: Filter) => [...menu.children] as HTMLButtonElement[];
 const pressedChoice = (filter: Filter) => choicesOf(filter).find((choice) => choice.getAttribute("aria-pressed") === "true");
 const valueOf = (filter: Filter) => pressedChoice(filter)!.value;
 
-const select = (filter: Filter, value: string | null | undefined) => {
+const select = (filter: Filter, value: string | undefined) => {
   const choices = choicesOf(filter);
   const picked = choices.find((choice) => choice.value === value);
   if (!picked) return;
@@ -37,7 +37,7 @@ const select = (filter: Filter, value: string | null | undefined) => {
 const countText = (visible: number, total: number) => (visible === total ? `${total} photos` : `${visible} of ${total} photos`);
 
 // GitHub sees the address, but must not see the places and years that only private photos have.
-const isSecret = (items: HTMLElement[], name: Filter["name"], value: string) => name !== "visibility" && items.every(({ dataset }) => dataset[name] !== value || dataset.visibility === "Private");
+const isSecret = (items: HTMLElement[], name: FilterName, value: string) => name !== "visibility" && items.every(({ dataset }) => dataset[name] !== value || dataset.visibility === "Private");
 
 const applyFilters = () => {
   const items = [...gallery.children] as HTMLElement[];
@@ -55,6 +55,36 @@ const applyFilters = () => {
   const visible = items.filter((item) => !item.hidden).length;
   count.textContent = countText(visible, items.length);
   history.replaceState(null, "", location.pathname + (String(query) ? `?${query}` : "") + location.hash);
+};
+
+const hasSavedKey = () => {
+  try {
+    return localStorage.getItem("private-photos") !== null;
+  } catch {
+    return false;
+  }
+};
+
+const save = (choices: [FilterName, string][]) => {
+  try {
+    if (choices.length) localStorage.setItem(SAVED, JSON.stringify(Object.fromEntries(choices)));
+    else localStorage.removeItem(SAVED);
+  } catch {}
+};
+
+const saveFilters = () => {
+  // Also what waits for private photos that could not be loaded this time.
+  const waiting = (filter: Filter) => hasSavedKey() && wantedValues.get(filter);
+  save(filters.map((filter) => [filter.name, valueOf(filter) || waiting(filter)]).filter(([, value]) => value) as [FilterName, string][]);
+};
+
+const forgetPrivateChoices = () => {
+  wantedValues.clear();
+  const items = [...gallery.children] as HTMLElement[];
+  try {
+    const saved = Object.entries(JSON.parse(localStorage.getItem(SAVED)!) as WantedFilters | null ?? {}) as [FilterName, string][];
+    save(saved.filter(([name, value]) => name !== "visibility" && !isSecret(items, name, value)));
+  } catch {}
 };
 
 const setUpFilter = (filter: Filter) => {
@@ -82,6 +112,7 @@ const setUpFilter = (filter: Filter) => {
       // The new text can wrap the line above the photos, which moves them too.
       select(filter, choice.value);
       applyFilters();
+      saveFilters();
     });
   });
 };
@@ -108,19 +139,39 @@ const updateChoices = (filter: Filter) => {
   if (added.length || kept.length < choices.length) {
     filter.menu.replaceChildren(all, ...[...kept, ...added].sort(compareChoices(filter)));
   }
-  if (!pressedChoice(filter)) select(filter, "");
   // With one choice there is nothing to choose.
   filter.element.hidden = kept.length + added.length < 2;
+  if (filter.element.hidden || !pressedChoice(filter)) select(filter, "");
 };
 
 const update = () => {
   for (const filter of filters) {
     updateChoices(filter);
-    select(filter, wantedValues.get(filter));
+    if (!filter.element.hidden) select(filter, wantedValues.get(filter));
   }
+  applyFilters();
+  // A linked photo is shown whatever was chosen.
+  if (!document.getElementById(location.hash.slice(1))?.closest(".gallery > [hidden]")) return;
+  wantedValues.clear();
+  for (const filter of filters) select(filter, "");
   applyFilters();
 };
 
+const restoreFilters = () => {
+  const wanted = window.wantedFilters?.() ?? {};
+  for (const filter of filters) {
+    wantedValues.set(filter, wanted[filter.name]);
+    select(filter, "");
+  }
+  update();
+};
+
 for (const filter of filters) setUpFilter(filter);
-gallery.addEventListener("photoschange", update);
-update();
+gallery.addEventListener("photoschange", () => {
+  const isLocked = !hasSavedKey() && !gallery.querySelector('[data-visibility="Private"]');
+  if (isLocked) forgetPrivateChoices();
+  update();
+});
+// Chrome prepares the page when the pointer is on a link to it. Another choice may be saved since then.
+document.addEventListener("prerenderingchange", restoreFilters);
+restoreFilters();

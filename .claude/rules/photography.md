@@ -33,6 +33,7 @@ paths:
 - The encrypted files are in one tar file in the release `private-photos`, never in Git: GitHub serves old commits forever, also those of a replaced branch, so a removed person could still open the photos from before. That is also why the deploy uses the Pages artifact and no `gh-pages` branch.
 - `manage.sh` writes the format and `private-photos.mts` reads it, and `tests/sealing.ts` does both for the tests: change them together. After a change, nobody sees the private photos until Thilo publishes again. Every publication has new random secrets and file names, so there is nothing to keep track of.
 - There is no password hashing, because a key has 512 random bits. Never allow keys that people choose: anyone can download the files and guess. The checksum only finds typos.
+- While a key is typed, the page says only whether its form is right, by Thilo's wish. Typos and access are checked after submitting, and only a key that works is shown in green.
 - `manage.sh` waits until the new files are live, because a failed deploy would leave a removed person their access. Then it deletes the artifacts of the old deploys.
 - The filter leaves places and years out of the address that only private photos have, because GitHub sees the address.
 - No public-key methods, so there is nothing for ML-KEM to replace: AES-256 and SHA-512 already withstand quantum computers.
@@ -46,6 +47,7 @@ paths:
 
 ## Filter (`gallery-filter.mts`)
 
+- `photo-filters` in the local storage has the last choice. A script after the gallery applies it before the first paint. A link with other filters wins without replacing it, and a linked photo is always shown. What only private photos have is missing in the address, so that alone does not make it a link from someone else. Removing the key removes these choices.
 - The choices submit the form until the module runs, so an early pick arrives in the address and is not lost.
 - A menu that would reach out of the screen is aligned with the right edge of its button.
 - Without anchor positioning the menu is placed from the page while it is in the top layer, and from `.filter` while it fades out or where there are no popovers.

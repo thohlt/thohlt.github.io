@@ -26,6 +26,9 @@ interface DOMStringMap {
   year?: string;
 }
 
+type FilterName = "country" | "visibility" | "year";
+type WantedFilters = Partial<Record<FilterName, string>>;
+
 type PhotoSize = "thumbnail" | "large" | "original";
 
 interface DownloadOptions {
@@ -41,6 +44,8 @@ interface HTMLAnchorElement {
 interface Window {
   // inline/photography-head.ts asks for it, and private-photos.mts reads it.
   privateIndex?: Promise<Response>;
+  // From the address or the last visit. inline/photography-gallery.ts sets it, and gallery-filter.mts calls it.
+  wantedFilters?: () => WantedFilters;
 }
 
 interface Document {
