@@ -26,11 +26,12 @@ const measure = (page) => page.evaluate(() => {
 
 for (const path of paths) {
   test(`${path} has a drawn header that stays off the text and on the screen at every width @desktop`, async ({ page }) => {
-    await page.goto(path);
-    await page.evaluate(() => document.fonts.ready);
     for (const width of [320, 360, 390, 820, 1440]) {
       await page.setViewportSize({ width, height: 800 });
+      await page.goto(path);
+      await page.evaluate(() => document.fonts.ready);
       await expect(line(page)).toBeVisible();
+      await expect(drawing(page)).toBeVisible({ visible: width >= 360 });
       const { points, texts, width: screen } = await measure(page);
       expect(screen).toBe(width);
       expect(points.length, `${width}px`).toBeGreaterThan(0);

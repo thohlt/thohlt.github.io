@@ -21,7 +21,7 @@ Test everything a visitor could notice breaking, from the outside: what is shown
 - Use `expect(locator)` or `expect.poll`, which wait, never a fixed pause.
 - The oldest browsers run in Playwright 1.21, which has no `getByRole`, `filter()` or `toPass()`. Use `page.locator()` with ids, classes and ARIA attributes.
 - A test runs on every device unless its title has a tag. A test with its own window size gets `@phone` or `@desktop` (`deviceFor` picks one), and so does one that does not depend on the screen or on touch (`@desktop`). `playwright.config.mjs` has the rule.
-- To check all pages at several widths, load each page once and resize it.
+- Load the page again for each window size. After a resize, Safari 26.0 sometimes keeps the old styles until the next scroll.
 - Fewer photos or skipped animations do not make the tests faster. It was measured.
 - A test that fails in one browser only is a finding: find the cause before you change the test. Three real bugs showed up that way.
 - Emulated phones in Safari 15.4 hang when a loaded page is resized: set the size before `goto`, or give the test `@desktop`.
