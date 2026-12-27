@@ -36,7 +36,6 @@ const nextButton = find(HTMLButtonElement, ".lightbox-next", dialog);
 // Only in the gallery.
 const [caption] = findAll(HTMLElement, ".lightbox-caption", dialog);
 const [original] = findAll(HTMLElement, ".lightbox-original", dialog);
-const [shareAction] = findAll(HTMLElement, ".lightbox-share", dialog);
 const [originalLink] = findAll(HTMLAnchorElement, ".lightbox-original a", dialog);
 // Only in posts.
 const [zoomButton] = findAll(HTMLButtonElement, ".lightbox-zoom", dialog);
@@ -130,8 +129,6 @@ const updateCaption = (link: HTMLAnchorElement): void => {
   originalLink.href = link.dataset.original ?? "";
   // Set with the href: html-validate rejects rel on a link without one.
   originalLink.rel = link.decryptPhoto ? "" : "external";
-  // Without the key, the address of a private photo leads nowhere.
-  shareAction?.toggleAttribute("hidden", link.decryptPhoto !== undefined);
 };
 
 const updateDetails = (index: number, link: HTMLAnchorElement): void => {

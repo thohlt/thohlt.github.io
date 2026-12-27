@@ -4,15 +4,15 @@
   }
 
   // The new page fades in over the old one, so what they share does not flicker.
-  ::view-transition-old(*) {
+  ::view-transition-old(root) {
     animation: none;
   }
 
-  ::view-transition-group(*) {
+  ::view-transition-group(root) {
     animation-duration: 0.2s;
   }
 
-  ::view-transition-new(*) {
+  ::view-transition-new(root) {
     animation: page-fade-in 0.2s ease-out;
     mix-blend-mode: normal;
   }

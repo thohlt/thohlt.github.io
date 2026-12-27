@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { POST, asApp, attributeOf, box, expect, nextFrame, scrollToEnd, test } from "../helpers.ts";
+import { POST, asApp, box, expect, nextFrame, scrollToEnd, test } from "../helpers.ts";
 
 const PHONE = { width: 390, height: 800 };
 const SMALL_PHONE = { width: 320, height: 568 };
@@ -7,8 +7,6 @@ const DESKTOP = { width: 1280, height: 800 };
 
 const tabs = (page: Page): Locator => page.locator(".tabs a");
 const tab = (page: Page, path: string): Locator => page.locator(`.tabs a[href="${path}"]`);
-const back = (page: Page): Locator => page.locator(".back");
-const shareButton = (page: Page): Locator => page.locator(".share-button");
 const scrolled = (page: Page): Promise<number> => page.evaluate(() => scrollY);
 const scrollDown = async (page: Page): Promise<void> => {
   await page.evaluate(() => { scrollTo(0, 600); });
@@ -20,8 +18,7 @@ test.describe("in a browser", () => {
     test(`nothing of the app shows ${javaScriptEnabled ? "with" : "without"} JavaScript`, async ({ browser, baseURL }) => {
       const page = await browser.newPage({ javaScriptEnabled, baseURL: baseURL ?? "" });
       await page.goto(POST);
-      await expect(page.locator('.menu a[href="/rss.xml"]')).toBeVisible();
-      expect(await page.locator(".app-only").count()).toBeGreaterThan(3);
+      expect(await page.locator(".app-only").count()).toBeGreaterThan(0);
       await expect(page.locator(".app-only:visible")).toHaveCount(0);
       await page.close();
     });
@@ -86,82 +83,58 @@ test.describe("as an app", () => {
     expect((await box(page.locator(".site-footer .social"))).bottom).toBeLessThan((await box(page.locator(".tabs"))).top);
   });
 
-  test("the menu stays in the header on larger screens @desktop", async ({ page }) => {
+  test("on larger screens, the app looks like the website @desktop", async ({ page, browser, baseURL }) => {
+    const website = await browser.newPage({ baseURL: baseURL ?? "", viewport: DESKTOP });
     await page.setViewportSize(DESKTOP);
-    await page.goto(POST);
-    await expect(tab(page, "/")).toBeHidden();
-    await expect(page.locator(".bar-title")).toBeHidden();
-    const header = await box(page.locator(".site-header"));
-    for (const item of [back(page), page.locator(".home"), tab(page, "/blog/"), shareButton(page)]) {
-      await expect(item).toBeVisible();
-      expect((await box(item)).bottom).toBeLessThanOrEqual(header.bottom);
+    for (const shown of [page, website]) {
+      await shown.emulateMedia({ reducedMotion: "reduce" });
+      await shown.goto("/uses/");
+      await nextFrame(shown);
     }
+    expect((await page.screenshot()).equals(await website.screenshot())).toBe(true);
+    await website.close();
   });
 
-  test("pages of the menu have no back button", async ({ page }) => {
-    for (const path of ["/", "/photography/"]) {
-      await page.goto(path);
-      await expect(back(page)).toHaveCount(0);
-    }
-  });
+  for (const colorScheme of ["light", "dark"] as const) {
+    test(`the bar highlights entries like the header of the website, mirrored, in ${colorScheme} mode @phone`, async ({ page, browser, baseURL }) => {
+      const website = await browser.newPage({ baseURL: baseURL ?? "", viewport: PHONE, colorScheme, reducedMotion: "reduce" });
+      await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+      await page.setViewportSize(PHONE);
+      const lookOf = (shown: Page, path: string, edge: "bottom" | "top"): Promise<string[]> => tab(shown, path).evaluate((item, side) => {
+        const { backgroundColor, outlineStyle, outlineWidth, outlineOffset, outlineColor, ...style } = getComputedStyle(item);
+        const line = side === "top" ? [style.borderTopWidth, style.borderTopColor, style.borderBottomWidth] : [style.borderBottomWidth, style.borderBottomColor, style.borderTopWidth];
+        return [backgroundColor, ...line, outlineStyle, outlineWidth, outlineOffset, outlineColor];
+      }, edge);
+      for (const shown of [page, website]) await shown.goto("/uses/");
+      for (const path of ["/uses/", "/blog/"]) expect(await lookOf(page, path, "top")).toEqual(await lookOf(website, path, "bottom"));
+      expect(await lookOf(page, "/uses/", "top")).not.toEqual(await lookOf(page, "/blog/", "top"));
 
-  for (const hasNavigation of [true, false]) {
-    test(`the back button returns to the same place on the page before ${hasNavigation ? "with" : "without"} the Navigation API`, async ({ page }) => {
-      if (!hasNavigation) await page.addInitScript(() => { Reflect.deleteProperty(window, "navigation"); });
-      await page.goto("/blog/");
-      await page.goto("/uses/");
-      await scrollDown(page);
-      const before = await scrolled(page);
-      await page.locator('.site-footer a[href="/privacy-policy/"]').evaluate((link: HTMLElement) => { link.click(); });
-      await expect(page).toHaveURL(/\/privacy-policy\/$/u);
-      await back(page).click();
-      await expect(page).toHaveURL(/\/uses\/$/u);
-      // Chrome 101 itself is a line off when it goes back.
-      await expect.poll(async () => Math.abs(await scrolled(page) - before)).toBeLessThan(50);
-      await page.goForward();
-      await expect(page).toHaveURL(/\/privacy-policy\/$/u);
-    });
-  }
-
-  for (const hasNavigation of [true, false]) {
-    test(`after jumps to headings, the back button still leaves the page ${hasNavigation ? "with" : "without"} the Navigation API`, async ({ page }) => {
-      if (!hasNavigation) await page.addInitScript(() => { Reflect.deleteProperty(window, "navigation"); });
-      await page.goto("/blog/");
-      await page.locator(`.content a[href="${POST}"]`).first().evaluate((link: HTMLElement) => { link.click(); });
-      await expect(page).toHaveURL(new RegExp(`${POST}$`, "u"));
-      for (const index of [1, 2]) {
-        const heading = page.locator(".prose h2 a").nth(index);
-        await heading.evaluate((link: HTMLElement) => { link.click(); });
-        await expect(page).toHaveURL(new RegExp(`${await attributeOf(heading, "href")}$`, "u"));
+      for (const shown of [page, website]) {
+        await shown.keyboard.press("Shift");
+        await tab(shown, "/blog/").focus();
       }
-      await back(page).click();
-      await expect(page).toHaveURL(/\/blog\/$/u);
+      expect(await lookOf(page, "/blog/", "top")).toEqual(await lookOf(website, "/blog/", "bottom"));
+      await website.close();
     });
   }
 
-  test("the back button stays a link, so it can open in a new tab", async ({ page }) => {
-    await page.goto("/blog/");
-    await page.goto(POST);
-    const isFollowed = await back(page).evaluate((link) => {
-      // Stops only the test from opening a tab.
-      let isLink = false;
-      addEventListener("click", (event) => {
-        isLink = !event.defaultPrevented;
-        event.preventDefault();
-      }, { once: true });
-      link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true }));
-      return isLink;
-    });
-    expect(isFollowed).toBe(true);
+  test("nothing but the highlight separates the bar from the page @phone", async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    await page.goto("/uses/");
+    await expect(page.locator(".tabs")).toHaveCSS("border-top-width", "0px");
+    await expect(page.locator(".tabs")).toHaveCSS("box-shadow", "none");
   });
 
-  for (const [path, above] of [[POST, "/blog/"], ["/app/", "/"]] as const) {
-    test(`the back button of ${path} leads to ${above} if the app opened there`, async ({ page, baseURL }) => {
-      await page.goto(path);
-      await back(page).click();
-      await expect(page).toHaveURL(`${baseURL ?? ""}${above}`);
-    });
-  }
+  test("the header keeps the logo, search, feed and theme of the website @phone", async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    await page.goto(POST);
+    const header = await box(page.locator(".site-header"));
+    for (const selector of [".home", '.menu a[href="/search/"]', '.menu a[href="/rss.xml"]', ".theme-button"]) {
+      await expect(page.locator(selector)).toBeVisible();
+      expect((await box(page.locator(selector))).bottom).toBeLessThanOrEqual(header.bottom);
+    }
+    await expect(page.locator(".site-header :is(a, button):visible")).toHaveCount(9);
+  });
 
   test("back leads from every tab to the home page @phone", async ({ page, baseURL }) => {
     await page.setViewportSize(PHONE);
@@ -174,16 +147,20 @@ test.describe("as an app", () => {
     await expect(page).toHaveURL(`${baseURL ?? ""}/`);
   });
 
-  test("the home tab goes back instead of adding a page @phone", async ({ page, baseURL }) => {
-    await page.setViewportSize(PHONE);
-    await page.goto("/");
-    await tab(page, "/uses/").click();
-    await expect(page).toHaveURL(/\/uses\/$/u);
-    await tab(page, "/").click();
-    await expect(page).toHaveURL(`${baseURL ?? ""}/`);
-    await page.goForward();
-    await expect(page).toHaveURL(/\/uses\/$/u);
-  });
+  for (const hasNavigation of [true, false]) {
+    test(`the home tab goes back instead of adding a page ${hasNavigation ? "with" : "without"} the Navigation API @phone`, async ({ page, baseURL }) => {
+      if (!hasNavigation) await page.addInitScript(() => { Reflect.deleteProperty(window, "navigation"); });
+      await page.setViewportSize(PHONE);
+      await page.goto("/");
+      await tab(page, "/uses/").click();
+      await expect(page).toHaveURL(/\/uses\/$/u);
+      await tab(page, "/").click();
+      await expect(page).toHaveURL(`${baseURL ?? ""}/`);
+      await page.goForward();
+      await expect(page).toHaveURL(/\/uses\/$/u);
+    });
+  }
+
 
   test("the home tab leads home if the app opened elsewhere @phone", async ({ page, baseURL }) => {
     await page.setViewportSize(PHONE);
@@ -202,87 +179,6 @@ test.describe("as an app", () => {
     await expect(page).toHaveTitle("same page");
   });
 
-  test("the title moves into the bar once its heading is out of sight @phone", async ({ page }) => {
-    await page.setViewportSize(PHONE);
-    await page.goto(POST);
-    const title = page.locator(".bar-title");
-    await expect(title).toHaveCSS("opacity", "0");
-    await scrollDown(page);
-    await expect(title).toHaveCSS("opacity", "1");
-    await expect(title).toHaveText(await page.locator("h1").innerText());
-    // The heading already says it to screen readers.
-    await expect(title).toHaveAttribute("aria-hidden", "true");
-    await page.evaluate(() => { scrollTo(0, 0); });
-    await expect(title).toHaveCSS("opacity", "0");
-  });
-
-  test("share opens the menu of the system with the address of the page", async ({ page }) => {
-    await page.addInitScript(() => {
-      Navigator.prototype.share = ({ url = "" } = {}): Promise<void> => { document.documentElement.setAttribute("data-shared", url); return Promise.reject(new Error("closed")); };
-    });
-    await page.goto(POST);
-    await shareButton(page).click();
-    await expect(page.locator("html")).toHaveAttribute("data-shared", page.url());
-
-    await page.goto("/photography/");
-    const photo = page.locator(".gallery a").first();
-    await photo.click();
-    await page.locator(".lightbox-share button").click();
-    await expect(page.locator("html")).toHaveAttribute("data-shared", new RegExp(`/photography/.*#${await attributeOf(photo, "id")}$`, "u"));
-  });
-
-  for (const [name, isAllowed, message] of [["copies the address", true, "Link copied"], ["says that copying failed", false, "Copy failed"]] as const) {
-    test(`without such a menu, share ${name}`, async ({ page }) => {
-      await page.addInitScript((canCopy) => {
-        Reflect.deleteProperty(Navigator.prototype, "share");
-        Object.defineProperty(navigator, "clipboard", { value: { writeText: (text: string) => {
-          document.documentElement.setAttribute("data-copied-text", text);
-          return canCopy ? Promise.resolve() : Promise.reject(new Error("denied"));
-        } } });
-      }, isAllowed);
-      await page.goto(POST);
-      await shareButton(page).click();
-      await expect(page.locator(".share-status")).toHaveText(message);
-      await expect(shareButton(page)).toHaveAttribute("title", message);
-      await expect(page.locator("html")).toHaveAttribute("data-copied-text", page.url());
-      await expect(shareButton(page)).toHaveAttribute("title", "Share");
-      await expect(page.locator(".share-status")).toHaveText("");
-    });
-  }
-
-  test("each share button gets its name back after a copy", async ({ page }) => {
-    await page.addInitScript(() => {
-      Reflect.deleteProperty(Navigator.prototype, "share");
-      Object.defineProperty(navigator, "clipboard", { value: { writeText: () => Promise.resolve() } });
-    });
-    await page.goto("/photography/");
-    const viewerButton = page.locator(".lightbox-share button");
-    for (const button of [shareButton(page), viewerButton]) await button.evaluate((element: HTMLElement) => { element.click(); });
-    await expect(shareButton(page)).toHaveAttribute("title", "Link copied");
-    await expect(viewerButton).toHaveText("Link copied");
-    await expect(viewerButton).toHaveText("Share");
-    await expect(shareButton(page)).toHaveAttribute("title", "Share");
-  });
-
-  test("pages below a tab come in from the side, and tabs do not @phone", async ({ page }) => {
-    await page.setViewportSize(PHONE);
-    await page.addInitScript(() => {
-      addEventListener("pagereveal", ({ viewTransition }) => {
-        if (viewTransition) requestAnimationFrame(() => { document.documentElement.setAttribute("data-motion", ["motion", ...viewTransition.types].join(" ")); });
-      });
-    });
-    await page.goto("/blog/");
-    const isSupported = await page.evaluate(() => "onpagereveal" in window && "navigation" in window && "activation" in window.navigation && CSS.supports("selector(:active-view-transition-type(back))"));
-    test.skip(!isSupported, "this browser has no motion between pages, or it cannot tell which page came before");
-    const motion = page.locator("html");
-    await page.locator('.content a[href^="/blog/"]').first().click();
-    await expect(motion).toHaveAttribute("data-motion", "motion deeper");
-    await tab(page, "/blog/").click();
-    await expect(motion).toHaveAttribute("data-motion", "motion back");
-    await tab(page, "/uses/").click();
-    await expect(motion).toHaveAttribute("data-motion", "motion");
-  });
-
   test("the page about the app does not offer to install it again", async ({ page }) => {
     await page.addInitScript(() => { Navigator.prototype.install = (): Promise<void> => Promise.resolve(); });
     await page.goto("/app/");
@@ -291,14 +187,15 @@ test.describe("as an app", () => {
   });
 });
 
-test("a page that moves from the app into the browser gets the look of the website @desktop", async ({ page }) => {
+test("a page that moves from the app into the browser gets the look of the website @phone", async ({ page }) => {
+  await page.setViewportSize(PHONE);
   await page.emulateMedia({ colorScheme: "light" });
   // The color scheme stands in for the display mode, because tests can change it.
   await page.addInitScript(asApp, "(prefers-color-scheme: light)");
   await page.goto(POST);
-  await expect(shareButton(page)).toBeVisible();
+  await expect(tab(page, "/")).toBeVisible();
   await page.emulateMedia({ colorScheme: "dark" });
-  await expect(shareButton(page)).toBeHidden();
+  await expect(tab(page, "/")).toBeHidden();
   await page.emulateMedia({ colorScheme: "light" });
-  await expect(shareButton(page)).toBeVisible();
+  await expect(tab(page, "/")).toBeVisible();
 });

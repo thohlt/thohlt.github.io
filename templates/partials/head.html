@@ -2,7 +2,7 @@
 <meta name="theme-color" content="#f4f4f2" media="(prefers-color-scheme: light)" data-scheme="light">
 <meta name="theme-color" content="#262626" media="(prefers-color-scheme: dark)" data-scheme="dark">
 {% filter regex_replace(pattern=own_host, rep="$1/") | safe -%}
-{#- Before the script, which reads its media query. #}
+{#- Before the script, which reads its media query. Apps installed on December 27, 2026 could hide their title bar. #}
 <link id="installed-styles" rel="stylesheet" href="{{ get_url(path='installed.css', cachebust=true) }}" media="(display-mode: standalone), (display-mode: minimal-ui), (display-mode: window-controls-overlay)">
 {%- endfilter %}
 {{<inline_script name="head"/>}}

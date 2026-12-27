@@ -7,7 +7,6 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "display_override": ["window-controls-overlay", "standalone"],
   "theme_color": "#3a3a3a",
   "background_color": "#3a3a3a",
   "icons": [
