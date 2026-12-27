@@ -20,7 +20,7 @@ You can use this website as an app. It has its own icon and window, a menu withi
 
 ### iPhone and iPad
 
-Tap the share button of the browser, choose "Add to Home Screen" and leave "Open as Web App" on.
+Tap the share button of the browser, choose "Add to Home Screen" and leave "Open as Web App" on. If Safari does not show the share button, open the menu next to the address first. "Share" is in there.
 
 ### Computer
 
