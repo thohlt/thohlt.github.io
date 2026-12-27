@@ -295,7 +295,8 @@ const showSuccess = () => {
 
 const unlockFromForm = async (event) => {
   event.preventDefault();
-  if (form.hasAttribute("aria-busy")) return;
+  // Safari 15.4 submits with Enter although the button is disabled.
+  if (submitButton.disabled || form.hasAttribute("aria-busy")) return;
   if ("done" in form.dataset) {
     dialog.close();
     return;
