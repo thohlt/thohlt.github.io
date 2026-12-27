@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Personal website (thilohohlt.com), built with [Zola](https://www.getzola.org) and published on GitHub Pages. No JavaScript build step and no dependencies for the site itself; `tests/` holds the tests and linters.
+Personal website (thilohohlt.com), built with [Zola](https://www.getzola.org) and published on GitHub Pages. The scripts are strict TypeScript in `ts/`. `build-scripts.mts` only takes the types out, with Node.js alone, so the site itself has no dependencies; `tests/` holds the tests, linters and type checks.
 
 Details about one part of the site are in `.claude/rules/`, which load when you read a matching file. Read the file you are about to change first, also when a script will edit it.
 
@@ -39,10 +39,11 @@ Everything is American English: "recognize", "toward", "gray", "email", dates li
 
 ## Commands
 
+- `./build-scripts.mts`: write the scripts from `ts/` to `static/`, needed before `zola serve` and `zola build`. With `--watch` it stays and follows changes, next to `zola serve`. Node.js 22.18 or newer.
 - `zola serve`: local server with live reload (`--drafts` shows drafts), also through a tunnel
 - `zola build --base-url http://localhost:8080`: build into `public/`, which the tests use. The first build takes about two minutes for the thumbnails.
 - `npm ci --prefix tests`: once
-- `npm run lint --prefix tests`: ESLint and Stylelint
+- `npm run lint --prefix tests`: type checks, ESLint and Stylelint
 - `npm test --prefix tests -- theme --project=chrome-desktop`: one test file in one browser; without arguments, everything
 - `npm run compare --prefix tests`: screenshots before and after, against `origin/main`
 - `tests/old-browsers.sh v1.21.0-focal`: tests in the oldest supported browsers (Docker)

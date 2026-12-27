@@ -1,13 +1,13 @@
 ---
 paths:
-  - "static/js/table-of-contents.mjs"
+  - "ts/js/table-of-contents.mts"
   - "sass/components/_table-of-contents.scss"
   - "templates/blog-post.html"
 ---
 
 # Table of contents
 
-- One `<details>` for all sizes. Below 1124px it is a bar that sticks under the header, with a list over the text; from there it is a sidebar. Media queries cannot use the fluid root size, so the width is in px in three places: `_breakpoints.scss`, `table-of-contents.mjs` and the inline script in `blog-post.html`.
+- One `<details>` for all sizes. Below 1124px it is a bar that sticks under the header, with a list over the text; from there it is a sidebar. Media queries cannot use the fluid root size, so the width is in px in three places: `_breakpoints.scss`, `table-of-contents.mts` and the inline script in `blog-post.html`.
 - Without JavaScript nothing would close the list after a pick, so there it is a static, open list.
 - The bar's background is a `border-image` that reaches 0.25rem under the header, because a gap showed on tablets. It neither scrolls nor clips the list.
 - Near the top of the page the contents start lower than where they stick, so `--toc-list-top` follows the scroll position. A height from the sticky position alone hid the last entries.
