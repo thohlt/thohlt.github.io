@@ -9,21 +9,20 @@
     "compare": "./compare.sh",
     "html": "html-validate \"../public/**/*.html\"",
     "types": "tsc -p .. && tsc -p ../ts && tsc -p ../ts/js && tsc -p .",
-    "lint": "npm run types && cd .. && eslint -c tests/eslint.config.ts ts tests build-scripts.mts && stylelint -c tests/stylelint.config.ts 'sass/**/*.scss'"
+    "lint": "npm run types && cd .. && oxlint -c tests/oxlint.config.ts --ignore-pattern 'ts/js/fuse-*' ts tests build-scripts.mts && stylelint -c tests/stylelint.config.ts 'sass/**/*.scss'"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.10.0",
-    "@eslint/js": "^10.0.1",
     "@playwright/test": "1.66.1",
     "@types/node": "^24.19.5",
-    "eslint": "^10.17.0",
     "eslint-plugin-compat": "^7.0.2",
     "eslint-plugin-playwright": "^2.12.3",
     "html-validate": "^11.0.0",
-    "jiti": "^2.7.0",
+    "oxlint": "~1.99.0",
+    "oxlint-plugin-eslint": "~1.99.0",
+    "oxlint-tsgolint": "~7.1.2000",
     "stylelint": "^18.3.0",
     "stylelint-config-recommended-scss": "^18.0.0",
-    "typescript": "~6.0.3",
-    "typescript-eslint": "^8.77.0"
+    "typescript": "~7.1.2"
   }
 }

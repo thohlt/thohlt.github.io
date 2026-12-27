@@ -17,6 +17,8 @@ Test everything a visitor could notice breaking, from the outside: what is shown
 
 ## Writing them
 
+- For what a test takes for granted, use `defined`, `attributeOf` and `textOf` from `helpers.ts`, which fail at once if it is missing, and `createSignal` to hold something back. Inside `page.evaluate` nothing from the file exists, so look elements up with a locator instead.
+- Import scripts of the site from `public/`, because Playwright 1.21 cannot load their sources, and add their types to `globals.d.ts`.
 - One behavior per test, and a name that reads as a sentence about the site. Tests do not depend on each other or on the number of posts and photos.
 - Use `expect(locator)` or `expect.poll`, which wait, never a fixed pause.
 - The oldest browsers run in Playwright 1.21, which has no `getByRole`, `filter()` or `toPass()`. Use `page.locator()` with ids, classes and ARIA attributes.

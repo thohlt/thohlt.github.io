@@ -1,0 +1,145 @@
+import playwright from "eslint-plugin-playwright";
+import { defineConfig } from "oxlint";
+
+const LOOKUPS = ["querySelector", "querySelectorAll", "closest"];
+
+export default defineConfig({
+  options: { typeAware: true, denyWarnings: true, reportUnusedDisableDirectives: "error" },
+  // For compat/compat.
+  settings: { browserslistOpts: { config: false }, browsers: ["chrome >= 90", "edge >= 90", "firefox >= 98", "safari >= 15.4", "ios_saf >= 15.4"] },
+  ignorePatterns: ["comparison", "report"],
+  // Every rule there is, also new ones, except those turned off below.
+  plugins: ["eslint", "typescript", "oxc", "import", "promise", "unicorn"],
+  categories: { correctness: "error", suspicious: "error", pedantic: "error", perf: "error", style: "error", restriction: "error", nursery: "error" },
+  // ESLint's rules that Oxlint does not have itself.
+  jsPlugins: [{ name: "eslint-js", specifier: "oxlint-plugin-eslint" }],
+  rules: {
+    // With options.
+    complexity: ["error", { max: 10 }],
+    curly: ["error", "multi-line"],
+    "func-style": ["error", "expression"],
+    "max-depth": ["error", { max: 3 }],
+    "max-params": ["error", { max: 4 }],
+    "no-duplicate-imports": ["error", { allowSeparateTypeImports: true }],
+    "no-empty": ["error", { allowEmptyCatch: true }],
+    "no-unused-vars": ["error", { ignoreRestSiblings: true }],
+    "no-use-before-define": ["error", { variables: false }],
+    "no-void": ["error", { allowAsStatement: true }],
+    "eslint-js/require-atomic-updates": ["error", { allowProperties: true }],
+    // The loopholes that no other rule closes.
+    "eslint-js/no-restricted-syntax": [
+      "error",
+      ...LOOKUPS.map((name) => ({ selector: `CallExpression[callee.property.name="${name}"][typeArguments]`, message: "Nothing checks this type. Use instanceof, or in the scripts the functions of elements.mts." })),
+      { selector: "VariableDeclarator[definite=true]", message: "Nothing checks that it is assigned." },
+    ],
+    "typescript/consistent-type-assertions": ["error", { assertionStyle: "never" }],
+    "typescript/no-unnecessary-condition": ["error", { checkTypePredicates: true }],
+    "typescript/restrict-plus-operands": ["error", { allowAny: false, allowBoolean: false, allowNullish: false, allowNumberAndString: false, allowRegExp: false }],
+    "typescript/restrict-template-expressions": ["error", { allowAny: false, allowBoolean: false, allowNever: false, allowNullish: false, allowNumber: true, allowRegExp: false }],
+    "typescript/strict-boolean-expressions": ["error", { allowString: false, allowNumber: false }],
+    // The types of the built scripts need them, see globals.d.ts.
+    "typescript/consistent-type-imports": ["error", { disallowTypeAnnotations: false }],
+    "typescript/switch-exhaustiveness-check": ["error", { requireDefaultForNonUnion: true }],
+
+    // The compiler checks it, with the types of the browser.
+    "no-undef": "off",
+    // Elements and events of the browser can never be read-only.
+    "typescript/prefer-readonly-parameter-types": "off",
+    // Another promise around a promise changes where its errors arrive.
+    "typescript/promise-function-async": "off",
+    // They want methods that supported browsers lack.
+    "unicorn/no-array-reverse": "off",
+    "unicorn/no-array-sort": "off",
+    "unicorn/prefer-at": "off",
+    "unicorn/prefer-array-find": "off",
+
+    // No loophole in the types, only another style.
+    "capitalized-comments": "off",
+    "func-name-matching": "off",
+    "id-length": "off",
+    "init-declarations": "off",
+    "max-lines": "off",
+    "max-lines-per-function": "off",
+    "max-statements": "off",
+    "no-await-in-loop": "off",
+    "no-bitwise": "off",
+    "no-console": "off",
+    "no-continue": "off",
+    "no-inline-comments": "off",
+    "no-magic-numbers": "off",
+    "no-plusplus": "off",
+    "no-ternary": "off",
+    "no-undefined": "off",
+    "one-var": "off",
+    // typescript/require-await knows which functions return a promise.
+    "require-await": "off",
+    "prefer-named-capture-group": "off",
+    "sort-imports": "off",
+    "sort-keys": "off",
+    "import/consistent-type-specifier-style": "off",
+    "import/exports-last": "off",
+    "import/group-exports": "off",
+    "import/max-dependencies": "off",
+    "import/no-anonymous-default-export": "off",
+    "import/no-default-export": "off",
+    "import/no-named-as-default": "off",
+    "import/no-named-export": "off",
+    "import/no-nodejs-modules": "off",
+    "import/no-relative-parent-imports": "off",
+    "import/prefer-default-export": "off",
+    "import/unambiguous": "off",
+    "oxc/no-async-await": "off",
+    "oxc/no-map-spread": "off",
+    "oxc/no-optional-chaining": "off",
+    "oxc/no-rest-spread-properties": "off",
+    "promise/always-return": "off",
+    "promise/avoid-new": "off",
+    "promise/catch-or-return": "off",
+    "promise/prefer-await-to-then": "off",
+    "promise/prefer-catch": "off",
+    "unicorn/consistent-function-scoping": "off",
+    "unicorn/import-style": "off",
+    "unicorn/max-nested-calls": "off",
+    "unicorn/no-array-callback-reference": "off",
+    "unicorn/no-array-for-each": "off",
+    "unicorn/no-array-reduce": "off",
+    "unicorn/no-await-expression-member": "off",
+    "unicorn/no-null": "off",
+    "unicorn/no-object-as-default-parameter": "off",
+    "unicorn/no-process-exit": "off",
+    "unicorn/no-useless-undefined": "off",
+    "unicorn/prefer-add-event-listener": "off",
+    "unicorn/prefer-array-index-of": "off",
+    "unicorn/prefer-code-point": "off",
+    "unicorn/prefer-dom-node-dataset": "off",
+    "unicorn/prefer-dom-node-text-content": "off",
+    "unicorn/prefer-global-this": "off",
+    "unicorn/prefer-modern-dom-apis": "off",
+    "unicorn/prefer-number-coercion": "off",
+    "unicorn/prefer-query-selector": "off",
+    "unicorn/prefer-string-raw": "off",
+    "unicorn/prefer-top-level-await": "off",
+    "unicorn/require-post-message-target-origin": "off",
+  },
+  overrides: [
+    {
+      files: ["**/ts/**"],
+      jsPlugins: ["eslint-plugin-compat"],
+      rules: {
+        "compat/compat": "error",
+        "no-console": "error",
+        "no-restricted-properties": ["error", ...["innerHTML", "outerHTML", "insertAdjacentHTML"].map((property) => ({ property, message: "Build nodes instead: this can run injected code." }))],
+      },
+    },
+    {
+      files: ["**/*.spec.ts"],
+      jsPlugins: ["eslint-plugin-playwright"],
+      rules: {
+        ...playwright.configs["flat/recommended"].rules,
+        "playwright/no-conditional-in-test": "off",
+        "playwright/no-networkidle": "off",
+        "playwright/no-skipped-test": "off",
+      },
+    },
+  ],
+});

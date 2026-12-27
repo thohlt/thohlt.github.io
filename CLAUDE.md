@@ -31,6 +31,7 @@ The linters check most of this (`npm run lint --prefix tests`). The rest is judg
 - Return early instead of nesting, prefer `const` and pure functions, and handle errors where something useful can be done about them.
 - Delete unused code. Git remembers it.
 - Comments only say why, in one short line, where names and structure cannot: a browser workaround or a surprising decision.
+- Types are never bent: no `any`, `as`, `!` or comments that turn off a rule. Data from outside is checked while it is read, and every function says what it returns.
 - Match the style of the surrounding file.
 
 ## Language
@@ -43,7 +44,7 @@ Everything is American English: "recognize", "toward", "gray", "email", dates li
 - `zola serve`: local server with live reload (`--drafts` shows drafts), also through a tunnel
 - `zola build --base-url http://localhost:8080`: build into `public/`, which the tests use. The first build takes about two minutes for the thumbnails.
 - `npm ci --prefix tests`: once
-- `npm run lint --prefix tests`: type checks, ESLint and Stylelint
+- `npm run lint --prefix tests`: type checks (TypeScript 7), Oxlint and Stylelint
 - `npm test --prefix tests -- theme --project=chrome-desktop`: one test file in one browser; without arguments, everything
 - `npm run compare --prefix tests`: screenshots before and after, against `origin/main`
 - `tests/old-browsers.sh v1.21.0-focal`: tests in the oldest supported browsers (Docker)
