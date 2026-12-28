@@ -7,6 +7,7 @@ import { PUBLIC } from "../site.ts";
 
 const GALLERY = "/photos/";
 const FOLDER = "/photography/private/";
+const ORIGINALS = "https://media.githubusercontent.com/media/thohlt/thohlt.github.io/private-originals/";
 
 const [KEY, OTHER_KEY, REMOVED_KEY] = [createKey(), createKey(), createKey()];
 
@@ -49,11 +50,16 @@ const keySaved = (page: Page): Promise<void> => expect.poll(() => page.evaluate(
 const isLoaded = (locator: Locator): Promise<boolean> => locator.evaluate(({ src, naturalWidth }: HTMLImageElement) => src.startsWith("blob:") && naturalWidth > 0);
 
 const serve = (route: Route): Promise<void> => {
-  const body = files.get(new URL(route.request().url()).pathname.slice(FOLDER.length));
-  return route.fulfill(body === undefined ? { status: 404, body: "" } : { body });
+  const body = files.get(new URL(route.request().url()).pathname.replace(/.*\//u, ""));
+  // As GitHub does, because the originals are on another of its servers.
+  const headers = { "access-control-allow-origin": "*" };
+  return route.fulfill(body === undefined ? { status: 404, headers, body: "" } : { headers, body });
 };
 
-test.beforeEach(({ page }) => page.route(`**${FOLDER}**`, serve));
+test.beforeEach(async ({ page }) => {
+  await page.route(`**${FOLDER}**`, serve);
+  await page.route(`${ORIGINALS}*`, serve);
+});
 
 const places = (page: Page): Locator => page.locator(".gallery-place");
 const originalLink = (page: Page): Locator => page.locator(".lightbox-original a");
@@ -694,7 +700,7 @@ test("dragging a finger on the dialog does not move the page", async ({ page }) 
 
 const holdBack = async (page: Page, name: string): Promise<() => void> => {
   const released = createSignal();
-  await page.route(`**${FOLDER}${name}`, async (route) => {
+  await page.route(`**/${name}`, async (route) => {
     await released.given;
     await serve(route);
   });
@@ -879,10 +885,10 @@ test("original shows its progress and stops when paging on", async ({ page }) =>
 test("original that could not be loaded says so and can be tried again", async ({ page }) => {
   await unlock(page);
   await privatePhotos(page).first().click();
-  await page.route(`**${FOLDER}${PHOTOS[0].original.file}`, (route) => route.abort());
+  await page.route(ORIGINALS + PHOTOS[0].original.file, (route) => route.abort());
   await originalLink(page).click();
   await expect(originalLink(page)).toHaveText("Original (could not be loaded)");
-  await page.route(`**${FOLDER}${PHOTOS[0].original.file}`, serve);
+  await page.route(ORIGINALS + PHOTOS[0].original.file, serve);
   await originalLink(page).click();
   await page.waitForURL(/^blob:/u);
 });

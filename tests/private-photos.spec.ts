@@ -28,6 +28,14 @@ let running: ChildProcess;
 
 type Files = Record<string, Buffer>;
 
+const git = (...options: string[]): string => {
+  const { status, stdout, stderr } = spawnSync("git", options, { encoding: "utf8" });
+  if (status !== 0) throw new Error(stderr);
+  return stdout;
+};
+const repository = (): string => join(work, "repository.git");
+const BRANCH = "private-originals";
+
 // Stands in for the GitHub CLI: it writes down each call, keeps the uploaded file, and a deploy shows it on the website.
 const GH = `#!/bin/sh
 echo "$*" >> "$GH_WORK/calls"
@@ -44,6 +52,8 @@ test.beforeEach(async () => {
   work = mkdtempSync(join(tmpdir(), "private-photos-test-"));
   folder = join(work, "home");
   mkdirSync(join(work, "bin"));
+  // Stands in for the repository on GitHub.
+  git("init", "--quiet", "--bare", repository());
   writeFileSync(join(work, "bin/gh"), GH);
   chmodSync(join(work, "bin/gh"), 0o755);
   if (!HAS_MAGICK) symlinkSync(spawnSync("which", ["convert"], { encoding: "utf8" }).stdout.trim(), join(work, "bin/magick"));
@@ -83,6 +93,7 @@ const manage = (options: string[], { fails = "" } = {}): Promise<Result> => new 
     PATH: join(work, "bin") + delimiter + defined(process.env.PATH),
     PRIVATE_PHOTOS_FOLDER: folder,
     PRIVATE_PHOTOS_SITE: `http://127.0.0.1:${portOf(website)}`,
+    PRIVATE_PHOTOS_REPOSITORY: `file://${repository()}`,
     GH_WORK: work,
     GH_FAILS: fails,
   };
@@ -96,10 +107,21 @@ const manage = (options: string[], { fails = "" } = {}): Promise<Result> => new 
 const add = async (name: string): Promise<string> => defined(/^photos_\w+$/mu.exec((await manage(["add", name])).stdout)?.[0]);
 const calls = (): string => readFileSync(join(work, "calls"), "utf8");
 
+const filesIn = (path: string): Files => Object.fromEntries(readdirSync(path).filter((name) => !name.startsWith(".")).map((name) => [name, readFileSync(join(path, name))]));
+
 const published = (): Files => {
   const output = mkdtempSync(join(work, "site-"));
   expect(spawnSync("tar", ["-xf", join(work, "private-photos.tar"), "-C", output]).status).toBe(0);
-  return Object.fromEntries(readdirSync(output).map((name) => [name, readFileSync(join(output, name))]));
+  return filesIn(output);
+};
+
+// What media.githubusercontent.com would show.
+const publishedOriginals = (): Files => {
+  const output = mkdtempSync(join(work, "originals-"));
+  git("clone", "--quiet", "--branch", BRANCH, `file://${repository()}`, output);
+  git("-C", output, "lfs", "install", "--local");
+  git("-C", output, "lfs", "pull");
+  return filesIn(output);
 };
 
 const photosFor = (key: string, files: Files): Photo[] | undefined => {
@@ -130,7 +152,7 @@ test("photos are published encrypted, upright, smaller and without metadata", as
   addPhoto("2026/Rügen, Germany", "DSC00001.JPG");
   const anna = await add("Anna");
   const files = published();
-  expect(Object.keys(files)).toHaveLength(2 * 3 + 1);
+  expect(Object.keys(files)).toHaveLength(2 * 2 + 1);
   const photos = defined(photosFor(anna, files));
   expect(photos.map(({ year, caption, name }) => [year, caption, name])).toEqual([["2026", "Rügen, Germany", "DSC00001"], ["2025", "Oslo, Norway", "DSC00002"]]);
   for (const { thumbnail, large, width, height } of photos) {
@@ -140,20 +162,78 @@ test("photos are published encrypted, upright, smaller and without metadata", as
   expect(calls()).toContain("workflow run deploy.yml");
 });
 
-test("originals are published encrypted and unchanged", async () => {
+test("originals are published encrypted and unchanged, in Git LFS instead of on the website", async () => {
   addPhoto("2026/Oslo, Norway", "DSC00001.JPG");
   const anna = await add("Anna");
   const files = published();
   const { original } = firstPhotoFor(anna, files);
   expect(original.type).toBe("image/jpeg");
-  expect(openImage(original, files).equals(readFileSync(join(folder, "photos/2026/Oslo, Norway/DSC00001.JPG")))).toBe(true);
+  expect(files[original.file]).toBe(undefined);
+  expect(git("-C", repository(), "show", `${BRANCH}:${original.file}`)).toContain("git-lfs");
+  expect(openImage(original, publishedOriginals()).equals(readFileSync(join(folder, "photos/2026/Oslo, Norway/DSC00001.JPG")))).toBe(true);
+});
+
+test("each original is uploaded only once, and a deleted one leaves the branch and the computer", async () => {
+  addPhoto("2026/Oslo, Norway", "DSC00001.JPG");
+  addPhoto("2025/Bergen, Norway", "DSC00002.JPG");
+  // The same picture under another name.
+  copyFileSync(join(folder, "photos/2025/Bergen, Norway/DSC00002.JPG"), join(folder, "photos/2026/Oslo, Norway/DSC00003.JPG"));
+  const anna = await add("Anna");
+  const before = publishedOriginals();
+  const commits = (): string => git("-C", repository(), "rev-list", BRANCH);
+  const commitsBefore = commits();
+  await add("Ben");
+  expect(publishedOriginals()).toEqual(before);
+  expect(commits()).toBe(commitsBefore);
+
+  rmSync(join(folder, "photos/2025"), { recursive: true });
+  rmSync(join(folder, "photos/2026/Oslo, Norway/DSC00003.JPG"));
+  writeFileSync(join(folder, "photos/2026/Oslo, Norway/DSC00001.JPG"), "changed", { flag: "a" });
+  expect((await manage(["publish"])).status).toBe(0);
+  const { original } = firstPhotoFor(anna, published());
+  const after = publishedOriginals();
+  expect(Object.keys(after)).toEqual([original.file]);
+  expect(before[original.file]).toBe(undefined);
+  expect(openImage(original, after).toString().endsWith("changed")).toBe(true);
+  const remembered = readFileSync(join(folder, "originals.json"), "utf8");
+  expect(remembered).toContain(original.key);
+  for (const file of Object.keys(before)) expect(remembered).not.toContain(file);
+  expect(statSync(join(folder, "originals.json")).mode & 0o777).toBe(0o600);
+});
+
+test("originals stay for the next person when no one has access", async () => {
+  addPhoto("2026/Oslo, Norway", "DSC00001.JPG");
+  await add("Anna");
+  const before = publishedOriginals();
+  await manage(["remove", "Anna"]);
+  const ben = await add("Ben");
+  expect(publishedOriginals()).toEqual(before);
+  expect(Object.keys(before)).toEqual([firstPhotoFor(ben, published()).original.file]);
+});
+
+test("original that could not be uploaded is not named on the website and is uploaded the next time", async () => {
+  addPhoto("2026/Oslo, Norway", "DSC00001.JPG");
+  const hook = join(repository(), "hooks/pre-receive");
+  writeFileSync(hook, "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  const { status } = await manage(["add", "Anna"]);
+  expect(status).not.toBe(0);
+  expect(existsSync(join(work, "calls"))).toBe(false);
+  rmSync(hook);
+  expect((await manage(["publish"])).status).toBe(0);
+  const anna = defined(/photos_\w+/u.exec((await manage(["list"])).stdout)?.[0]);
+  const { original } = firstPhotoFor(anna, published());
+  expect(openImage(original, publishedOriginals())).toHaveLength(original.size);
 });
 
 test("browser opens what the script published", async ({ page }) => {
   addPhoto("2026/Köln \"Süd\", Germany", "DSC 1.JPG");
   const anna = await add("Anna");
   const files = published();
+  const originals = publishedOriginals();
   await page.route("**/photography/private/**", (route) => route.fulfill({ body: defined(files[route.request().url().replace(/.*\//u, "")]) }));
+  await page.route(`https://media.githubusercontent.com/media/thohlt/thohlt.github.io/${BRANCH}/*`, (route) => route.fulfill({
+    body: defined(originals[route.request().url().replace(/.*\//u, "")]), headers: { "access-control-allow-origin": "*" },
+  }));
   await page.goto("/photos/");
   await page.locator("#enter-key").click();
   await page.locator("#private-key").fill(anna);
@@ -184,7 +264,9 @@ test("nothing readable leaves the computer", async () => {
   addPhoto("2026/Oslo, Norway", "DSC00001.JPG");
   const anna = await add("Anna");
   const { [`index.json`]: index } = published();
-  const visible = readFileSync(join(work, "private-photos.tar"), "latin1") + calls().replaceAll(work, "");
+  const originals = Object.entries(publishedOriginals()).map(([name, content]) => name + content.toString("latin1")).join("");
+  const history = git("-C", repository(), "log", "--patch", "--format=%an %ae %cn %ce %B", BRANCH);
+  const visible = readFileSync(join(work, "private-photos.tar"), "latin1") + calls().replaceAll(work, "") + originals + history;
   for (const secret of [anna, "Anna", "Oslo", "2026", "DSC00001", "WEBP", "JFIF", "Exif", process.env.USER ?? "Anna"]) expect(visible).not.toContain(secret);
   expect(JSON.parse(String(index))).toEqual({ ...readIndex(index) });
 });
@@ -201,7 +283,7 @@ test("removed person cannot open anything that is published, and everyone else c
   expect(photosFor(ben, after)).toBe(undefined);
   const photo = firstPhotoFor(anna, after);
   expect(openImage(photo.large, after).length).toBeGreaterThan(0);
-  // Not even with what Ben kept: every file has a new name and a new key.
+  // Not even with what Ben kept: every file on the website has a new name and a new key.
   expect(Object.keys(after).filter((name) => name in before)).toEqual(["index.json"]);
   expect(() => openImage({ ...photo.large, key: oldPhoto.large.key }, after)).toThrow();
   expect(calls()).toContain("--clobber");
@@ -209,15 +291,15 @@ test("removed person cannot open anything that is published, and everyone else c
   for (const id of [41, 42]) expect(calls()).toContain(`actions/artifacts/${id} --method DELETE`);
 });
 
-test("no key, salt or file name is ever used twice", async () => {
+test("no key, salt or file name on the website is ever used twice", async () => {
   addPhoto("2026/Oslo, Norway", "DSC00001.JPG");
   const anna = await add("Anna");
   const seen: string[] = [];
   for (const files of [published(), await manage(["publish"]).then(published)]) {
     const { salt, access, photos } = readIndex(files["index.json"]);
     seen.push(salt, photos.slice(0, 20), ...Object.values(access).map((sealed) => sealed.slice(0, 20)));
-    const { thumbnail, large, original } = firstPhotoFor(anna, files);
-    seen.push(thumbnail.key, large.key, original.key, ...[thumbnail, large, original].map(({ file }) => defined(files[file]).subarray(0, 16).toString("base64")));
+    const { thumbnail, large } = firstPhotoFor(anna, files);
+    seen.push(thumbnail.key, large.key, ...[thumbnail, large].map(({ file }) => defined(files[file]).subarray(0, 16).toString("base64")));
   }
   expect(new Set(seen).size).toBe(seen.length);
 });
@@ -257,7 +339,7 @@ test("size of a file does not tell which photo it is", async () => {
   await add("Anna");
   const { [`index.json`]: index, ...images } = published();
   expect(index).toBeTruthy();
-  for (const { length } of Object.values(images)) expect((length - 96) % (64 * 1024)).toBe(0);
+  for (const { length } of [...Object.values(images), ...Object.values(publishedOriginals())]) expect((length - 96) % (64 * 1024)).toBe(0);
 });
 
 test("on a computer without the keys, publishing does not end everyone's access", async () => {
@@ -267,17 +349,21 @@ test("on a computer without the keys, publishing does not end everyone's access"
   expect(existsSync(join(work, "calls"))).toBe(false);
 });
 
-test("damaged list of people stops every command that publishes", async () => {
+test("damaged list of people or originals stops every command that publishes", async () => {
   await add("Anna");
   rmSync(join(work, "calls"));
-  for (const content of ["", "{", "[]"]) {
-    writeFileSync(join(folder, "people.json"), content);
-    for (const command of [["publish"], ["add", "Ben"], ["remove", "Anna"]]) {
-      const { status, stderr } = await manage(command);
-      expect(status).toBe(1);
-      expect(stderr).toContain("damaged");
+  for (const file of ["people.json", "originals.json"]) {
+    const intact = readFileSync(join(folder, file), "utf8");
+    for (const content of ["", "{", "[]"]) {
+      writeFileSync(join(folder, file), content);
+      for (const command of [["publish"], ["add", "Ben"], ["remove", "Anna"]]) {
+        const { status, stderr } = await manage(command);
+        expect(status).toBe(1);
+        expect(stderr).toContain("damaged");
+      }
+      expect(readFileSync(join(folder, file), "utf8")).toBe(content);
     }
-    expect(readFileSync(join(folder, "people.json"), "utf8")).toBe(content);
+    writeFileSync(join(folder, file), intact);
   }
   expect(existsSync(join(work, "calls"))).toBe(false);
 });

@@ -45,6 +45,8 @@ const openButton = find(HTMLElement, "#enter-key");
 const savedButton = find(HTMLElement, "#saved-key");
 const dialog = find(HTMLDialogElement, ".private-photos");
 const savedDialog = find(HTMLDialogElement, ".private-photos + .private-photos");
+// In Git LFS, because GitHub Pages has no room for them.
+const ORIGINALS = dialog.dataset.originals ?? "";
 const form = find(HTMLFormElement, "form", dialog);
 const input = find(HTMLInputElement, "input", form);
 const hint = find(HTMLElement, "[role=status]", form);
@@ -130,8 +132,8 @@ const decrypt = async (secret: string, context: string, sealed: Bytes): Promise<
 
 const toText = (buffer: ArrayBuffer): string => new TextDecoder().decode(buffer);
 
-const download = async (name: string, options: RequestInit = {}): Promise<Response> => {
-  const response = await fetch(FOLDER + name, options);
+const download = async (address: string, options: RequestInit = {}): Promise<Response> => {
+  const response = await fetch(address, options);
   if (!response.ok) throw new Error(`Status ${response.status}`);
   return response;
 };
@@ -140,7 +142,7 @@ const download = async (name: string, options: RequestInit = {}): Promise<Respon
 const downloadIndex = async (): Promise<unknown> => {
   const early = window.privateIndex;
   delete window.privateIndex;
-  const response = early ? await early : await download("index.json", { cache: "no-cache" });
+  const response = early ? await early : await download(`${FOLDER}index.json`, { cache: "no-cache" });
   return response.json();
 };
 
@@ -156,8 +158,8 @@ const readBody = async (body: ReadableStream<Bytes>, onProgress: (length: number
   return new Uint8Array(await new Blob(parts).arrayBuffer());
 };
 
-const loadImage = async ({ file, key, size, type }: SealedFile, { signal, onProgress }: DownloadOptions = {}): Promise<string> => {
-  const { body } = await download(file, signal ? { signal } : {});
+const loadImage = async (folder: string, { file, key, size, type }: SealedFile, { signal, onProgress }: DownloadOptions = {}): Promise<string> => {
+  const { body } = await download(folder + file, signal ? { signal } : {});
   if (!body) throw new Error("Empty answer");
   // It is filled up a little beyond its size.
   const sealed = await readBody(body, (length) => { onProgress?.(Math.min(length / size, 1)); });
@@ -186,7 +188,7 @@ const photoLoader = (sizes: Partial<Record<PhotoSize, SealedFile>>): DecryptPhot
     if (known) return known;
     const file = sizes[size];
     if (!file) return Promise.reject(new Error(`No file for ${size}`));
-    const address = loadImage(file, options);
+    const address = loadImage(size === "original" ? ORIGINALS : FOLDER, file, options);
     address.catch(() => addresses.delete(size));
     addresses.set(size, address);
     return address;

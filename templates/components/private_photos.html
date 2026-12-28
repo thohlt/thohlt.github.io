@@ -1,5 +1,5 @@
-{% component private_photos() %}
-<dialog class="private-photos" aria-labelledby="private-title">
+{% component private_photos(originals_url: string) %}
+<dialog class="private-photos" aria-labelledby="private-title" data-originals="{{ originals_url }}">
   <form class="private-panel" novalidate>
     <h2 id="private-title">Private photos</h2>
     <p id="private-hint">Some photos are only for people I know. If I gave you a key, paste it here. This browser remembers it.</p>

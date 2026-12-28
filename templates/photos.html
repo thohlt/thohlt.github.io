@@ -12,7 +12,7 @@
 {% block head %}
 {%- if config.mode != "serve" %}
 {#- Makes it harder for code that got in here by mistake to send a photo or a key to another site. The live reload of `zola serve` needs one. #}
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline'; connect-src 'self' {{ config.extra.private_originals_url }}; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'self'">
 {%- endif %}
 {{<inline_script name="photos-head"/>}}
 {% endblock head %}
@@ -62,5 +62,5 @@
 {{<inline_script name="photos-gallery"/>}}
 
 {{<lightbox noun="photo" caption={true}/>}}
-{{<private_photos/>}}
+{{<private_photos originals_url={config.extra.private_originals_url}/>}}
 {% endblock content %}

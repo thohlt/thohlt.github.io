@@ -9,7 +9,11 @@ folder=${PRIVATE_PHOTOS_FOLDER:-$HOME/private-photos}
 website=${PRIVATE_PHOTOS_SITE:-https://thilohohlt.com}
 photos=$folder/photos
 people=$folder/people.json
+# The names and secrets of the originals on GitHub, by the checksum of the photo.
+originals=$folder/originals.json
 release=private-photos
+# In Git LFS, so they do not count against the limit of GitHub Pages. GitHub keeps them forever.
+branch=private-originals
 # GitHub Pages allows 1 GB for the whole site.
 max_megabytes=800
 size_step=65536
@@ -96,11 +100,11 @@ create_key() {
 # Every image gets a name and a secret of its own, which are in the list of photos.
 # It is filled up with zeros, because its exact size would tell which photo it is.
 publish_image() {
-  local image=$1 type=$2 file secret size
+  local image=$1 type=$2 target=$3 file secret size
   file=$(random_hex 16)
   secret=$(random_hex 64)
   size=$(stat -c %s "$image")
-  { cat "$image"; head -c $((size_step - size % size_step)) /dev/zero; } | seal "$secret" "$file" > "$work/site/$file"
+  { cat "$image"; head -c $((size_step - size % size_step)) /dev/zero; } | seal "$secret" "$file" > "$target/$file"
   printf '{"file":"%s","key":"%s","size":%s,"type":"%s"}' "$file" "$secret" "$size" "$type"
 }
 
@@ -110,6 +114,16 @@ resize() {
   magick "$1[0]" -auto-orient -resize "$2x>" +profile '!icc,*' -quality "$3" -define webp:method=6 -format '%w %h' -write info: "$4"
 }
 
+# GitHub keeps every version, so an original is encrypted and uploaded only once.
+publish_original() {
+  local path=$1 type=$2 checksum original
+  checksum=$(sha256sum < "$path" | cut -d ' ' -f 1)
+  original=$(cat "$originals" "$work/originals" | checksum=$checksum jq -cn 'reduce inputs as $known ({}; . + $known) | .[env.checksum] // empty')
+  if [ -z "$original" ]; then original=$(publish_image "$path" "$type" "$work/new"); fi
+  checksum=$checksum original=$original jq -cn '{(env.checksum): (env.original | fromjson)}' >> "$work/originals"
+  printf '%s' "$original"
+}
+
 publish_photo() {
   local path=$1 type size thumbnail large original megabytes
   type=$(file --brief --mime-type "$photos/$path")
@@ -117,9 +131,9 @@ publish_photo() {
   [[ $type =~ ^image/(jpeg|png|webp)$ ]] || fail "\"$path\" cannot be read. JPEG, PNG and WebP work."
   resize "$photos/$path" 960 70 "$work/thumbnail.webp" > /dev/null
   size=$(resize "$photos/$path" 2560 75 "$work/large.webp")
-  thumbnail=$(publish_image "$work/thumbnail.webp" image/webp)
-  large=$(publish_image "$work/large.webp" image/webp)
-  original=$(publish_image "$photos/$path" "$type")
+  thumbnail=$(publish_image "$work/thumbnail.webp" image/webp "$work/site")
+  large=$(publish_image "$work/large.webp" image/webp "$work/site")
+  original=$(publish_original "$photos/$path" "$type")
   megabytes=$(du --summarize --apparent-size --block-size=1000000 "$work/site" | cut -f 1)
   [ "$megabytes" -le "$max_megabytes" ] || fail "The photos are too large for GitHub Pages: together they can have $max_megabytes MB."
   # In the environment, because other users of this computer cannot see it, unlike options.
@@ -164,6 +178,34 @@ publish_index() {
     '{$salt, access: ($access | add // {}), $photos}' > "$work/site/index.json"
 }
 
+git_originals() {
+  git -C "$work/branch" -c user.name=private-photos -c user.email=private-photos@localhost -c commit.gpgsign=false "$@"
+}
+
+# Leaves exactly the originals of the current photos in the branch.
+upload_originals() {
+  local repository
+  repository=${PRIVATE_PHOTOS_REPOSITORY:-$(git remote get-url --push origin)}
+  git init --quiet --initial-branch="$branch" "$work/branch"
+  git_originals lfs install --local --skip-smudge > /dev/null
+  git_originals remote add origin "$repository"
+  if [ -n "$(git_originals ls-remote origin "refs/heads/$branch")" ]; then
+    git_originals pull --quiet --depth=1 origin "refs/heads/$branch"
+  fi
+  echo '[0-9a-f]* filter=lfs diff=lfs merge=lfs -text' > "$work/branch/.gitattributes"
+  jq -r '.[].file' "$work/originals" | sort > "$work/wanted"
+  find "$work/branch" -maxdepth 1 -type f ! -name '.*' -printf '%f\n' | sort | comm -23 - "$work/wanted" | (cd "$work/branch" && xargs --no-run-if-empty rm --)
+  find "$work/new" -type f -exec mv -t "$work/branch" {} +
+  git_originals add --all
+  if ! git_originals diff --cached --quiet; then
+    git_originals commit --quiet --message "Update the originals"
+    git_originals push --quiet origin "HEAD:refs/heads/$branch"
+  fi
+  # Only now, so an original that did not arrive is uploaded the next time. The secrets of deleted photos are gone with it.
+  jq -n 'reduce inputs as $original ({}; . + $original)' "$work/originals" > "$originals.new"
+  mv "$originals.new" "$originals"
+}
+
 upload() {
   # Without the name of the user on this computer.
   (cd "$work/site" && tar --create --format=ustar --owner=0 --group=0 --numeric-owner --mode=0644 --mtime=@0 --file="$work/private-photos.tar" -- *)
@@ -194,8 +236,10 @@ publish() {
   local path number=0
   # On another computer, this would end everyone's access.
   [ -e "$people" ] || fail "$people does not exist. Start with \"add\", or bring back your copy."
-  mkdir "$work/site"
+  [ -e "$originals" ] || echo '{}' > "$originals"
+  mkdir "$work/site" "$work/new"
   : > "$work/photos"
+  : > "$work/originals"
   # Without anyone who may see them, none leaves this computer.
   if [ "$(jq length "$people")" = 0 ]; then : > "$work/paths"; else list_photos > "$work/paths"; fi
   while IFS= read -r -d '' path; do
@@ -205,6 +249,8 @@ publish() {
   done < "$work/paths"
   publish_index
   echo "Uploading…"
+  # Before the list that names them. Without anyone who may see them, they stay for the next person.
+  if [ "$(jq length "$people")" != 0 ]; then upload_originals; fi
   upload
   echo "Waiting until the website shows it, which can take 25 minutes…"
   wait_until_live
@@ -248,7 +294,10 @@ list() {
 
 start() {
   # An empty file would end everyone's access.
-  [ ! -e "$people" ] || jq -es 'length == 1 and (.[0] | type == "object")' "$people" > /dev/null 2>&1 || fail "$people is damaged. Bring back your copy."
+  local file
+  for file in "$people" "$originals"; do
+    [ ! -e "$file" ] || jq -es 'length == 1 and (.[0] | type == "object")' "$file" > /dev/null 2>&1 || fail "$file is damaged. Bring back your copy."
+  done
   # Two at a time could publish the access of someone who was just removed.
   mkdir "$folder/publishing" 2> /dev/null || fail "Another command is still publishing. If not, delete $folder/publishing and try again."
   work=$folder/publishing
@@ -266,7 +315,7 @@ END
   exit 1
 }
 
-for tool in curl file gh jq magick openssl; do
+for tool in curl file gh git git-lfs jq magick openssl; do
   command -v "$tool" > /dev/null || fail "\"$tool\" is not installed. See private-photos/README.md."
 done
 # Only for this user of the computer.

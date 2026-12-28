@@ -12,6 +12,7 @@ interface DOMStringMap {
   lightboxOpen?: string;
   openingPhoto?: string;
   original?: string;
+  originals?: string;
   prerendering?: string;
   privateDialog?: string;
   query?: string;
