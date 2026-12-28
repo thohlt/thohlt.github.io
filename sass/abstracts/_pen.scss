@@ -16,7 +16,6 @@ $bar: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox=
 @mixin pen($stroke: none) {
   content: "";
   background-color: var(--color-link);
-  -webkit-mask: $stroke center / 100% 100% no-repeat;
   mask: $stroke center / 100% 100% no-repeat;
 
   @media (forced-colors: active) {

@@ -19,12 +19,12 @@
       <a href="{{ get_url(path='@/search/index.md') }}" aria-label="Search" title="Search (/)" aria-keyshortcuts="/"{% if path is starting_with(pat="/search/") %} aria-current="page"{% endif %}>{{<icon name="search"/>}}</a>
       <a href="{{ get_url(path='rss.xml') }}" aria-label="RSS feed" title="RSS feed">{{<icon name="rss"/>}}</a>
       <button type="button" class="share-button app-only" aria-label="Share" title="Share">{{<icon name="share"/>}}{{<icon name="clipboard-check" class="link-copied-icon"/>}}</button>
-      <button type="button" class="theme-button requires-js" popovertarget="theme-menu" aria-label="Theme" title="Theme">
+      <button type="button" class="theme-button requires-js" aria-label="Theme" title="Theme" aria-expanded="false" aria-controls="theme-menu">
         {{<icon name="sun" class="theme-icon-light"/>}}{{<icon name="moon" class="theme-icon-dark"/>}}{{<icon name="computer-desktop" class="theme-icon-system"/>}}
       </button>
     </div>
     <p class="share-status visually-hidden" role="status"></p>
-    <div id="theme-menu" class="popover-menu theme-menu" popover role="group" aria-label="Theme">
+    <div id="theme-menu" class="choice-menu theme-menu" hidden role="group" aria-label="Theme">
       <button type="button" data-theme-choice="light" aria-pressed="false">{{<icon name="sun"/>}}Light</button>
       <button type="button" data-theme-choice="dark" aria-pressed="false">{{<icon name="moon"/>}}Dark</button>
       <button type="button" data-theme-choice="system" aria-pressed="false">{{<icon name="computer-desktop"/>}}System</button>

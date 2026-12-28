@@ -422,7 +422,7 @@ test("archive with a file that the script does not make adds nothing to the webs
     const pack = (): void => { expect(spawnSync("tar", ["-cf", archive, "-C", join(source, "files"), "."]).status).toBe(0); };
     pack();
     expect(unpack(archive, output).status).toBe(0);
-    expect(readdirSync(output).sort()).toEqual([name, "index.json"]);
+    expect(readdirSync(output).toSorted()).toEqual([name, "index.json"]);
     rmSync(output, { recursive: true });
     create(join(source, "files", extra));
     pack();

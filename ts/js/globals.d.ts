@@ -9,12 +9,10 @@ interface DOMStringMap {
   filter?: string;
   height?: string;
   js?: string;
-  lightboxOpen?: string;
   openingPhoto?: string;
   original?: string;
   originals?: string;
   prerendering?: string;
-  privateDialog?: string;
   query?: string;
   ready?: string;
   scheme?: string;
@@ -56,11 +54,6 @@ interface InstallOffer extends Event {
 
 interface WindowEventMap {
   beforeinstallprompt: InstallOffer;
-}
-
-interface Navigator {
-  // Chrome and Edge 158.
-  install?: () => Promise<unknown>;
 }
 
 interface Document {

@@ -1,6 +1,6 @@
 @use "../abstracts/mixins" as *;
 
-html[data-lightbox-open] {
+:root:has(.lightbox[open]) {
   overflow: hidden;
   scrollbar-gutter: stable;
 }
@@ -14,15 +14,6 @@ html[data-opening-photo] {
     inset: 0;
     z-index: 1000;
     background-color: var(--color-bg-backdrop);
-  }
-}
-
-// Registered as lengths so lightbox.mts can read them in px.
-@each $name in safe-top, safe-right, safe-bottom, safe-left, control {
-  @property --#{$name} {
-    syntax: "<length>";
-    inherits: true;
-    initial-value: 0px;
   }
 }
 
@@ -52,12 +43,6 @@ html[data-opening-photo] {
   background: none;
   border: none;
   place-items: center;
-
-  // Without container query units; the dialog covers the viewport.
-  @supports not (width: 1cqw) {
-    --dialog-width: 100vw;
-    --dialog-height: var(--viewport-height);
-  }
 
   &[data-zoomed],
   &[data-magnified] {

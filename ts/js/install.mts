@@ -8,20 +8,17 @@ let offer: InstallOffer | undefined;
 
 const install = async (): Promise<void> => {
   try {
-    await (navigator.install ? navigator.install() : offer?.prompt());
+    await offer?.prompt();
   } catch {
     // The visitor changed their mind.
   }
 };
 
-const isApp = "app" in document.documentElement.dataset;
-box.hidden = isApp || !navigator.install;
-
-// Chrome and Edge before 158, and other browsers based on them.
+// Only in Chrome, Edge and other browsers based on Chromium.
 addEventListener("beforeinstallprompt", (event) => {
   event.preventDefault();
   offer = event;
-  box.hidden = isApp;
+  box.hidden = "app" in document.documentElement.dataset;
 });
 
 addEventListener("appinstalled", () => {

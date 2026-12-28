@@ -45,16 +45,6 @@ $expand-icon: url("data:image/svg+xml,%3Csvg width='24' height='24' xmlns='http:
   }
 }
 
-@mixin popover-panel {
-  inset: auto;
-  margin: 0;
-  padding: 0.25rem;
-  color: var(--color-text);
-  background-color: var(--color-bg);
-  border: var(--border);
-  border-radius: var(--radius);
-}
-
 @mixin small-caps-label {
   font-size: 0.75rem;
   text-transform: uppercase;

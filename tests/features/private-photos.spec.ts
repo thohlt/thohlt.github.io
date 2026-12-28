@@ -357,7 +357,7 @@ test("private photos stand with the public ones of the same place, and older one
   expect(captions[cologne + 1]).toBe("Cologne, Germany, 2026");
   expect(captions[cologne - 1]).not.toMatch(/^Cologne/u);
   expect(captions[0]).toBe("Oslo, Norway, 2026 (private)");
-  expect(captions[captions.length - 1]).toBe("Hanover, Germany, 2019 (private)");
+  expect(captions.at(-1)).toBe("Hanover, Germany, 2019 (private)");
 });
 
 test("filter offers the countries and years of the private photos, also from the address", async ({ page }) => {
@@ -367,7 +367,7 @@ test("filter offers the countries and years of the private photos, also from the
   await expect(page.locator(".gallery > li:not([hidden])")).toHaveCount(1);
   await expect(page.locator("#country-value")).toHaveText("Norway");
   const countries = await page.locator("#country-menu button").evaluateAll((all: HTMLButtonElement[]) => all.slice(1).map(({ value }) => value));
-  expect(countries).toEqual([...countries].sort());
+  expect(countries).toEqual(countries.toSorted());
 
   await filterButton(page, "year").click();
   await expect(page.locator("#year-menu button")).toHaveText(["All years", "2026", "2019"]);
@@ -561,7 +561,7 @@ test("page cannot send anything to another site with a request, an image or a fo
     requests.push(route.request().url());
     return route.abort();
   });
-  // Through the console, because Playwright 1.21 sometimes gets no answer from a page that just blocked a form.
+  // Through the console, because Playwright sometimes gets no answer from a page that just blocked a form.
   const blocked = new Set();
   page.on("console", (message) => message.text().startsWith("blocked ") && blocked.add(message.text()));
   await page.evaluate(() => {
@@ -573,7 +573,7 @@ test("page cannot send anything to another site with a request, an image or a fo
     // Firefox throws an error when it blocks this.
     setTimeout(() => { form.submit(); }, 0);
   });
-  // One for each way. Firefox 98 names another directive for the request.
+  // One for each way.
   await expect.poll(() => blocked.size).toBe(3);
   expect(requests).toEqual([]);
 });
@@ -689,17 +689,6 @@ test("choice of the private photos is still saved after they could not be loaded
   await page.reload();
   await expect(visibility(page)).toHaveText("Private");
   await expect(filterButton(page, "country")).toHaveText("Germany");
-});
-
-test("dragging a finger on the dialog does not move the page", async ({ page }) => {
-  await page.goto(GALLERY);
-  await openButton(page).click();
-  const isStopped = (selector: string): Promise<boolean> => page.locator(selector).evaluate((element) => {
-    const event = Object.assign(new Event("touchmove", { bubbles: true, cancelable: true }), { touches: [{}] });
-    return !element.dispatchEvent(event);
-  });
-  expect(await isStopped("#private-hint")).toBe(true);
-  expect(await isStopped("[aria-labelledby=private-title]")).toBe(true);
 });
 
 const holdBack = async (page: Page, name: string): Promise<() => void> => {

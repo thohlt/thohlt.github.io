@@ -1,12 +1,10 @@
 {% component photo_image(file: string, alt: string, sizes: string, lazy: bool = false, high_priority: bool = false) %}
 {%- set webp = "photography/optimized/" ~ file | replace(from=".JPG", to=".WEBP") -%}
 {%- set source = webp if get_image_metadata(path=webp, allow_missing=true) else "photography/" ~ file -%}
-{#- For Safari before 16.4 and Edge before 121. In one size, because every address makes the gallery longer. AVIF at quality 72 looks like WebP at 70. -#}
-{%- set fallback = resize_image(path=source, width=960, op="fit_width", format="webp", quality=70) -%}
-<picture><source type="image/avif" sizes="{{ sizes }}" srcset="
+<img sizes="{{ sizes }}" srcset="
 {%- for width in [480, 640, 960] -%}
-{%- set avif = resize_image(path=source, width=width, op="fit_width", format="avif", quality=72, speed=6) -%}
-{{ avif.url | safe }} {{ width }}w{% if not loop.last %}, {% endif %}
-{%- endfor -%}
-"><img src="{{ fallback.url | safe }}" width="{{ fallback.width }}" height="{{ fallback.height }}" alt="{{ alt }}"{% if lazy %} loading="lazy"{% endif %}{% if high_priority %} fetchpriority="high"{% endif %} decoding="async"></picture>
+{%- set photo = resize_image(path=source, width=width, op="fit_width", format="avif", quality=72, speed=6) -%}
+{{ photo.url | safe }} {{ width }}w{% if not loop.last %}, {% endif %}
+{%- if loop.last %}" src="{{ photo.url | safe }}" width="{{ photo.width }}" height="{{ photo.height }}"{% endif %}
+{%- endfor %} alt="{{ alt }}"{% if lazy %} loading="lazy"{% endif %}{% if high_priority %} fetchpriority="high"{% endif %} decoding="async">
 {%- endcomponent photo_image %}

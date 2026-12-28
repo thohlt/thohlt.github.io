@@ -30,7 +30,7 @@ try {
   const query = new URLSearchParams(location.search);
   const fromAddress: WantedFilters = {};
   for (const name of names) {
-    const value = query.getAll(name).filter(Boolean).pop();
+    const value = query.getAll(name).findLast(Boolean);
     if (value !== undefined) fromAddress[name] = value;
   }
   const savedFilters = (): WantedFilters => {
@@ -63,6 +63,13 @@ try {
     for (const item of items) item.hidden = !matches(item);
     for (const name of known) document.getElementById(`${name}-value`)?.replaceChildren(wanted[name] ?? "");
   }
+  // Until gallery-filter.mts has loaded, a click only opens and closes a filter.
+  document.addEventListener("click", ({ target, defaultPrevented }) => {
+    const button = target instanceof Element ? target.closest(".filter-button") : null;
+    if (!button || defaultPrevented) return;
+    const isOpen = button.nextElementSibling?.toggleAttribute("hidden") === false;
+    button.setAttribute("aria-expanded", String(isOpen));
+  });
   // Only a choice from before gallery-filter.mts has loaded gets here.
   document.addEventListener("submit", ({ submitter }) => {
     if (!(submitter instanceof HTMLButtonElement) || !submitter.closest(".gallery-filter")) return;

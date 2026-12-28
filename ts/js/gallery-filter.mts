@@ -1,7 +1,7 @@
 import { optionalTextIn } from "./data.mjs";
 import { find, findAll, findAround } from "./elements.mjs";
 import { animateListChange } from "./motion.mjs";
-import { setUpMenu } from "./popover-menu.mjs";
+import { setUpMenu } from "./choice-menu.mjs";
 
 interface Filter {
   element: HTMLElement;
@@ -11,7 +11,6 @@ interface Filter {
   menu: HTMLElement;
 }
 
-const root = document.documentElement;
 const count = find(HTMLElement, ".gallery-count");
 const gallery = find(HTMLElement, ".gallery");
 const SAVED = "photo-filters";
@@ -108,18 +107,7 @@ const forgetPrivateChoices = (): void => {
 };
 
 const setUpFilter = (filter: Filter): void => {
-  // Absolute, so the menu scrolls along with its button: from the page in the top layer, otherwise from the filter.
-  const closeMenu = setUpMenu(filter.button, filter.menu, ({ bottom, left, right }, inTopLayer) => {
-    const origin = (inTopLayer ? root : filter.element).getBoundingClientRect();
-    // Near the right edge of a phone, the menu would reach out of the screen.
-    const isOnTheRight = left > root.clientWidth / 2;
-    return {
-      position: "absolute",
-      insetBlockStart: `${bottom - origin.top}px`,
-      insetInlineStart: isOnTheRight ? "auto" : `${left - origin.left}px`,
-      insetInlineEnd: isOnTheRight ? `${origin.right - right}px` : "auto",
-    };
-  });
+  const closeMenu = setUpMenu(filter.button, filter.menu);
   filter.menu.addEventListener("click", (event) => {
     const choice = findAround(HTMLButtonElement, event, "button");
     if (!choice) return;
@@ -155,7 +143,7 @@ const updateChoices = (filter: Filter): void => {
   const added = [...values].map((value) => createChoice(filter, value));
   // Moving the choices of an open menu would drop its focus.
   if (all && (added.length > 0 || kept.length < choices.length)) {
-    filter.menu.replaceChildren(all, ...[...kept, ...added].sort(compareChoices(filter)));
+    filter.menu.replaceChildren(all, ...[...kept, ...added].toSorted(compareChoices(filter)));
   }
   // With one choice there is nothing to choose.
   filter.element.hidden = kept.length + added.length < 2;

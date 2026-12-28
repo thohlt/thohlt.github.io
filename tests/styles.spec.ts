@@ -18,7 +18,7 @@ const elementsStyledBy = (page: Page, text: string): Promise<string[]> => page.e
     ...rule instanceof CSSGroupingRule || rule instanceof CSSStyleRule ? selectors(rule.cssRules) : [],
   ]);
   return selectors(sheet.cssRules)
-    .map((selector) => selector.replaceAll(/::[\w-]+|:(?:hover|focus-visible|active|popover-open)/gu, ""))
+    .map((selector) => selector.replaceAll(/::[\w-]+|:(?:hover|focus-visible|active)/gu, ""))
     .filter((selector) => CSS.supports(`selector(${selector})`) && document.querySelector(selector) !== null);
 }, text);
 

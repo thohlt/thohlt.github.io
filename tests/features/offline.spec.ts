@@ -17,7 +17,7 @@ interface Site {
 
 const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".woff2": "font/woff2", ".webp": "image/webp", ".WEBP": "image/webp", ".avif": "image/avif", ".png": "image/png", ".svg": "image/svg+xml" };
 
-// Its own server, because old browsers cannot take a page with a service worker offline or replace its files.
+// Its own server, because Playwright cannot take a service worker offline or replace its files in every browser.
 const test = base.extend<{ site: Site }>({
   usesServiceWorker: true,
   site: async ({}, use) => {
@@ -51,10 +51,6 @@ const test = base.extend<{ site: Site }>({
     await goDown();
   },
   baseURL: async ({ site }, use) => use(site.url),
-});
-
-test.beforeEach(({ browser, browserName }) => {
-  test.skip(browserName === "firefox" && Number.parseInt(browser.version(), 10) < 100, "in Playwright, this Firefox starts service workers but never uses them");
 });
 
 const storedFiles = (page: Page): Promise<string[]> => page.evaluate(async () => {
@@ -161,7 +157,7 @@ test("the list of stored pages stays if the visitor stops the missing page from 
   await expect(page.locator("#stored-pages a")).toHaveText(["Uses"]);
   await site.comeBack();
   site.unanswered = POST;
-  // By message and from a timer, because Playwright gets no answer from Safari 15.4 once a page starts to load.
+  // By message and from a timer, because Playwright gets no answer from older versions of Safari once a page starts to load.
   const message = page.waitForEvent("console", { predicate: (entry) => entry.text().startsWith("list: ") });
   await page.evaluate(() => {
     setTimeout(() => {
@@ -310,7 +306,7 @@ test.describe("as an app", () => {
 
   test("a new version of the site replaces what is stored @desktop", async ({ page, site }) => {
     await openApp(page);
-    const [outdated = ""] = (await storedFiles(page)).filter((file) => file.startsWith("/js/install.mjs"));
+    const outdated = (await storedFiles(page)).find((file) => file.startsWith("/js/install.mjs")) ?? "";
     site.replaced.set("/app/", "<!DOCTYPE html><title>New</title><h1>New version</h1>");
     site.replaced.set("/version.txt", "2");
     await page.goto("/uses/");
@@ -359,18 +355,6 @@ test.describe("as an app", () => {
     await photoButton(page).click();
     await expect(photoStatus(page)).toHaveText(/^All/u, { timeout: 30_000 });
     expect(await photoCount()).toBe(Number(/\d+/u.exec(await photoStatus(page).innerText())?.[0]));
-  });
-
-  test("browsers without AVIF get photos they can show @desktop", async ({ page, site }) => {
-    for (const path of ["/", "/photos/"]) {
-      const [, avif = ""] = /(\/processed_images\/\S+) 480w/u.exec(await readFile(`${PUBLIC}${path}index.html`, "utf8")) ?? [];
-      site.replaced.set(avif, "not an image");
-    }
-    await openApp(page);
-    const kept = await page.evaluate(async () => (await (await caches.open("kept-1")).keys()).map(({ url }) => url));
-    const photos = kept.filter((url) => url.includes("/processed_images/"));
-    expect(photos.length).toBeGreaterThan(0);
-    expect(photos.filter((url) => !url.endsWith(".webp"))).toEqual([]);
   });
 
   test("says when photos cannot be loaded, and goes on at the next start @desktop", async ({ page, site }) => {

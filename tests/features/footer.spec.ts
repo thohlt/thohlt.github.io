@@ -43,7 +43,7 @@ for (const width of WIDTHS) {
     await page.goto("/uses/");
     const { points, width: screen } = await measure(page);
     const { top: footer } = await box(page.locator(".site-footer"));
-    const [start, end] = [defined(points[0]), defined(points[points.length - 1])];
+    const [start, end] = [defined(points[0]), defined(points.at(-1))];
     expect(start.x).toBeCloseTo(0, 0);
     expect(end.x).toBeCloseTo(screen, 0);
     expect(Math.abs(start.y - footer)).toBeLessThan(1);

@@ -55,8 +55,7 @@ let latestRequest = 0;
 let swipeStart: (Point & { shift?: number | undefined }) | null = null;
 let originalDownload = new AbortController();
 
-// Safari 15 on an iPad reports less than 1 while the window changes its size.
-const pinchZoom = (): number => Math.max(window.visualViewport?.scale ?? 1, 1);
+const pinchZoom = (): number => window.visualViewport?.scale ?? 1;
 const visibleLinks = (): HTMLAnchorElement[] => findAll(HTMLAnchorElement, ".gallery > :not([hidden]) > a, .post-image");
 const thumbnailIn = (link: HTMLAnchorElement): HTMLImageElement => find(HTMLImageElement, "img", link);
 const shownImage = (): HTMLImageElement => find(HTMLImageElement, "img", figure);
@@ -158,10 +157,9 @@ const updateDetails = (index: number, link: HTMLAnchorElement): void => {
   resetOriginal();
   position.textContent = `${index + 1} of ${links.length}`;
   updateCaption(link);
-  // Read first: older browsers drop the focus as soon as the button is disabled.
-  const focused = document.activeElement;
   previousButton.disabled = index === 0;
   nextButton.disabled = index === links.length - 1;
+  const focused = document.activeElement;
   if (focused instanceof HTMLButtonElement && focused.disabled) closeButton.focus();
 };
 
@@ -362,7 +360,6 @@ const openDialog = (link: HTMLAnchorElement): void => {
   // The page is still covered then, and a fade would uncover it.
   const isLinked = dialog.toggleAttribute("data-opened-by-link", root.hasAttribute("data-opening-photo"));
   dialog.showModal();
-  root.dataset.lightboxOpen = "";
   placeControls();
   if (!isLinked) growFrom(thumbnailBox(link));
   resetZoom();
@@ -412,13 +409,7 @@ const show = async (index: number): Promise<void> => {
   if (request === latestRequest) await enlargePrivate(link);
 };
 
-// Without @property (before Firefox 128) lengths come back as written, not in px.
-const lengthOf = (style: CSSStyleDeclaration, name: string): number => {
-  const value = style.getPropertyValue(name).trim();
-  const rem = value.endsWith("rem") ? Number.parseFloat(getComputedStyle(root).fontSize) : 1;
-  const length = Number.parseFloat(value) * rem;
-  return Number.isNaN(length) ? 0 : length;
-};
+const lengthOf = (style: CSSStyleDeclaration, name: string): number => Number.parseFloat(style.getPropertyValue(name));
 
 // Decided for the widest photo, so the buttons stay put while paging.
 const placeControls = (): void => {
@@ -426,11 +417,13 @@ const placeControls = (): void => {
   const widest = Math.max(...links.map((link) => Number(link.dataset.width) / Number(link.dataset.height)));
   const maxWidth = zoomButton ? Math.max(...links.map((link) => Number(link.dataset.width))) : Infinity;
   const style = getComputedStyle(dialog);
+  // The button is as large as the others, plus the safe area.
+  const control = closeButton.offsetHeight - lengthOf(style, "--safe-top");
   const inset = Math.max(lengthOf(style, "--safe-left"), lengthOf(style, "--safe-right"));
   const { clientWidth: width, clientHeight: height } = dialog;
   const room = (width - Math.min(width, height * widest, maxWidth)) / 2 - inset;
   dialog.style.setProperty("--widest", String(widest));
-  dialog.dataset.controls = links.length === 1 || room >= lengthOf(style, "--control") ? "side" : "below";
+  dialog.dataset.controls = links.length === 1 || room >= control ? "side" : "below";
 };
 
 // The focus returns to the photo later, which would move the page under it if it were not in view.
@@ -575,7 +568,6 @@ dialog.addEventListener("cancel", (event) => {
 
 dialog.addEventListener("close", () => {
   latestRequest += 1;
-  delete root.dataset.lightboxOpen;
   delete dialog.dataset.closing;
   resetOriginal();
   stopAnimations(shownImage());

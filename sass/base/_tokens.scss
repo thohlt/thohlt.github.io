@@ -1,44 +1,32 @@
-@use "sass:list";
-
-// Without light-dark() (before Chrome 123, Firefox 120, Safari 17.5) the
-// fallback below picks the same values.
-$colors: (
-  text: (#3a3a3a, #e5e5e5),
-  text-muted: (#5f5f5f, #b5b5b5),
-  link: (#2a62a3, #8ec5ff),
-  bg: (#f4f4f2, #262626),
-  bg-hover: (#e4e4e0, #404040),
-  bg-footer: (#e9e9e6, #1f1f1f),
-  bg-backdrop: (rgb(244 244 242 / 90%), rgb(38 38 38 / 90%)),
-  bg-code: (#fafaf8, #404040),
-  right: (#24682e, #8fd694),
-  wrong: (#b3261e, #ffa59d),
-  border: (#858585, #737373),
-  border-code: (#d4d4d0, transparent),
-  line: (#d4d4d0, #4a4a4a),
-  highlight: (rgb(42 98 163 / 16%), rgb(142 197 255 / 25%)),
-  mark-yellow: (#f6e281, #645410),
-  mark-orange: (#ffc898, #7f4413),
-  mark-red: (#ffb9b6, #833032),
-  mark-pink: (#febfdc, #7f335b),
-  mark-purple: (#dbc6fa, #603f88),
-  mark-blue: (#b4d8ff, #245282),
-  mark-teal: (#9febea, #0a5b5f),
-  mark-green: (#b1edb2, #2b5c34),
-  print: (#fdfdfb, #dcdcd7),
-  print-text: (#3a3a3a, #3a3a3a),
-  tape: (rgb(222 214 180 / 75%), rgb(150 143 115 / 75%)),
-  shadow: (rgb(0 0 0 / 15%), rgb(0 0 0 / 50%)),
-);
-
-@mixin colors($index) {
-  @each $name, $values in $colors {
-    --color-#{$name}: #{list.nth($values, $index)};
-  }
-}
-
 :root {
   color-scheme: light dark;
+
+  --color-text: light-dark(#3a3a3a, #e5e5e5);
+  --color-text-muted: light-dark(#5f5f5f, #b5b5b5);
+  --color-link: light-dark(#2a62a3, #8ec5ff);
+  --color-bg: light-dark(#f4f4f2, #262626);
+  --color-bg-hover: light-dark(#e4e4e0, #404040);
+  --color-bg-footer: light-dark(#e9e9e6, #1f1f1f);
+  --color-bg-backdrop: light-dark(rgb(244 244 242 / 90%), rgb(38 38 38 / 90%));
+  --color-bg-code: light-dark(#fafaf8, #404040);
+  --color-right: light-dark(#24682e, #8fd694);
+  --color-wrong: light-dark(#b3261e, #ffa59d);
+  --color-border: light-dark(#858585, #737373);
+  --color-border-code: light-dark(#d4d4d0, transparent);
+  --color-line: light-dark(#d4d4d0, #4a4a4a);
+  --color-highlight: light-dark(rgb(42 98 163 / 16%), rgb(142 197 255 / 25%));
+  --color-mark-yellow: light-dark(#f6e281, #645410);
+  --color-mark-orange: light-dark(#ffc898, #7f4413);
+  --color-mark-red: light-dark(#ffb9b6, #833032);
+  --color-mark-pink: light-dark(#febfdc, #7f335b);
+  --color-mark-purple: light-dark(#dbc6fa, #603f88);
+  --color-mark-blue: light-dark(#b4d8ff, #245282);
+  --color-mark-teal: light-dark(#9febea, #0a5b5f);
+  --color-mark-green: light-dark(#b1edb2, #2b5c34);
+  --color-print: light-dark(#fdfdfb, #dcdcd7);
+  --color-print-text: #3a3a3a;
+  --color-tape: light-dark(rgb(222 214 180 / 75%), rgb(150 143 115 / 75%));
+  --color-shadow: light-dark(rgb(0 0 0 / 15%), rgb(0 0 0 / 50%));
 
   --font-sans: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible Next Fallback", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Menlo, Consolas, monospace;
@@ -55,48 +43,12 @@ $colors: (
   --column-width: min(100% - 2 * var(--gutter), var(--content-width));
   --column-start: calc((100% - var(--column-width)) / 2);
   --gallery-max: 1440px;
-  --viewport-height: 100vh;
 
   // Off at once, with a long and soft landing: they may take longer than "ease-out" and still feel faster.
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-move: cubic-bezier(0.32, 0.72, 0, 1); // Large things and long ways.
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1); // Swings a little past its end.
   --ease-pen: cubic-bezier(0.4, 0, 0.3, 1);
-}
-
-@supports (height: 1dvh) {
-  :root {
-    --viewport-height: 100dvh;
-  }
-}
-
-@supports (color: light-dark(#000, #fff)) {
-  :root {
-    @each $name, $values in $colors {
-      --color-#{$name}: light-dark(#{list.nth($values, 1)}, #{list.nth($values, 2)});
-    }
-  }
-}
-
-// ::backdrop gets its own copy (no inheritance before Chrome 122). Screen only, so print wins.
-@supports not (color: light-dark(#000, #fff)) {
-  @each $scope in "", " ::backdrop" {
-    :root#{$scope} {
-      @include colors(1);
-    }
-
-    @media screen and (prefers-color-scheme: dark) {
-      :root:not([data-theme="light"])#{$scope} {
-        @include colors(2);
-      }
-    }
-
-    @media screen {
-      :root[data-theme="dark"]#{$scope} {
-        @include colors(2);
-      }
-    }
-  }
 }
 
 :root[data-theme="light"] {

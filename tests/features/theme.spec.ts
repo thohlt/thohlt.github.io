@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { POST, animationsDone, box, expect, styleOf, test, withoutAnchors } from "../helpers.ts";
+import { POST, animationsDone, box, expect, styleOf, test } from "../helpers.ts";
 
 const button = (page: Page): Locator => page.locator(".theme-button");
 const menu = (page: Page): Locator => page.locator("#theme-menu");
@@ -14,8 +14,6 @@ const choose = async (page: Page, theme: string): Promise<void> => {
   await choice(page, theme).click();
   await expect(choice(page, theme)).toHaveAttribute("aria-pressed", "true");
 };
-
-const withoutPopover = (): void => { Reflect.deleteProperty(HTMLElement.prototype, "popover"); };
 
 const expectMenuBelowButton = async (page: Page): Promise<void> => {
   await animationsDone(page);
@@ -32,15 +30,6 @@ test("menu opens right below its button, only as tall as its entries", async ({ 
   await expectMenuBelowButton(page);
 });
 
-test("menu is placed by JavaScript without CSS anchor positioning", async ({ page }) => {
-  await page.addInitScript(withoutAnchors);
-  await page.goto("/");
-  await button(page).click();
-  await expect(menu(page)).toBeVisible();
-  expect(await menu(page).evaluate(({ style }) => style.insetBlockStart)).toMatch(/px$/u);
-  await expectMenuBelowButton(page);
-});
-
 test("menu stays on the screen when its button is partly scrolled away @phone", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/");
@@ -51,27 +40,24 @@ test("menu stays on the screen when its button is partly scrolled away @phone", 
   expect(right).toBeLessThanOrEqual(320);
 });
 
-test("menu works without the popover API", async ({ page }) => {
-  await page.addInitScript(withoutPopover);
-  await page.addInitScript(withoutAnchors);
+test("button says whether the menu is open, and a click beside the menu closes it", async ({ page }) => {
   await page.goto("/");
-  await menu(page).evaluate((element) => { element.removeAttribute("popover"); });
-  await page.addStyleTag({ content: ".theme-menu:not([data-open]) { display: none } .theme-menu { position: fixed }" });
-
   await expect(button(page)).toHaveAttribute("aria-expanded", "false");
   await button(page).click();
   await expect(button(page)).toHaveAttribute("aria-expanded", "true");
-  await expect(choice(page, "system")).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(menu(page)).toBeHidden();
-  await expect(button(page)).toBeFocused();
-
-  await button(page).click();
   await page.locator("h1").click();
   await expect(menu(page)).toBeHidden();
+  await expect(button(page)).toHaveAttribute("aria-expanded", "false");
+});
 
-  await choose(page, "dark");
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+test("a tap on empty space closes the menu, but scrolling does not", async ({ page }) => {
+  await page.goto("/");
+  await button(page).click();
+  // On an iPhone, no click follows.
+  const end = (type: string): Promise<void> => page.locator("body").evaluate((body, name) => { body.dispatchEvent(new PointerEvent(name, { bubbles: true })); }, type);
+  await end("pointercancel");
+  await expect(menu(page)).toBeVisible();
+  await end("pointerup");
   await expect(menu(page)).toBeHidden();
 });
 

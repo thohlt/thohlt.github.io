@@ -79,11 +79,8 @@ const cacheThenUpdate: Strategy = async (event, key) => {
   return (await stored(key)) ?? update;
 };
 
-// A page like templates/internal/alias.html, because Safari 15.4 loses the part after the # in a redirect from here.
-const toGallery: Strategy = () => Promise.resolve(new Response(
-  `<!doctype html><title>This page has moved</title><script>location.replace("${GALLERY}" + location.search + location.hash);</script>`,
-  { headers: { "content-type": "text/html; charset=utf-8" } },
-));
+// The browser keeps the part after the #.
+const toGallery: Strategy = ({ request }) => Promise.resolve(Response.redirect(GALLERY + new URL(request.url).search));
 
 const networkOnly: Strategy = (event) => fetch(event.request);
 
@@ -145,22 +142,8 @@ const matchesOf = (text: string, pattern: RegExp): string[] => [...text.matchAll
 // Scripts, styles, fonts, the search index and images of posts.
 const filesOf = (html: string): string[] => matchesOf(html, /(?:src=|href=|url\()"(\/(?!processed_images\/)[^"]+\.(?:mjs|css|woff2|json|webp)(?:\?[^"]*)?)"/gu);
 
-const canShow = async (image: string): Promise<boolean> => {
-  try {
-    await createImageBitmap(await (await download(image)).blob());
-    return true;
-  } catch {
-    return false;
-  }
-};
-
-// The smallest size, or the only one for browsers without AVIF.
-const previewsOf = async (html: string): Promise<string[]> => {
-  const previews = matchesOf(html, /(\/processed_images\/\S+) 480w/gu);
-  const [sample] = previews;
-  if (sample === undefined || await canShow(sample)) return previews;
-  return matchesOf(html, /src="(\/processed_images\/[^"]+)"/gu);
-};
+// The smallest size of each photo.
+const previewsOf = (html: string): string[] => matchesOf(html, /(\/processed_images\/\S+) 480w/gu);
 
 const removeOthers = async (cache: Cache, paths: Set<string>): Promise<void> => {
   const others = (await pathsIn(cache)).filter((path) => !paths.has(path));
@@ -183,7 +166,7 @@ const keepPages = async (paths: string[]): Promise<Set<string>> => {
     contents.push(await page.text());
   });
   const html = contents.join("\n");
-  const files = new Set([...filesOf(html), ...await previewsOf(html)]);
+  const files = new Set([...filesOf(html), ...previewsOf(html)]);
   // Photos do not change, so a new version of the site costs little.
   const isMissing = (file: string): boolean => !(file.startsWith("/processed_images/") && known.has(file));
   await forEach([...files].filter(isMissing), async (file) => keep(file, await download(file)));
@@ -270,9 +253,8 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
-  const enablePreload = "navigationPreload" in self.registration ? self.registration.navigationPreload.enable() : undefined;
   const deleteOldCaches = caches.keys().then((names) => Promise.all(names.filter((name) => !NEWEST_FIRST.includes(name)).map((name) => caches.delete(name))));
-  event.waitUntil(Promise.all([enablePreload, deleteOldCaches, moveGallery()]));
+  event.waitUntil(Promise.all([self.registration.navigationPreload.enable(), deleteOldCaches, moveGallery()]));
 });
 
 self.addEventListener("fetch", (event) => {

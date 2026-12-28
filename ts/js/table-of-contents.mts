@@ -1,6 +1,6 @@
 import { find, findAll, findAround } from "./elements.mjs";
 
-const SIDEBAR_QUERY = "(min-width: 1124px)";
+const SIDEBAR_QUERY = "(width >= 1124px)";
 const READING_LINE = 0.25;
 
 const toc = find(HTMLElement, ".toc");
@@ -100,7 +100,7 @@ const readingLine = (): number => {
   return Math.max(innerHeight * READING_LINE, scrollMargin + 1, innerHeight - scrollLeft);
 };
 
-const lastLinkAbove = (line: number): HTMLAnchorElement | undefined => links.filter((_, index) => (headings[index]?.getBoundingClientRect().top ?? Infinity) <= line).pop();
+const lastLinkAbove = (line: number): HTMLAnchorElement | undefined => links.findLast((_, index) => (headings[index]?.getBoundingClientRect().top ?? Infinity) <= line);
 
 const markSectionBeingRead = (): void => {
   if (picked && scrollY !== picked.scrollY) picked = undefined;

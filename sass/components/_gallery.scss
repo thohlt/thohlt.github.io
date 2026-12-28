@@ -17,7 +17,6 @@
 }
 
 .filter {
-  position: relative;
   display: flex;
   align-items: center;
   gap: 0.25rem;
@@ -25,6 +24,10 @@
   &[hidden] {
     display: none;
   }
+}
+
+.filter-field {
+  position: relative;
 }
 
 .filter-button {
@@ -47,19 +50,14 @@
     transition-timing-function: var(--ease-out);
   }
 
-  &[data-active] .icon {
+  &[aria-expanded="true"] .icon {
     --tilt: -90deg;
   }
 }
 
-// Without anchor positioning, gallery-filter.mts sets the insets.
 .filter-menu {
-  inline-size: max-content;
+  inset-inline-start: 0;
   border-start-start-radius: 0;
-  inset-block-start: anchor(bottom);
-  inset-inline-start: anchor(left);
-  // Near the right edge of a phone, the menu would reach out of the screen.
-  position-try-fallbacks: flip-inline;
 }
 
 .gallery-note {
@@ -75,7 +73,7 @@
 }
 
 // On phones, each filter is a field with its name above it, two in a row.
-@media not all and (min-width: $filter-row) {
+@media (width < $filter-row) {
   .gallery-filter {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -97,6 +95,7 @@
 
   .filter-button {
     justify-content: space-between;
+    inline-size: 100%;
     min-block-size: 2.75rem;
     padding-inline: 0.75rem 0.5rem;
 
@@ -105,6 +104,13 @@
       text-overflow: ellipsis;
       white-space: nowrap;
     }
+  }
+
+  // In the right column, it would reach out of the screen.
+  .filter:nth-child(even of :not([hidden])) .filter-menu {
+    inset-inline: auto 0;
+    border-start-start-radius: var(--radius);
+    border-start-end-radius: 0;
   }
 
   // A filter without another beside it takes the whole width.
@@ -210,11 +216,6 @@
         filter: brightness(0.7);
       }
     }
-  }
-
-  // The photo fills the link, not this element around it.
-  picture {
-    display: contents;
   }
 
   img {

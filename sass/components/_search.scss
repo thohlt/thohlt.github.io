@@ -23,7 +23,7 @@
 
 // Opened with a query: keeps the footer below the fold, so the results do not push it down.
 :root[data-query] .search {
-  min-block-size: var(--viewport-height);
+  min-block-size: 100dvh;
 }
 
 .search-hint,

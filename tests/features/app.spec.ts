@@ -15,6 +15,10 @@ const scrollDown = async (page: Page): Promise<void> => {
   await page.evaluate(() => { scrollTo(0, 600); });
   await expect.poll(() => scrolled(page)).toBeGreaterThan(300);
 };
+// What Chromium does. The answer is whether the page stops the browser from showing its own banner.
+const offerInstallation = (page: Page): Promise<boolean> => page.evaluate(() => !dispatchEvent(Object.assign(new Event("beforeinstallprompt", { cancelable: true }), {
+  prompt: () => { document.title = "asked"; return Promise.reject(new Error("canceled")); },
+})));
 
 test.describe("in a browser", () => {
   for (const javaScriptEnabled of [true, false]) {
@@ -28,26 +32,15 @@ test.describe("in a browser", () => {
   }
 
   test("the page about the app offers the installation if the browser can start it", async ({ page }) => {
-    await page.addInitScript(() => { Navigator.prototype.install = (): Promise<void> => { document.title = "installing"; return Promise.resolve(); }; });
-    await page.goto("/app/");
-    await page.locator("#install button").click();
-    await expect(page).toHaveTitle("installing");
-    await page.evaluate(() => { dispatchEvent(new Event("appinstalled")); });
-    await expect(page.locator("#install [role=status]")).toContainText("Installed");
-  });
-
-  test("older Chromium browsers offer the installation, too", async ({ page }) => {
-    await page.addInitScript(() => { Reflect.deleteProperty(Navigator.prototype, "install"); });
     await page.goto("/app/");
     const button = page.locator("#install button");
     await expect(page.locator("#install")).toBeHidden();
-    const isBannerStopped = await page.evaluate(() => !dispatchEvent(Object.assign(new Event("beforeinstallprompt", { cancelable: true }), {
-      prompt: () => { document.title = "asked"; return Promise.reject(new Error("canceled")); },
-    })));
-    expect(isBannerStopped).toBe(true);
+    expect(await offerInstallation(page)).toBe(true);
     await button.click();
     await expect(page).toHaveTitle("asked");
     await expect(button).toBeVisible();
+    await page.evaluate(() => { dispatchEvent(new Event("appinstalled")); });
+    await expect(page.locator("#install [role=status]")).toContainText("Installed");
   });
 });
 
@@ -170,19 +163,17 @@ test.describe("as an app", () => {
     await expect(page).toHaveURL(`${baseURL ?? ""}/`);
   });
 
-  for (const hasNavigation of [true, false]) {
-    test(`the home tab goes back instead of adding a page ${hasNavigation ? "with" : "without"} the Navigation API @phone`, async ({ page, baseURL }) => {
-      if (!hasNavigation) await page.addInitScript(() => { Reflect.deleteProperty(window, "navigation"); });
-      await page.setViewportSize(PHONE);
-      await page.goto("/");
-      await tab(page, "/uses/").click();
-      await expect(page).toHaveURL(/\/uses\/$/u);
-      await tab(page, "/").click();
-      await expect(page).toHaveURL(`${baseURL ?? ""}/`);
-      await page.goForward();
-      await expect(page).toHaveURL(/\/uses\/$/u);
-    });
-  }
+  test("the home tab goes back instead of adding a page @phone", async ({ page, baseURL }) => {
+    await page.setViewportSize(PHONE);
+    await page.goto("/");
+    test.skip(!(await page.evaluate(() => "navigation" in window)), "adds a page in this browser");
+    await tab(page, "/uses/").click();
+    await expect(page).toHaveURL(/\/uses\/$/u);
+    await tab(page, "/").click();
+    await expect(page).toHaveURL(`${baseURL ?? ""}/`);
+    await page.goForward();
+    await expect(page).toHaveURL(/\/uses\/$/u);
+  });
 
   test("the home tab leads home if the app opened elsewhere @phone", async ({ page, baseURL }) => {
     await page.setViewportSize(PHONE);
@@ -244,8 +235,8 @@ test.describe("as an app", () => {
   });
 
   test("the page about the app does not offer to install it again", async ({ page }) => {
-    await page.addInitScript(() => { Navigator.prototype.install = (): Promise<void> => Promise.resolve(); });
     await page.goto("/app/");
+    await offerInstallation(page);
     await expect(page.locator("#offline-photos")).toBeVisible();
     await expect(page.locator("#install")).toBeHidden();
   });

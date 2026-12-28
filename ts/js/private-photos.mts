@@ -39,7 +39,6 @@ const successText = (count: number): string => {
   return `The key works. ${count === 1 ? "One private photo is" : `${count} private photos are`} now among the others.`;
 };
 
-const root = document.documentElement;
 const gallery = find(HTMLElement, ".gallery");
 const openButton = find(HTMLElement, "#enter-key");
 const savedButton = find(HTMLElement, "#saved-key");
@@ -349,8 +348,7 @@ const showSuccess = (): void => {
 
 const unlockFromForm = async (event: SubmitEvent): Promise<void> => {
   event.preventDefault();
-  // Safari 15.4 submits with Enter although the button is disabled.
-  if (submitButton.disabled || form.hasAttribute("aria-busy")) return;
+  if (form.hasAttribute("aria-busy")) return;
   if ("done" in form.dataset) {
     dialog.close();
     return;
@@ -397,19 +395,12 @@ const unlockWithSavedKey = async (): Promise<void> => {
 
 const setUpDialog = (element: HTMLDialogElement, button: HTMLElement): void => {
   button.addEventListener("click", () => {
-    root.dataset.privateDialog = "";
     element.returnValue = "";
     element.showModal();
   });
-  element.addEventListener("close", () => { delete root.dataset.privateDialog; });
   element.addEventListener("click", (event) => {
     if (event.target === element || findAround(HTMLElement, event, ".private-close")) element.close();
   });
-  // Safari 15 scrolls the page behind a dialog although its overflow is hidden.
-  element.addEventListener("touchmove", (event) => {
-    const needsScrolling = element.scrollHeight > element.clientHeight;
-    if (event.touches.length === 1 && !needsScrolling) event.preventDefault();
-  }, { passive: false });
 };
 
 setUpDialog(dialog, openButton);
@@ -423,9 +414,5 @@ savedDialog.addEventListener("close", () => {
 });
 form.addEventListener("submit", (event) => { void unlockFromForm(event); });
 input.addEventListener("input", checkInput);
-// Safari 15.4 keeps the dialog open while the focus is in the text field.
-input.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") dialog.close();
-});
 dialog.dataset.ready = "";
 void unlockWithSavedKey();

@@ -37,13 +37,13 @@
   }
 }
 
-@media (min-width: 64em) {
+@media (width >= 64em) {
   .site-footer {
     --steepness: 0.085;
   }
 }
 
-@media (min-width: 120em) {
+@media (width >= 120em) {
   .site-footer {
     --steepness: 0.06;
   }
