@@ -1,12 +1,11 @@
 import playwright from "eslint-plugin-playwright";
 import { defineConfig } from "oxlint";
+import { EXCEPTIONS } from "./baseline.ts";
 
 const LOOKUPS = ["querySelector", "querySelectorAll", "closest"];
 
 export default defineConfig({
   options: { typeAware: true, denyWarnings: true, reportUnusedDisableDirectives: "error" },
-  // For compat/compat.
-  settings: { browserslistOpts: { config: false }, browsers: ["chrome >= 90", "edge >= 90", "firefox >= 98", "safari >= 15.4", "ios_saf >= 15.4"] },
   ignorePatterns: ["comparison", "report"],
   // Every rule there is, also new ones, except those turned off below.
   plugins: ["eslint", "typescript", "oxc", "import", "promise", "unicorn"],
@@ -47,12 +46,6 @@ export default defineConfig({
     "typescript/prefer-readonly-parameter-types": "off",
     // Another promise around a promise changes where its errors arrive.
     "typescript/promise-function-async": "off",
-    // They want methods that supported browsers lack.
-    "unicorn/no-array-reverse": "off",
-    "unicorn/no-array-sort": "off",
-    "unicorn/prefer-at": "off",
-    "unicorn/prefer-array-find": "off",
-
     // No loophole in the types, only another style.
     "capitalized-comments": "off",
     "func-name-matching": "off",
@@ -124,9 +117,9 @@ export default defineConfig({
   overrides: [
     {
       files: ["**/ts/**"],
-      jsPlugins: ["eslint-plugin-compat"],
+      jsPlugins: ["eslint-plugin-baseline-js"],
       rules: {
-        "compat/compat": "error",
+        "baseline-js/use-baseline": ["error", { available: "widely", ignoreFeatures: EXCEPTIONS, includeWebApis: { preset: "auto" }, includeJsBuiltins: { preset: "auto" } }],
         "no-console": "error",
         "no-restricted-properties": ["error", ...["innerHTML", "outerHTML", "insertAdjacentHTML"].map((property) => ({ property, message: "Build nodes instead: this can run injected code." }))],
       },
