@@ -216,6 +216,15 @@ test("opens although the large photo cannot be loaded", async ({ page }) => {
   await expect(viewer(page)).toBeHidden();
 });
 
+test("arrow keys work after opening a link to a photo", async ({ page }) => {
+  await page.goto(GALLERY);
+  const id = await attributeOf(photos(page).first(), "id");
+  await page.goto(`${GALLERY}?linked#${id}`);
+  await animationsDone(page);
+  await page.keyboard.press("ArrowRight");
+  await expect(position(page)).toHaveText(/^2 of /u);
+});
+
 test("opens a linked photo, also when the address changes", async ({ page }) => {
   await page.goto(GALLERY);
   const ids = await photos(page).evaluateAll((all) => all.map(({ id }) => id));

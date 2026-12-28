@@ -553,8 +553,9 @@ const SCROLL_STEPS: Record<string, [number, number]> = { ArrowLeft: [-80, 0], Ar
 // The controls of a player have their own keys and gestures.
 const isInPlayer = ({ target }: Event): boolean => target instanceof HTMLVideoElement;
 
-dialog.addEventListener("keydown", (event) => {
-  if (isInPlayer(event)) return;
+// On the whole page, because after a link to a photo, the browser moves the focus out of the open viewer.
+document.addEventListener("keydown", (event) => {
+  if (!dialog.open || isInPlayer(event)) return;
   const step = SCROLL_STEPS[event.key];
   if (isMagnified() && step) {
     event.preventDefault();
