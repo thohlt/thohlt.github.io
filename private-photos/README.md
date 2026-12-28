@@ -14,6 +14,8 @@ Put them into folders by year and place, in `private-photos` in your home folder
 ~/private-photos/photos/2026/Oslo, Norway/DSC01234.JPG
 ```
 
+Only new photos are made smaller, encrypted and uploaded. The script recognizes the others by their content (SHA-256), so you can also rename or move them. After an interruption, publish again, and it goes on where it stopped.
+
 To take a photo offline, delete it there and publish again.
 
 Your file is published too, encrypted and unchanged, behind the link "Original" in the viewer. People with a key also get what the camera or phone wrote into it, which can be the exact place. The smaller versions have none of that.
@@ -30,20 +32,20 @@ The originals are in the [release](https://docs.github.com/en/repositories/relea
 ./private-photos/manage.sh list
 ```
 
-- After `remove`, every original gets a new secret and is uploaded again. Until that is done, the link "Original" does not work for the others.
+- After `remove`, every file gets a new secret and is uploaded again. Until the originals are there, the link "Original" does not work for the others.
 - Each command waits until the website shows the change. Someone is removed only when it says "Done".
 - Give everyone a key of their own, so you can remove one person later. Send it in an encrypted messenger such as Signal.
 - They paste it on the photos page behind the padlock. The browser remembers it until they remove it there.
 - Whoever has the key has the access. If one gets into the wrong hands, remove the person and add them again.
-- Use only one computer for this, and keep a copy of `~/private-photos` in a safe place. It has all keys: without `people.json`, everyone needs a new one, and without `originals.json`, all originals are uploaded again.
+- Use only one computer for this, and keep a copy of `~/private-photos` in a safe place. It has all keys: without `people.json`, everyone needs a new one, and without `originals.json` and `website.json`, everything is encrypted and uploaded again. The folder `smaller` has the smaller versions and can be made again.
 
 ## What it protects against
 
-- Anyone can download the encrypted files, but not open them. They see how many photos and people there are and the rough size of each photo, but no names, places or years.
+- Anyone can download the encrypted files, but not open them. They see how many photos and people there are, the rough size of each photo and which ones were published together, but no names, places or years.
 - Each photo has a random secret of its own. It is encrypted with AES-256 and then signed with HMAC-SHA-512, so nobody can change it unnoticed. The list of photos has the secrets of the photos, and its own secret is encrypted for each person with their key (HKDF with SHA-512). A key has 512 random bits, so nobody can guess one.
 - `manage.sh` leaves the encryption to OpenSSL and never passes it a key as an option, because other users of the computer could see that.
 - Quantum computers do not help to open the files: they threaten public-key methods such as RSA and elliptic curves, and there is none here. AES-256 and SHA-512 are among the methods that the NSA approves against them (CNSA 2.0).
-- Everything on the website gets new keys and file names each time you publish, and the old files are deleted from GitHub. The originals get theirs when you remove someone. So a removed person can open neither the new photos nor the old ones.
+- Every file gets a new secret and name when you remove someone, and the old files are deleted from GitHub. So a removed person can open neither the new photos nor the old ones. The list of photos gets a new secret each time you publish.
 - Browsers let a page load files of a release only as a script. So the originals are scripts that hold nothing but encrypted data. They run in a frame that can reach neither the page nor the saved key, and the page checks their signature.
 
 ## What it cannot prevent

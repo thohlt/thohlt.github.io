@@ -79,14 +79,21 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          files=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '
-            [.[] | select(.tag_name == "private-photos") | .assets[] | select(.name == "private-photos.tar" and .state == "uploaded")] | length')
-          if [ "$files" = 0 ]; then
+          release=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.tag_name == "private-photos") | .id')
+          archives=
+          if [ -n "$release" ]; then
+            archives=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$release/assets?per_page=100" --jq '
+              .[] | select((.name | endswith(".tar")) and .state == "uploaded") | .name')
+          fi
+          # It has the list of photos, and manage.sh uploads it last.
+          if ! grep -qx private-photos.tar <<< "$archives"; then
             echo "::notice::There are no private photos, or their last upload failed."
             exit 0
           fi
-          gh release download private-photos --pattern private-photos.tar --dir "$RUNNER_TEMP"
-          ./private-photos/unpack.sh "$RUNNER_TEMP/private-photos.tar" public/photography/private
+          while read -r archive; do
+            gh release download private-photos --pattern "$archive" --dir "$RUNNER_TEMP/private-photos"
+            ./private-photos/unpack.sh "$RUNNER_TEMP/private-photos/$archive" public/photography/private
+          done <<< "$archives"
 
       - name: Share the list of pages with the next job
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
