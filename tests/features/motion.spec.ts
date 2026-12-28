@@ -587,7 +587,7 @@ test("table of contents unrolls and rolls up again, with its entries in place @p
   await finish();
   expect(await isUncovered()).toBe(true);
   expect((await box(list)).top).toBe(top);
-  test.skip(browserName === "webkit" && browser.version() === "26.0", "Safari 26.0 hides closed details at once");
+  test.skip(browserName === "webkit" && Number.parseFloat(browser.version()) <= 26, "Safari up to 26.0 hides closed details at once");
   await page.locator(".toc summary").click();
   await expect(page.locator(".toc details[open]")).toHaveCount(0);
   expect(await isUncovered()).toBe(true);

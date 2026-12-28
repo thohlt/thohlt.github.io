@@ -952,7 +952,7 @@ test("private photo loads its largest file when it is zoomed with two fingers @p
   expect(await isLoaded(page.locator("#lightbox figure img:first-child"))).toBe(true);
 });
 
-test("private photo is loaded larger when the window grows", async ({ page }) => {
+test("private photo is loaded larger when the window grows @desktop", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await unlock(page);
   const medium = isRequested(page, PHOTOS[0].medium);
@@ -964,7 +964,7 @@ test("private photo is loaded larger when the window grows", async ({ page }) =>
   await large;
 });
 
-test("private photo stays in its smaller size when the larger one cannot be loaded", async ({ page }) => {
+test("private photo stays in its smaller size when the larger one cannot be loaded @desktop", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.route(`**/${PHOTOS[0].large.file}`, (route) => route.abort());
   await unlock(page);

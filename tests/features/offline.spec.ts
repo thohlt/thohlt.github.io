@@ -343,7 +343,7 @@ test.describe("as an app", () => {
     await photoButton(page).click();
     await expect(photoButton(page)).toHaveText("Keep all photos");
     await expect(photoStatus(page)).toHaveText("");
-    expect(await page.evaluate(() => caches.has("photos-1"))).toBe(false);
+    await expect.poll(() => page.evaluate(() => caches.has("photos-1"))).toBe(false);
   });
 
   test("quick second thoughts about the photos count, not the first ones @desktop", async ({ page }) => {

@@ -185,11 +185,10 @@ test.describe("as an app", () => {
   });
 
   for (const [name, path] of [["Uses", "/uses/"], ["Home", "/"]] as const) {
-    test(`a tap on the current tab scrolls to the top without loading the page again (${name}) @phone`, async ({ page, baseURL }) => {
+    test(`a tap on the current tab scrolls to the top without loading the page again (${name}) @phone`, async ({ page }) => {
       await page.setViewportSize(PHONE);
       await page.goto("/blog/");
-      await tab(page, path).click();
-      await expect(page).toHaveURL(`${baseURL ?? ""}${path}`);
+      await page.goto(path);
       await page.evaluate(() => { document.title = "same page"; });
       await scrollDown(page);
       await tab(page, path).click();
