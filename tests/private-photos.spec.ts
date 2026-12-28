@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { type Server, type ServerResponse, createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
@@ -30,21 +30,24 @@ let running: ChildProcess;
 type Files = Record<string, Buffer>;
 
 // Stands in for the GitHub CLI: it writes down each call and keeps the uploaded files, and a deploy shows them on the website.
-// The files of the release "private-originals" have the number of their inode as ID.
+// Each file of a release has the number of its inode as ID.
 const GH = `#!/bin/sh
 echo "$*" >> "$GH_WORK/calls"
 case "$*" in "\${GH_FAILS:-nothing}"*) echo "no connection" >&2; exit 1 ;; esac
 case "$*" in
-  "release upload private-photos "*) cp "$4" "$GH_WORK/private-photos.tar" ;;
-  "release upload private-originals "*) shift 3; cp "$@" "$GH_WORK/originals" ;;
-  "workflow run"*) tar -xOf "$GH_WORK/private-photos.tar" index.json > "$GH_WORK/live.json" ;;
-  *"releases/tags/private-originals"*) echo 7 ;;
-  *"releases/7/assets?"*) 
-    find "$GH_WORK/originals" -type f -printf "%i %f uploaded\\n" | while read -r id name state; do
+  "release upload "*)
+    release=$3
+    shift 3
+    for file; do if [ "$file" != --clobber ]; then cp "$file" "$GH_WORK/releases/$release"; fi; done ;;
+  "workflow run"*) tar -xOf "$GH_WORK/releases/private-photos/private-photos.tar" index.json > "$GH_WORK/live.json" ;;
+  *"releases/tags/"*) echo "\${2##*/}" ;;
+  *"/assets?"*)
+    release=\${3%/assets*}
+    find "$GH_WORK/releases/\${release##*/}" -type f -printf "%i %f uploaded\\n" | while read -r id name state; do
       if grep -qs "$name" "$GH_WORK/interrupted"; then state=starter; fi
       echo "$id $name $state"
     done ;;
-  *"releases/assets/"*DELETE) id=\${2##*/}; find "$GH_WORK/originals" -inum "$id" -delete ;;
+  *"releases/assets/"*DELETE) id=\${2##*/}; find "$GH_WORK/releases" -inum "$id" -delete ;;
   *"artifacts?name=github-pages"*) echo 41; echo 42 ;;
 esac
 exit 0
@@ -54,10 +57,11 @@ test.beforeEach(async () => {
   work = mkdtempSync(join(tmpdir(), "private-photos-test-"));
   folder = join(work, "home");
   mkdirSync(join(work, "bin"));
-  mkdirSync(join(work, "originals"));
+  for (const release of ["private-photos", "private-originals"]) mkdirSync(join(work, "releases", release), { recursive: true });
   writeFileSync(join(work, "bin/gh"), GH);
   chmodSync(join(work, "bin/gh"), 0o755);
-  if (!HAS_MAGICK) symlinkSync(spawnSync("which", ["convert"], { encoding: "utf8" }).stdout.trim(), join(work, "bin/magick"));
+  const command = spawnSync("which", [HAS_MAGICK ? "magick" : "convert"], { encoding: "utf8" }).stdout.trim();
+  writeFileSync(join(work, "bin/magick"), `#!/bin/sh\necho "$1" >> "$GH_WORK/resized"\nexec ${command} "$@"\n`, { mode: 0o755 });
   website = createServer((request, response) => {
     const isIndex = request.url?.startsWith("/photography/private/index.json?") === true && existsSync(join(work, "live.json"));
     response.end(isIndex ? readFileSync(join(work, "live.json")) : "");
@@ -73,10 +77,10 @@ test.afterEach(() => {
 // Taken upright, with a place in the metadata.
 const EXIF = Buffer.from("45786966000049492a0008000000020012010300010000000600000025880400010000002600000000000000010000000200020000004e00000000000000", "hex");
 
-const addPhoto = (place: string, name: string): void => {
+const addPhoto = (place: string, name: string, colors = "teal-navy"): void => {
   const path = join(folder, "photos", place, name);
   mkdirSync(join(folder, "photos", place), { recursive: true });
-  magick("-size", "3000x2000", "gradient:teal-navy", path);
+  magick("-size", "3000x2000", `gradient:${colors}`, path);
   const jpeg = readFileSync(path);
   const length = Buffer.from([0xFF, 0xE1, 0, EXIF.length + 2]);
   writeFileSync(path, Buffer.concat([jpeg.subarray(0, 2), length, EXIF, jpeg.subarray(2)]));
@@ -112,13 +116,18 @@ const filesIn = (path: string): Files => Object.fromEntries(readdirSync(path).fi
 
 const unpack = (archive: string, output: string): ReturnType<typeof spawnSync> => spawnSync(UNPACK_SCRIPT, [archive, output], { encoding: "utf8" });
 
+// How often a smaller version was made.
+const resizes = (): number => (existsSync(join(work, "resized")) ? readFileSync(join(work, "resized"), "utf8").trim().split("\n").length : 0);
+
+const archives = (): string[] => readdirSync(join(work, "releases/private-photos")).toSorted();
+
 const published = (): Files => {
   const output = mkdtempSync(join(work, "site-"));
-  expect(unpack(join(work, "private-photos.tar"), output).status).toBe(0);
+  for (const archive of archives()) expect(unpack(join(work, "releases/private-photos", archive), output).status).toBe(0);
   return filesIn(output);
 };
 
-const originalScripts = (): Files => filesIn(join(work, "originals"));
+const originalScripts = (): Files => filesIn(join(work, "releases/private-originals"));
 // They are scripts, see ts/js/inline/original-frame.ts.
 const publishedOriginals = (): Files => Object.fromEntries(Object.entries(originalScripts()).map(([name, script]) => (
   [name, Buffer.from(defined(/^original\("([\w+/=]+)"\)$/u.exec(String(script))?.[1]), "base64")]
@@ -149,7 +158,7 @@ const summaryOf = (image: Buffer): string => {
 
 test("photos are published encrypted, upright, smaller and without metadata", async () => {
   addPhoto("2025/Oslo, Norway", "DSC00002.JPG");
-  addPhoto("2026/Rügen, Germany", "DSC00001.JPG");
+  addPhoto("2026/Rügen, Germany", "DSC00001.JPG", "gold-maroon");
   const anna = await add("Anna");
   const files = published();
   expect(Object.keys(files)).toHaveLength(2 * 3 + 1);
@@ -252,6 +261,27 @@ test("mistake in the folder keeps the originals when someone is removed", async 
   expect(publishedOriginals()).toEqual(before);
 });
 
+test("last person can be removed although there is a mistake in the folder", async () => {
+  addPhoto("2026/Oslo, Norway", "DSC00001.JPG");
+  await add("Anna");
+  writeFileSync(join(folder, "photos/stray.jpg"), "");
+  expect((await manage(["remove", "Anna"])).stdout).toContain("Done");
+  expect(Object.keys(published())).toEqual(["index.json"]);
+});
+
+test("removal that stops before the person is off the list still renews every secret", async () => {
+  addPhoto("2026/Oslo, Norway", "DSC00001.JPG");
+  await add("Anna");
+  await add("Ben");
+  const before = Object.keys(published());
+  // Nothing can be written over the list of people.
+  mkdirSync(join(folder, "people.json.new"));
+  expect((await manage(["remove", "Ben"])).status).not.toBe(0);
+  rmSync(join(folder, "people.json.new"), { recursive: true });
+  await manage(["publish"]);
+  expect(Object.keys(published()).filter((name) => before.includes(name))).toEqual(["index.json"]);
+});
+
 test("old originals make room before new ones are uploaded", async () => {
   addPhoto("2026/Oslo, Norway", "DSC00001.JPG");
   await add("Anna");
@@ -284,8 +314,7 @@ test("more photos than GitHub can hold are not published", async () => {
 test("original that is missing at GitHub is uploaded again", async () => {
   addPhoto("2026/Oslo, Norway", "DSC00001.JPG");
   const anna = await add("Anna");
-  rmSync(join(work, "originals"), { recursive: true });
-  mkdirSync(join(work, "originals"));
+  for (const file of Object.keys(originalScripts())) rmSync(join(work, "releases/private-originals", file));
   expect((await manage(["publish"])).status).toBe(0);
   const { original } = firstPhotoFor(anna, published());
   expect(openImage(original, publishedOriginals())).toHaveLength(original.size);
@@ -342,7 +371,7 @@ test("nothing readable leaves the computer", async () => {
   const anna = await add("Anna");
   const { [`index.json`]: index } = published();
   const originals = Object.entries(publishedOriginals()).map(([name, content]) => name + content.toString("latin1")).join("");
-  const visible = readFileSync(join(work, "private-photos.tar"), "latin1") + calls().replaceAll(work, "") + originals;
+  const visible = archives().map((archive) => readFileSync(join(work, "releases/private-photos", archive), "latin1")).join("") + calls().replaceAll(work, "") + originals;
   for (const secret of [anna, "Anna", "Oslo", "2026", "DSC00001", "WEBP", "JFIF", "Exif", process.env.USER ?? "Anna"]) expect(visible).not.toContain(secret);
   expect(JSON.parse(String(index))).toEqual({ ...readIndex(index) });
 });
@@ -367,17 +396,159 @@ test("removed person cannot open anything that is published, and everyone else c
   for (const id of [41, 42]) expect(calls()).toContain(`actions/artifacts/${id} --method DELETE`);
 });
 
-test("no key, salt or file name on the website is ever used twice", async () => {
+test("no key, salt or file name on the website is ever used again after a removal", async () => {
   addPhoto("2026/Oslo, Norway", "DSC00001.JPG");
   const anna = await add("Anna");
+  await add("Ben");
   const seen: string[] = [];
-  for (const files of [published(), await manage(["publish"]).then(published)]) {
+  for (const files of [published(), await manage(["remove", "Ben"]).then(published)]) {
     const { salt, access, photos } = readIndex(files["index.json"]);
     seen.push(salt, photos.slice(0, 20), ...Object.values(access).map((sealed) => sealed.slice(0, 20)));
     const { thumbnail, medium, large } = firstPhotoFor(anna, files);
     seen.push(thumbnail.key, medium.key, large.key, ...[thumbnail, medium, large].map(({ file }) => defined(files[file]).subarray(0, 16).toString("base64")));
   }
   expect(new Set(seen).size).toBe(seen.length);
+});
+
+test("list of photos has a new secret and salt with every publication", async () => {
+  addPhoto("2026/Oslo, Norway", "DSC00001.JPG");
+  await add("Anna");
+  const before = readIndex(published()["index.json"]);
+  await manage(["publish"]);
+  const after = readIndex(published()["index.json"]);
+  expect(after.salt).not.toBe(before.salt);
+  expect(after.photos.slice(0, 20)).not.toBe(before.photos.slice(0, 20));
+  expect(Object.keys(after.access)).not.toEqual(Object.keys(before.access));
+});
+
+test("publishing again encrypts and uploads only the new photo", async () => {
+  addPhoto("2025/Oslo, Norway", "DSC00001.JPG");
+  const anna = await add("Anna");
+  const before = published();
+  const uploadsBefore = uploads().length;
+  addPhoto("2026/Oslo, Norway", "DSC00002.JPG", "gold-maroon");
+  const { status, stdout } = await manage(["publish"]);
+  expect(status).toBe(0);
+  expect(stdout).toContain("Encrypting photo 1 of 1: 2026/Oslo, Norway/DSC00002.JPG");
+  expect(stdout).not.toContain("DSC00001");
+  expect(stdout).toContain("Photos: 2.");
+  expect(resizes()).toBe(6);
+  const after = published();
+  const { "index.json": index, ...photosBefore } = before;
+  expect(index).toBeTruthy();
+  expect(after).toMatchObject(photosBefore);
+  expect(Object.keys(after)).toHaveLength(2 * 3 + 1);
+  // The new photo, the list, and the new original.
+  expect(uploads()).toHaveLength(uploadsBefore + 3);
+  for (const { large } of defined(photosFor(anna, after))) expect(summaryOf(openImage(large, after))).toBe("WEBP 2000 3000");
+});
+
+test("publishing without a new photo encrypts and uploads only the list", async () => {
+  addPhoto("2026/Oslo, Norway", "DSC00001.JPG");
+  await add("Anna");
+  const before = archives();
+  const uploadsBefore = uploads().length;
+  expect((await manage(["publish"])).stdout).not.toContain("Encrypting");
+  expect(archives()).toEqual(before);
+  expect(uploads()).toHaveLength(uploadsBefore + 1);
+  expect(resizes()).toBe(3);
+});
+
+test("renamed or moved photo is not encrypted again", async () => {
+  addPhoto("2026/Oslo, Norway", "DSC00001.JPG");
+  const anna = await add("Anna");
+  const { large } = firstPhotoFor(anna, published());
+  mkdirSync(join(folder, "photos/2025/Bergen, Norway"), { recursive: true });
+  renameSync(join(folder, "photos/2026/Oslo, Norway/DSC00001.JPG"), join(folder, "photos/2025/Bergen, Norway/harbor.jpg"));
+  expect((await manage(["publish"])).stdout).not.toContain("Encrypting");
+  expect(firstPhotoFor(anna, published())).toMatchObject({ year: "2025", caption: "Bergen, Norway", name: "harbor", large });
+});
+
+test("deleted photo leaves GitHub and the computer, and the others stay without being made again", async () => {
+  addPhoto("2025/Oslo, Norway", "DSC00001.JPG");
+  addPhoto("2026/Oslo, Norway", "DSC00002.JPG", "gold-maroon");
+  const anna = await add("Anna");
+  const before = published();
+  const deleted = firstPhotoFor(anna, before);
+  rmSync(join(folder, "photos/2026"), { recursive: true });
+  expect((await manage(["publish"])).status).toBe(0);
+  const after = published();
+  expect(photosFor(anna, after)?.map(({ name }) => name)).toEqual(["DSC00001"]);
+  for (const { file } of [deleted.thumbnail, deleted.medium, deleted.large]) expect(after[file]).toBe(undefined);
+  expect(Object.keys(after)).toHaveLength(3 + 1);
+  expect(openImage(firstPhotoFor(anna, after).large, after).length).toBeGreaterThan(0);
+  expect(resizes()).toBe(6);
+  expect(readdirSync(join(folder, "smaller"))).toHaveLength(1);
+  expect(readFileSync(join(folder, "website.json"), "utf8")).not.toContain(deleted.large.key);
+});
+
+test("removing someone encrypts all photos again, but does not make them smaller again", async () => {
+  addPhoto("2026/Oslo, Norway", "DSC00001.JPG");
+  await add("Anna");
+  await add("Ben");
+  const before = archives();
+  expect((await manage(["remove", "Ben"])).stdout).toContain("Encrypting photo 1 of 1");
+  // Only the archive with the list has the same name.
+  expect(archives().filter((name) => before.includes(name))).toEqual(["private-photos.tar"]);
+  expect(resizes()).toBe(3);
+});
+
+test("after a failed upload, publishing again goes on with what was already made", async () => {
+  addPhoto("2026/Oslo, Norway", "DSC00001.JPG");
+  expect((await manage(["add", "Anna"], { fails: "release upload private-photos" })).status).not.toBe(0);
+  expect((await manage(["publish"])).status).toBe(0);
+  expect(resizes()).toBe(3);
+  const anna = defined(/photos_\w+/u.exec((await manage(["list"])).stdout)?.[0]);
+  const files = published();
+  expect(openImage(firstPhotoFor(anna, files).large, files).length).toBeGreaterThan(0);
+});
+
+test("smaller versions that a power failure left empty are made again", async () => {
+  addPhoto("2026/Oslo, Norway", "DSC00001.JPG");
+  await add("Anna");
+  const [version] = readdirSync(join(folder, "smaller"));
+  writeFileSync(join(folder, "smaller", defined(version), "size"), "");
+  const ben = await add("Ben");
+  await manage(["remove", "Anna"]);
+  expect(firstPhotoFor(ben, published())).toMatchObject({ width: 2000, height: 3000 });
+});
+
+test("archive that is missing or half uploaded at GitHub is replaced", async () => {
+  addPhoto("2026/Oslo, Norway", "DSC00001.JPG");
+  const anna = await add("Anna");
+  const newArchive = (): string => defined(archives().find((name) => name !== "private-photos.tar"));
+  for (const damage of [(name: string): void => { rmSync(join(work, "releases/private-photos", name)); }, (name: string): void => { writeFileSync(join(work, "interrupted"), name); }]) {
+    const damaged = newArchive();
+    damage(damaged);
+    expect((await manage(["publish"])).status).toBe(0);
+    expect(archives()).toHaveLength(2);
+    expect(newArchive()).not.toBe(damaged);
+    const files = published();
+    expect(openImage(firstPhotoFor(anna, files).large, files).length).toBeGreaterThan(0);
+  }
+});
+
+test("list of photos is uploaded after the photos it names, and the website is deployed after old photos are deleted", async () => {
+  addPhoto("2026/Oslo, Norway", "DSC00001.JPG");
+  await add("Anna");
+  writeFileSync(join(folder, "photos/2026/Oslo, Norway/DSC00001.JPG"), "changed", { flag: "a" });
+  rmSync(join(work, "calls"));
+  await manage(["publish"]);
+  const steps = [/^release upload private-photos .*\/[0-9a-f]{32}\.tar$/mu, /^release upload private-photos .*\/private-photos\.tar --clobber$/mu, /releases\/assets\/\d+ --method DELETE$/mu, /^workflow run/mu].map((step) => calls().search(step));
+  expect(steps).not.toContain(-1);
+  expect(steps).toEqual(steps.toSorted((first, second) => first - second));
+});
+
+test("more than the website can hold is not published", async () => {
+  addPhoto("2026/Oslo, Norway", "DSC00001.JPG");
+  await add("Anna");
+  const list = join(folder, "website.json");
+  writeFileSync(list, readFileSync(list, "utf8").replace(/"size": \d+/u, '"size": 800000000'));
+  const before = uploads();
+  const { status, stderr } = await manage(["publish"]);
+  expect(status).toBe(1);
+  expect(stderr).toContain("together they can have 800 MB");
+  expect(uploads()).toEqual(before);
 });
 
 test("keys are long, random and have a checksum that finds every typo", () => {
@@ -455,10 +626,10 @@ test("on a computer without the keys, publishing does not end everyone's access"
   expect(existsSync(join(work, "calls"))).toBe(false);
 });
 
-test("damaged list of people or originals stops every command that publishes", async () => {
+test("damaged list of people or photos stops every command that publishes", async () => {
   await add("Anna");
   rmSync(join(work, "calls"));
-  for (const file of ["people.json", "originals.json"]) {
+  for (const file of ["people.json", "originals.json", "website.json"]) {
     const intact = readFileSync(join(folder, file), "utf8");
     for (const content of ["", "{", "[]"]) {
       writeFileSync(join(folder, file), content);

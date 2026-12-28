@@ -9,8 +9,11 @@ folder=${PRIVATE_PHOTOS_FOLDER:-$HOME/private-photos}
 website=${PRIVATE_PHOTOS_SITE:-https://thilohohlt.com}
 photos=$folder/photos
 people=$folder/people.json
-# The names and secrets of the originals on GitHub, by the checksum of the photo.
+# The names and secrets of the files at GitHub, by the checksum of the photo.
 originals=$folder/originals.json
+website_photos=$folder/website.json
+# Making them takes the most time, so they stay on this computer, also when someone is removed.
+smaller_versions=$folder/smaller
 release=private-photos
 # One file per original, which the browser loads from there: the website has no room for them.
 originals_release=private-originals
@@ -19,6 +22,8 @@ max_photos=1000
 # GitHub Pages allows 1 GB for the whole site.
 max_megabytes=800
 size_step=65536
+# Always there, with the list of photos in it. The photos are in archives beside it.
+index_archive=private-photos.tar
 # The checks run first if they have not passed in the last days.
 longest_deploy=$((45 * 60))
 
@@ -116,6 +121,14 @@ resize() {
   magick "$1[0]" -auto-orient -resize "$2x>" +profile '!icc,*' -quality "$3" -define webp:method=6 -format '%w %h' -write info: "$4"
 }
 
+make_smaller_versions() {
+  local photo=$1 target=$2
+  resize "$photo" 960 70 "$target/thumbnail.webp" > /dev/null
+  # For phones, as in templates/photos.html.
+  resize "$photo" 1600 75 "$target/medium.webp" > /dev/null
+  resize "$photo" 2560 75 "$target/large.webp" > "$target/size"
+}
+
 # Browsers do not let a page read the files of a release, but run them. See ts/js/inline/original-frame.ts.
 as_script() {
   printf 'original("'
@@ -123,40 +136,65 @@ as_script() {
   printf '")'
 }
 
-# Encrypted and uploaded only once, because the originals together can have gigabytes.
-publish_original() {
-  local path=$1 type=$2 checksum original
-  checksum=$(sha256sum < "$path" | cut -d ' ' -f 1)
-  original=$(cat "$work/known" "$work/originals" | checksum=$checksum jq -cn 'reduce inputs as $known ({}; . + $known) | .[env.checksum] // empty')
-  if [ -z "$original" ]; then original=$(publish_image "$path" "$type" "$work/new" as_script); fi
-  checksum=$checksum original=$original jq -cn '{(env.checksum): (env.original | fromjson)}' >> "$work/originals"
-  printf '%s' "$original"
+# Adds the names and secrets of a photo to a list.
+remember() {
+  local list=$1 id=$2 photo=$3
+  id=$id photo=$photo jq -cn '{(env.id): (env.photo | fromjson)}' >> "$work/$list"
+  echo "$id" >> "$work/$list-ids"
 }
 
-publish_photo() {
-  local path=$1 type size thumbnail medium large original megabytes
-  type=$(file --brief --mime-type "$photos/$path")
-  # Not SVG, which could run scripts when it is opened as an original.
-  [[ $type =~ ^image/(jpeg|png|webp)$ ]] || fail "\"$path\" cannot be read. JPEG, PNG and WebP work."
-  resize "$photos/$path" 960 70 "$work/thumbnail.webp" > /dev/null
-  # For phones, as in templates/photos.html.
-  resize "$photos/$path" 1600 75 "$work/medium.webp" > /dev/null
-  size=$(resize "$photos/$path" 2560 75 "$work/large.webp")
-  thumbnail=$(publish_image "$work/thumbnail.webp" image/webp "$work/site")
-  medium=$(publish_image "$work/medium.webp" image/webp "$work/site")
-  large=$(publish_image "$work/large.webp" image/webp "$work/site")
-  original=$(publish_original "$photos/$path" "$type")
-  megabytes=$(du --summarize --apparent-size --block-size=1000000 "$work/site" | cut -f 1)
-  [ "$megabytes" -le "$max_megabytes" ] || fail "The photos are too large for GitHub Pages: together they can have $max_megabytes MB."
+save_encrypted() {
+  local list=$1 file=$2
+  # First into another file, so an interruption cannot destroy the secrets.
+  jq -n 'reduce inputs as $photo ({}; . + $photo)' "$work/$list" > "$file.new"
+  mv "$file.new" "$file"
+}
+
+encrypt_original() {
+  local photo=$1 checksum=$2 type original
+  type=$(file --brief --mime-type "$photo")
+  original=$(publish_image "$photo" "$type" "$work/new" as_script)
+  remember originals "$checksum" "$original"
+}
+
+# After a power failure, some can be empty.
+has_smaller_versions() {
+  local name
+  for name in thumbnail.webp medium.webp large.webp size; do [ -s "$1/$name" ] || return 1; done
+}
+
+# All new ones go into one archive, because GitHub limits the number of uploads per hour.
+encrypt_smaller_versions() {
+  local photo=$1 id=$2 folder=$smaller_versions/$2 size thumbnail medium large smaller
+  if ! has_smaller_versions "$folder"; then
+    rm -rf "$folder" "$work/smaller"
+    mkdir "$work/smaller"
+    make_smaller_versions "$photo" "$work/smaller"
+    # Only now, so an interruption leaves nothing unfinished there.
+    mv "$work/smaller" "$folder"
+  fi
+  size=$(cat "$folder/size")
+  thumbnail=$(publish_image "$folder/thumbnail.webp" image/webp "$work/site")
+  medium=$(publish_image "$folder/medium.webp" image/webp "$work/site")
+  large=$(publish_image "$folder/large.webp" image/webp "$work/site")
   # In the environment, because other users of this computer cannot see it, unlike options.
-  path=$path size=$size thumbnail=$thumbnail medium=$medium large=$large original=$original jq -n '
-    (env.path | split("/")) as [$year, $caption, $file]
-    | (env.size | split(" ") | map(tonumber)) as [$width, $height]
-    | {name: ($file | sub("[.][^.]*$"; "")), $year, $caption, $width, $height}
-      + (env | {thumbnail, medium, large, original} | map_values(fromjson))'
+  smaller=$(size=$size thumbnail=$thumbnail medium=$medium large=$large archive=$archive jq -cn '
+    (env.size | split(" ") | map(tonumber)) as [$width, $height]
+    | {archive: env.archive, $width, $height} + (env | {thumbnail, medium, large} | map_values(fromjson))')
+  remember website "$id" "$smaller"
 }
 
-# Prints the paths, the newest photo first.
+is_encrypted() { grep -qxF "$2" "$work/$1-ids"; }
+
+encrypt_photo() {
+  local path=$1 checksum=$2
+  # Not SVG, which could run scripts when it is opened as an original.
+  [[ $(file --brief --mime-type "$photos/$path") =~ ^image/(jpeg|png|webp)$ ]] || fail "\"$path\" cannot be read. JPEG, PNG and WebP work."
+  is_encrypted website "$checksum-$recipe" || encrypt_smaller_versions "$photos/$path" "$checksum-$recipe"
+  is_encrypted originals "$checksum" || encrypt_original "$photos/$path" "$checksum"
+}
+
+# Prints the checksum and the path of each photo, the newest first.
 list_photos() {
   local path name
   local -A names
@@ -168,7 +206,18 @@ list_photos() {
     [ -z "${names[$name]:-}" ] || fail "Two photos are called \"$name\"."
     names[$name]=found
     printf '%s\t%s\t%s\0' "${path%%/*}" "$name" "$path"
-  done < "$work/found" | sort -z -t $'\t' -k 1,1r -k 2,2Vr | cut -z -f 3-
+  done < "$work/found" | sort -z -t $'\t' -k 1,1r -k 2,2Vr | cut -z -f 3- | (cd "$photos" && xargs -0 --no-run-if-empty sha256sum --zero --)
+}
+
+# Prints what the website needs to know about each photo.
+join_photos() {
+  jq -cRs --arg recipe "$recipe" --slurpfile website "$work/website" --slurpfile originals "$work/originals" '
+    ($website | add) as $website | ($originals | add) as $originals
+    | split("\u0000") | map(select(. != "")
+      | .[:64] as $checksum | (.[66:] | split("/")) as [$year, $caption, $file]
+      | {name: ($file | sub("[.][^.]*$"; "")), $year, $caption}
+        + ($website["\($checksum)-\($recipe)"] // error("A photo is missing") | del(.archive))
+        + {original: ($originals[$checksum] // error("An original is missing"))})' "$work/entries"
 }
 
 # The list has a new secret each time, and everyone with access gets it, encrypted with their own key.
@@ -184,10 +233,10 @@ publish_index() {
     own_access=$(printf '%s' "$secret" | seal "$own_secret" "$id" | base64 -w 0)
     printf '{"%s":"%s"}\n' "$id" "$own_access"
   done | sort > "$work/access"
-  jq -cs . "$work/photos" | seal "$secret" photos | base64 -w 0 > "$work/list"
+  join_photos | seal "$secret" photos | base64 -w 0 > "$work/list"
   bytes "$salt" | base64 -w 0 > "$work/salt"
   jq -cn --rawfile salt "$work/salt" --slurpfile access "$work/access" --rawfile photos "$work/list" \
-    '{$salt, access: ($access | add // {}), $photos}' > "$work/site/index.json"
+    '{$salt, access: ($access | add // {}), $photos}' > "$work/index/index.json"
 }
 
 create_release() {
@@ -196,50 +245,94 @@ create_release() {
 }
 
 # Prints the ID, the name and the state of each file. An interrupted upload leaves one that is not "uploaded".
-stored_originals() {
+stored_files() {
   local id
-  id=$(gh api "repos/{owner}/{repo}/releases/tags/$originals_release" --jq .id)
+  id=$(gh api "repos/{owner}/{repo}/releases/tags/$1" --jq .id)
   gh api --paginate "repos/{owner}/{repo}/releases/$id/assets?per_page=100" --jq '.[] | "\(.id) \(.name) \(.state)"'
 }
 
 # Only what is at GitHub counts as uploaded: the list on this computer can be an older copy.
-find_known_originals() {
+uploaded_names() { stored_files "$1" | sed -n 's/^[0-9]* \(.*\) uploaded$/\1/p' | jq -Rn '[inputs]'; }
+
+find_encrypted_originals() {
   create_release "$originals_release" "Originals of the private photos"
-  stored_originals > "$work/stored"
-  sed -n 's/^[0-9]* \(.*\) uploaded$/\1/p' "$work/stored" | jq -Rn '[inputs]' > "$work/names"
-  jq --slurpfile names "$work/names" 'with_entries(select(IN(.value.file; $names[0][])))' "$originals" > "$work/known"
+  uploaded_names "$originals_release" > "$work/names"
+  jq --slurpfile names "$work/names" --rawfile ids "$work/checksums" '
+    ($ids | split("\n")) as $ids
+    | with_entries(select(IN(.key; $ids[]) and IN(.value.file; $names[0][])))' "$originals" > "$work/originals"
+  jq -r 'keys[]' "$work/originals" > "$work/originals-ids"
 }
 
-# Deletes the originals that the website no longer names, of which GitHub keeps no version. Their secrets go with them.
-delete_old_originals() {
-  local id name
-  jq -r '.[].file' "$work/originals" > "$work/wanted"
-  stored_originals > "$work/stored"
+# A deleted photo takes its whole archive with it. The others from there are encrypted again for a new one.
+find_encrypted_smaller_versions() {
+  create_release "$release" "Private photos"
+  uploaded_names "$release" > "$work/names"
+  jq --slurpfile names "$work/names" --rawfile ids "$work/checksums" --arg recipe "$recipe" '
+    ($ids | split("\n") | map("\(.)-\($recipe)")) as $ids
+    | ([to_entries[] | select(IN(.key; $ids[]) | not) | .value.archive] | unique) as $outdated
+    | with_entries(select(IN(.value.archive; $names[0][]) and (IN(.value.archive; $outdated[]) | not)))' "$website_photos" > "$work/website"
+  jq -r 'keys[]' "$work/website" > "$work/website-ids"
+}
+
+list_checksums() { cut -z -c 1-64 "$work/entries" | tr '\0' '\n'; }
+
+# Prints the checksum and the path of each photo that has something left to encrypt.
+list_new_photos() {
+  sed "s/-$recipe\$//" "$work/website-ids" | sort | comm -12 - <(sort "$work/originals-ids") > "$work/finished"
+  grep -zvFf "$work/finished" "$work/entries" || true
+}
+
+delete_unused_versions() {
+  local version checksum
+  for version in "$smaller_versions"/*/; do
+    version=${version%/}
+    checksum=${version##*/}
+    grep -qxF "${checksum%"-$recipe"}" "$work/checksums" || rm -rf "$version"
+  done
+}
+
+# Deletes the files that are not on the list, of which GitHub keeps no version.
+delete_other_files() {
+  local tag=$1 wanted=$2 id name
+  stored_files "$tag" > "$work/stored"
   while read -r id name _; do
-    if grep -qxF "$name" "$work/wanted"; then continue; fi
+    if grep -qxF "$name" "$wanted"; then continue; fi
     gh api "repos/{owner}/{repo}/releases/assets/$id" --method DELETE < /dev/null
   done < "$work/stored"
-  # First into another file, so an interruption cannot destroy the secrets.
-  jq -n 'reduce inputs as $original ({}; . + $original)' "$work/originals" > "$originals.new"
-  mv "$originals.new" "$originals"
 }
 
 upload_originals() {
   find "$work/new" -type f -print0 | xargs -0 --no-run-if-empty gh release upload "$originals_release"
 }
 
+check_size() {
+  local megabytes
+  # Each file is filled up, see publish_image.
+  megabytes=$(jq -s --argjson step "$size_step" 'add // {} | [.[] | .thumbnail, .medium, .large | .size + $step] | add // 0 | . / 1000000 | ceil' "$work/website")
+  [ "$megabytes" -le "$max_megabytes" ] || fail "The photos are too large for GitHub Pages: together they can have $max_megabytes MB."
+}
+
+# Without the name of the user on this computer.
+pack() { (cd "$1" && tar --create --format=ustar --owner=0 --group=0 --numeric-owner --mode=0644 --mtime=@0 --file="$2" -- *); }
+
+# A release, because Git would keep replaced photos forever.
 upload() {
-  # Without the name of the user on this computer.
-  (cd "$work/site" && tar --create --format=ustar --owner=0 --group=0 --numeric-owner --mode=0644 --mtime=@0 --file="$work/private-photos.tar" -- *)
-  create_release "$release" "Private photos"
-  # A release, because Git would keep replaced photos forever. This deletes them.
-  gh release upload "$release" "$work/private-photos.tar" --clobber
+  save_encrypted website "$website_photos"
+  if [ -n "$(ls "$work/site")" ]; then
+    pack "$work/site" "$work/$archive"
+    gh release upload "$release" "$work/$archive"
+  fi
+  # After the photos it names, because the website can be deployed at any time.
+  pack "$work/index" "$work/$index_archive"
+  gh release upload "$release" "$work/$index_archive" --clobber
+  jq -r --arg index "$index_archive" '$index, .[].archive' "$website_photos" > "$work/wanted"
+  delete_other_files "$release" "$work/wanted"
   gh workflow run deploy.yml --ref main
 }
 
 wait_until_live() {
   local end=$((SECONDS + longest_deploy))
-  until curl -fsS --max-time 30 "$website/photography/private/index.json?$(date +%s)" 2> /dev/null | cmp -s - "$work/site/index.json"; do
+  until curl -fsS --max-time 30 "$website/photography/private/index.json?$(date +%s)" 2> /dev/null | cmp -s - "$work/index/index.json"; do
     [ "$SECONDS" -lt "$end" ] || fail "The website still shows the previous version. See why the last deploy failed: gh run list --workflow deploy.yml"
     sleep 10
   done
@@ -255,23 +348,30 @@ delete_old_copies() {
 }
 
 publish() {
-  local path number=0 total
+  local entry checksum path file number=0 total
   # On another computer, this would end everyone's access.
   [ -e "$people" ] || fail "$people does not exist. Start with \"add\", or bring back your copy."
-  [ -e "$originals" ] || echo '{}' > "$originals"
-  mkdir "$work/site" "$work/new"
-  find_known_originals
-  : > "$work/photos"
-  : > "$work/originals"
-  # Without anyone who may see them, none leaves this computer.
-  if [ "$(jq length "$people")" = 0 ]; then : > "$work/paths"; else list_photos > "$work/paths"; fi
-  total=$(tr -cd '\0' < "$work/paths" | wc -c)
+  for file in "$originals" "$website_photos"; do [ -e "$file" ] || echo '{}' > "$file"; done
+  mkdir -p "$work/site" "$work/index" "$work/new" "$smaller_versions"
+  archive=$(random_hex 16).tar
+  # Without anyone who may see them, none leaves this computer. A mistake in the folder must not stop that.
+  if [ "$(jq length "$people")" = 0 ]; then : > "$work/entries"; else list_photos > "$work/entries"; fi
+  total=$(tr -cd '\0' < "$work/entries" | wc -c)
   [ "$total" -le "$max_photos" ] || fail "There can be $max_photos private photos at most, and there are $total."
-  while IFS= read -r -d '' path; do
+  list_checksums > "$work/checksums"
+  if [ "$total" != 0 ]; then delete_unused_versions; fi
+  find_encrypted_originals
+  find_encrypted_smaller_versions
+  list_new_photos > "$work/new-entries"
+  total=$(tr -cd '\0' < "$work/new-entries" | wc -c)
+  while IFS= read -r -d '' entry; do
+    checksum=${entry:0:64}
+    path=${entry:66}
     number=$((number + 1))
     echo "Encrypting photo $number of $total: $path"
-    publish_photo "$path" < /dev/null >> "$work/photos"
-  done < "$work/paths"
+    encrypt_photo "$path" "$checksum" < /dev/null
+  done < "$work/new-entries"
+  check_size
   publish_index
   echo "Uploading…"
   upload
@@ -281,10 +381,12 @@ publish() {
   advice="The website shows the change, but not all originals are replaced yet. Run \"publish\" to try again."
   # Only now, because the previous version named the old ones, and removing someone must not wait for gigabytes.
   # Old and new ones together could be too many for the release.
-  delete_old_originals
+  jq -r '.[].file' "$work/originals" > "$work/wanted"
+  delete_other_files "$originals_release" "$work/wanted"
+  save_encrypted originals "$originals"
   echo "Uploading the originals…"
   upload_originals
-  echo "Done. Photos: $number. People with access: $(jq length "$people")."
+  echo "Done. Photos: $(wc -l < "$work/checksums"). People with access: $(jq length "$people")."
 }
 
 has_access() { [ -e "$people" ] && name=$1 jq -e 'has(env.name)' "$people" > /dev/null; }
@@ -308,10 +410,11 @@ add() {
 
 remove() {
   has_access "$1" || fail "\"$1\" has no access. \"list\" shows the names."
+  # They could have kept the secrets of the files, so each gets a new one. First, so an interruption cannot skip it.
+  echo '{}' > "$originals"
+  echo '{}' > "$website_photos"
   name=$1 change_people 'del(.[env.name])'
   advice="$1 can still open the photos on the website. Run \"publish\" until it says \"Done\"."
-  # They could have kept the secrets of the originals, so each gets a new one.
-  echo '{}' > "$originals"
   publish
 }
 
@@ -326,7 +429,7 @@ list() {
 start() {
   # An empty file would end everyone's access.
   local file
-  for file in "$people" "$originals"; do
+  for file in "$people" "$originals" "$website_photos"; do
     [ ! -e "$file" ] || jq -es 'length == 1 and (.[0] | type == "object")' "$file" > /dev/null 2>&1 || fail "$file is damaged. Bring back your copy."
   done
   # Two at a time could publish the access of someone who was just removed.
@@ -353,6 +456,9 @@ done
 mkdir -p "$photos"
 chmod 700 "$folder"
 cd "$(dirname "$0")"
+
+# A change to what is made of a photo makes all of them new.
+recipe=$(declare -f resize make_smaller_versions publish_image seal | sha256sum | cut -c 1-16)
 
 command=${1:-}
 name=${*:2}
