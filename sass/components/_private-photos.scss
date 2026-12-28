@@ -1,4 +1,5 @@
 @use "../abstracts/breakpoints" as *;
+@use "../abstracts/mixins" as *;
 
 // Private photos fade in once they are decrypted.
 @media (prefers-reduced-motion: no-preference) {
@@ -48,9 +49,7 @@
     display: none;
   }
 
-  &:hover {
-    background-color: var(--color-bg-hover);
-  }
+  @include hover-background;
 
   .icon {
     inline-size: 1.25rem;
@@ -114,9 +113,7 @@
     border: var(--border);
     cursor: pointer;
 
-    &:hover {
-      background-color: var(--color-bg-hover);
-    }
+    @include hover-background;
 
     &:disabled {
       color: var(--color-text-muted);
@@ -166,9 +163,7 @@
   border-start-end-radius: var(--radius);
   cursor: pointer;
 
-  &:hover {
-    background-color: var(--color-bg-hover);
-  }
+  @include hover-background;
 
   &:focus-visible {
     outline-offset: -2px;

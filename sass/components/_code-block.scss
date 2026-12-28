@@ -1,3 +1,5 @@
+@use "../abstracts/mixins" as *;
+
 .code-block {
   position: relative;
 }
@@ -19,8 +21,12 @@
     block-size: 1.25rem;
   }
 
-  &:hover,
   &:focus-visible {
+    color: var(--color-text);
+    background-color: var(--color-bg-hover);
+  }
+
+  @include hover {
     color: var(--color-text);
     background-color: var(--color-bg-hover);
   }

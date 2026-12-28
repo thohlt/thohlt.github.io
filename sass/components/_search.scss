@@ -17,9 +17,7 @@
     align-self: start;
     cursor: pointer;
 
-    &:hover {
-      background-color: var(--color-bg-hover);
-    }
+    @include hover-background;
   }
 }
 
