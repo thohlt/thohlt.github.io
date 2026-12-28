@@ -43,6 +43,14 @@ export const createSignal = (): { given: Promise<void>; give: () => void } => {
   return { given, give: (): void => { resolveGiven(); } };
 };
 
+// Everything the browser reports in the console from now on.
+export const recordProblems = (page: Page): string[] => {
+  const problems: string[] = [];
+  page.on("pageerror", (error) => problems.push(error.message));
+  page.on("console", (message) => ["error", "warning"].includes(message.type()) && problems.push(message.text()));
+  return problems;
+};
+
 export const portOf = (server: Server): number => {
   const address = server.address();
   if (typeof address === "object" && address) return address.port;

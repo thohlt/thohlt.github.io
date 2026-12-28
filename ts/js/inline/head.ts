@@ -8,6 +8,8 @@ if (document.prerendering === true) {
   document.documentElement.dataset.prerendering = "";
   document.addEventListener("prerenderingchange", () => { delete document.documentElement.dataset.prerendering; }, { once: true });
 }
+// Browsers may skip the fade to the next page, as Firefox often does, and would report that as an error.
+addEventListener("pageswap", ({ viewTransition }) => { viewTransition?.ready.catch(() => undefined); });
 // Installed, the site has a window of its own. A page can move there from the browser and back without loading again.
 const installedStyles = document.querySelector("#installed-styles");
 if (installedStyles instanceof HTMLLinkElement) {

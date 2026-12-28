@@ -39,8 +39,12 @@ const applyTheme = (theme: string): void => {
 // The whole page fades, with the styles of _page-transition.scss.
 const withFade = (change: () => void): void => {
   const canFade = "startViewTransition" in document && !matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (canFade) document.startViewTransition(change);
-  else change();
+  if (!canFade) {
+    change();
+    return;
+  }
+  // The browser skips it when the next one starts or the page is hidden. The theme changes anyway.
+  document.startViewTransition(change).ready.catch(() => undefined);
 };
 
 const chooseTheme = (theme: string): void => {

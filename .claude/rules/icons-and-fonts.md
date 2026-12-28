@@ -15,6 +15,7 @@ paths:
 - The set follows Evil Martians' "How to Favicon": `favicon.ico` (32px), `favicon.svg`, `apple-touch-icon.png` (180, opaque), `icon-192.png`, `icon-512.png` (also `og:image`) and `icon-mask.png` (512, inside the safe zone). To change them, render the SVG again in every size.
 - `tests/app-images.ts` makes the screenshots and the icons of the shortcuts that the manifest names. Browsers show the screenshots before the installation, so run it when the home page, the blog or the gallery look different.
 - Fonts are Atkinson Hyperlegible Next (made for legibility) and JetBrains Mono (has the box-drawing characters), under the Open Font License, with the license files next to them. `_fonts.scss` has a fallback with matching metrics, so the text does not shift.
+- No preload for them: from the second page on, Firefox has the font in memory and warns that the preload was not used (bug 1777193). Without it, Chrome shows the first text about 0.15s earlier on a slow phone, and the largest photo 0.1s later.
 - They are cut down with fontTools (`pip install fonttools brotli`) from the variable TTFs in [google/fonts](https://github.com/google/fonts). Atkinson is split in two files, so the one every page loads stays small: `basic` has what the site uses (also U+2060 of the external link icon and U+2022, with which Safari draws list bullets), `more` the rest of Western Europe. If the site needs another character, move it from `MORE` to `BASIC`, here and in `_fonts.scss`, and run it again:
 
 ```sh
