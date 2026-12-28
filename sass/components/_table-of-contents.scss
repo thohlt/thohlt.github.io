@@ -1,4 +1,5 @@
 @use "../abstracts/breakpoints" as *;
+@use "../abstracts/mixins" as *;
 
 $sidebar-width: 16rem;
 $sidebar-gap: 2rem;
@@ -90,9 +91,7 @@ $page-edge: 1rem;
     color: inherit;
     text-decoration: none;
 
-    &:hover {
-      background-color: var(--color-bg-hover);
-    }
+    @include hover-background;
 
     &[aria-current] {
       font-weight: bold;

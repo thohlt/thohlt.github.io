@@ -1,3 +1,5 @@
+@use "../abstracts/mixins" as *;
+
 html[data-lightbox-open] {
   overflow: hidden;
   scrollbar-gutter: stable;
@@ -109,9 +111,7 @@ html[data-opening-photo] {
     border: var(--border);
     cursor: pointer;
 
-    &:hover {
-      background-color: var(--color-bg-hover);
-    }
+    @include hover-background;
 
     &:focus-visible {
       outline-offset: -2px;
@@ -247,8 +247,8 @@ html[data-opening-photo] {
       background: none;
       border: none;
 
-      &:hover:enabled {
-        background-color: var(--color-bg-hover);
+      &:enabled {
+        @include hover-background;
       }
 
       &:disabled {

@@ -36,6 +36,18 @@ test("on very small screens the icons scroll and the logo stays @phone", async (
   expect(await box(logo)).toEqual(logoBefore);
 });
 
+test("on touch screens, the entry that was tapped last is not highlighted after a return to the page @phone", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  test.skip(await page.evaluate(() => matchMedia("(hover: hover)").matches), "this browser has a mouse, and the phones of the other engines run it");
+  const blog = page.locator('.menu-item[href="/blog/"]');
+  const lookBefore = await styleOf(blog, "background-color");
+  // Phones leave :hover on it.
+  await blog.hover();
+  expect(await blog.evaluate((item) => item.matches(":hover"))).toBe(true);
+  await expect(blog).toHaveCSS("background-color", lookBefore);
+});
+
 for (const isApp of [false, true]) {
   test(`icons keep their size while they are pressed ${isApp ? "in the app" : "on the website"} @phone`, async ({ page }) => {
     if (isApp) await page.addInitScript(asApp);

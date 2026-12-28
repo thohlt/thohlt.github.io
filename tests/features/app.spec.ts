@@ -124,6 +124,23 @@ test.describe("as an app", () => {
     });
   }
 
+  test("the bar highlights only the current entry, also while another one is under the pointer @phone", async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    const looks = (): Promise<string[]> => tabs(page).evaluateAll((items) => items.map((item) => {
+      const { backgroundColor, borderTopColor } = getComputedStyle(item);
+      return `${backgroundColor} ${borderTopColor}`;
+    }));
+    const before = await looks();
+    expect(new Set(before.slice(1)).size).toBe(1);
+    expect(before[0]).not.toBe(before[1]);
+    // Phones leave :hover on the entry that was tapped last, also when they come back to the page.
+    await tab(page, "/blog/").hover();
+    expect(await tab(page, "/blog/").evaluate((item) => item.matches(":hover"))).toBe(true);
+    expect(await looks()).toEqual(before);
+  });
+
   test("nothing but the highlight separates the bar from the page @phone", async ({ page }) => {
     await page.setViewportSize(PHONE);
     await page.goto("/uses/");

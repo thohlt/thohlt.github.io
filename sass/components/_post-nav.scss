@@ -16,9 +16,7 @@
     border-radius: var(--radius);
     text-decoration: none;
 
-    &:hover {
-      background-color: var(--color-bg-hover);
-    }
+    @include hover-background;
 
     &[rel="next"] {
       grid-column: -2;
