@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs the page and feature tests in the browsers of an older Playwright image.
 # v1.46.1-jammy: Chromium 128, Firefox 128 (about the oldest with all of Baseline widely available)
-# v1.49.1-noble: Safari 18.2 (older ones open no AVIF and save no keys on Linux, unlike on a Mac)
+# v1.51.1-noble: Safari 18.4 (older builds for Linux open no AVIF, save no keys or crash when a page loads again)
 # v1.56.0-noble: Chromium 141, Firefox 142, Safari 26.0 (holds some animations back)
 set -euo pipefail
 

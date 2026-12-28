@@ -47,7 +47,7 @@ Everything is American English: "recognize", "toward", "gray", "email", dates li
 - `npm run lint --prefix tests`: type checks (TypeScript 7), Oxlint and Stylelint
 - `npm test --prefix tests -- theme --project=chrome-desktop`: one test file in one browser; without arguments, everything
 - `npm run compare --prefix tests`: screenshots before and after, against `origin/main`
-- `ENGINES=chromium,firefox tests/old-browsers.sh v1.46.1-jammy` and `ENGINES=webkit tests/old-browsers.sh v1.49.1-noble`: tests in older browsers (Docker)
+- `ENGINES=chromium,firefox tests/old-browsers.sh v1.46.1-jammy` and `ENGINES=webkit tests/old-browsers.sh v1.51.1-noble`: tests in older browsers (Docker)
 
 ## Decisions by Thilo, not to be undone
 
