@@ -45,6 +45,7 @@ const nextButton = find(HTMLButtonElement, ".lightbox-next", dialog);
 const [caption] = findAll(HTMLElement, ".lightbox-caption", dialog);
 const [original] = findAll(HTMLElement, ".lightbox-original", dialog);
 const [originalLink] = findAll(HTMLAnchorElement, ".lightbox-original a", dialog);
+const [playButton] = findAll(HTMLButtonElement, ".lightbox-play", dialog);
 // Only in posts.
 const [zoomButton] = findAll(HTMLButtonElement, ".lightbox-zoom", dialog);
 
@@ -54,6 +55,9 @@ let openedLink: HTMLAnchorElement | null = null;
 let latestRequest = 0;
 let swipeStart: (Point & { shift?: number | undefined }) | null = null;
 let originalDownload = new AbortController();
+let playing = new AbortController();
+// Where a video goes on after it could not be loaded.
+let resumeAt = 0;
 
 const pinchZoom = (): number => window.visualViewport?.scale ?? 1;
 const visibleLinks = (): HTMLAnchorElement[] => findAll(HTMLAnchorElement, ".gallery > :not([hidden]) > a, .post-image");
@@ -131,17 +135,68 @@ const resetOriginal = (): void => {
   originalLink.textContent = "Original";
 };
 
+// The first picture stays under the player, so that the viewer can close and page with it.
+const stopVideo = (): void => {
+  playing.abort();
+  playing = new AbortController();
+  const [video] = findAll(HTMLVideoElement, "video", figure);
+  if (!video) return;
+  if (document.activeElement === video) closeButton.focus();
+  video.remove();
+};
+
+const offerVideo = (canPlay: boolean, message = ""): void => {
+  stopVideo();
+  resumeAt = 0;
+  if (!playButton) return;
+  if (!canPlay && document.activeElement === playButton) closeButton.focus();
+  playButton.hidden = !canPlay;
+  playButton.setAttribute("aria-label", message === "" ? "Play the video" : message);
+  find(HTMLElement, "span", playButton).textContent = message;
+};
+
+const playVideo = (): void => {
+  const player = links[currentIndex]?.createPlayer?.(playing.signal);
+  if (!player || !playButton) return;
+  const picture = shownImage();
+  player.poster = picture.src;
+  player.setAttribute("aria-label", picture.alt);
+  player.style.setProperty("--ratio", picture.style.getPropertyValue("--ratio"));
+  player.addEventListener("error", () => {
+    const { currentTime } = player;
+    offerVideo(true, "The video could not be loaded. Try again.");
+    resumeAt = currentTime;
+    playButton.focus();
+  }, { signal: playing.signal });
+  // Before the caption, which stays on top.
+  picture.after(player);
+  player.currentTime = resumeAt;
+  // At once, because Safari allows sound only right after a tap. It rejects when the video is stopped again.
+  player.play().catch(() => undefined);
+  player.focus();
+  playButton.hidden = true;
+};
+
+const saveFile = (address: string, name: string): void => {
+  Object.assign(document.createElement("a"), { href: address, download: name }).click();
+  // Safari asks first whether to save it.
+  setTimeout(() => { URL.revokeObjectURL(address); }, 60_000);
+};
+
 // A private photo has no address of its own: it is downloaded and decrypted first.
-const openPrivateOriginal = async (decryptPhoto: DecryptPhoto, shownLink: HTMLAnchorElement): Promise<void> => {
+const openPrivateOriginal = async (decryptPhoto: DecryptPhoto, shownLink: HTMLAnchorElement, videoFile?: string): Promise<void> => {
   if (shownLink.hasAttribute("aria-busy")) return;
   const { signal } = originalDownload;
   shownLink.setAttribute("aria-busy", "true");
   shownLink.textContent = "Loading…";
-  const address = await decryptPhoto("original", signal).catch(() => "");
+  const address = await decryptPhoto("original", signal, (share) => {
+    if (!signal.aborted) shownLink.textContent = `Loading… ${Math.round(share * 100)}%`;
+  }).catch(() => "");
   if (signal.aborted) return;
   resetOriginal();
   if (address === "") shownLink.textContent = "Original (could not be loaded)";
-  else location.assign(address);
+  else if (videoFile === undefined) location.assign(address);
+  else saveFile(address, videoFile);
 };
 
 const updateCaption = (link: HTMLAnchorElement): void => {
@@ -155,6 +210,7 @@ const updateCaption = (link: HTMLAnchorElement): void => {
 
 const updateDetails = (index: number, link: HTMLAnchorElement): void => {
   resetOriginal();
+  offerVideo(link.createPlayer !== undefined);
   position.textContent = `${index + 1} of ${links.length}`;
   updateCaption(link);
   // Read first: Chrome 141 drops the focus as soon as the button is disabled.
@@ -442,6 +498,7 @@ const close = (): void => {
   latestRequest += 1; // A photo that is still loading comes too late.
   swipeStart = null;
   removeLeaving();
+  offerVideo(false);
   const link = links[currentIndex];
   if (link) bringIntoView(link);
   const shrinking = link && !isSecondCall ? shrinkTo(thumbnailBox(link)) : undefined;
@@ -482,17 +539,22 @@ nextButton.addEventListener("click", () => { void show(currentIndex + 1); });
 closeButton.addEventListener("click", close);
 // Not on the link itself: Lighthouse reports links with a listener but no address as not crawlable.
 original?.addEventListener("click", (event) => {
-  const decryptPhoto = links[currentIndex]?.decryptPhoto;
+  const { decryptPhoto, dataset } = links[currentIndex] ?? {};
   if (!originalLink || event.target !== originalLink || !decryptPhoto || hasModifier(event)) return;
   event.preventDefault();
-  void openPrivateOriginal(decryptPhoto, originalLink);
+  void openPrivateOriginal(decryptPhoto, originalLink, dataset?.file);
 });
 
 zoomButton?.addEventListener("click", () => { toggleZoom(); });
+playButton?.addEventListener("click", playVideo);
 
 const SCROLL_STEPS: Record<string, [number, number]> = { ArrowLeft: [-80, 0], ArrowRight: [80, 0], ArrowUp: [0, -80], ArrowDown: [0, 80] };
 
+// The controls of a player have their own keys and gestures.
+const isInPlayer = ({ target }: Event): boolean => target instanceof HTMLVideoElement;
+
 dialog.addEventListener("keydown", (event) => {
+  if (isInPlayer(event)) return;
   const step = SCROLL_STEPS[event.key];
   if (isMagnified() && step) {
     event.preventDefault();
@@ -521,7 +583,7 @@ window.visualViewport?.addEventListener("resize", () => {
 dialog.addEventListener(
   "touchmove",
   (event) => {
-    if (event.touches.length === 1 && !isPannable()) event.preventDefault();
+    if (event.touches.length === 1 && !isPannable() && !isInPlayer(event)) event.preventDefault();
   },
   { passive: false },
 );
@@ -535,7 +597,7 @@ const swipeDistance = (event: PointerEvent): number => {
 dialog.addEventListener("pointerdown", (event) => {
   // A second finger ends the swipe and starts to zoom.
   if (swipeStart) letGo();
-  swipeStart = event.pointerType !== "mouse" && event.isPrimary && !isPannable() ? { x: event.clientX, y: event.clientY } : null;
+  swipeStart = event.pointerType !== "mouse" && event.isPrimary && !isPannable() && !isInPlayer(event) ? { x: event.clientX, y: event.clientY } : null;
 });
 dialog.addEventListener("pointermove", (event) => {
   if (!swipeStart) return;

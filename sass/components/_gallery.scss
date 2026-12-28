@@ -233,6 +233,11 @@ $frame: 0.5rem;
       opacity: 0;
     }
 
+    &[data-video]::before {
+      @include expand-chip($play-icon);
+      opacity: 1;
+    }
+
     &:is(:hover, :focus-visible) {
       &::before {
         opacity: 1;

@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import type { Locator, Page, Route } from "@playwright/test";
 import type { Photo, SealedFile } from "../../ts/js/photo-index.mts";
-import { createKey, readIndex, sealImage, sealIndex } from "../sealing.ts";
+import { createKey, readIndex, sealFile, sealIndex } from "../sealing.ts";
 import { type Box, animationsDone, box, createSignal, defined, deviceFor, expect, hiddenFocusFrame, nextFrame, test } from "../helpers.ts";
 import { PUBLIC } from "../site.ts";
 
@@ -14,12 +14,12 @@ const [KEY, OTHER_KEY, REMOVED_KEY] = [createKey(), createKey(), createKey()];
 const publicPhotos = `${PUBLIC}/photography/optimized/`;
 const image = defined(readdirSync(publicPhotos)[0]);
 const files = new Map<string, string | Buffer>();
-const publish = (picture = readFileSync(publicPhotos + image)): SealedFile => {
-  const { content, ...access } = sealImage(picture);
-  files.set(access.file, content);
+const publish = (content = readFileSync(publicPhotos + image), type = "image/webp"): SealedFile => {
+  const { content: sealed, ...access } = sealFile(content, type);
+  files.set(access.file, sealed);
   return access;
 };
-const photo = (name: string, year: string, caption: string): Required<Photo> => ({ name, year, caption, width: 2560, height: 1707, thumbnail: publish(), medium: publish(), large: publish(), original: publish() });
+const photo = (name: string, year: string, caption: string): Required<Omit<Photo, "video">> => ({ name, year, caption, width: 2560, height: 1707, thumbnail: publish(), medium: publish(), large: publish(), original: publish() });
 
 const PHOTOS = [
   photo("DSC90003", "2026", "Oslo, Norway"),

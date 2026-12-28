@@ -1,11 +1,12 @@
 {% extends "base.html" %}
 
 {% block script_hashes %} {{<inline_script_hash name="photos-head"/>}} {{<inline_script_hash name="photos-gallery"/>}}{% endblock script_hashes %}
+{% block media_sources %}; media-src blob:{% endblock media_sources %}
 {% block styles %}{{<css file="gallery"/>}}{{<css file="viewer"/>}}{% endblock styles %}
 {% block modules %}
 {{<module src="js/gallery-filter.mjs" imports={["js/data.mjs", "js/motion.mjs"]}/>}}
 {{<module src="js/lightbox.mjs"/>}}
-{{<module src="js/private-photos.mjs" imports={["js/data.mjs", "js/motion.mjs", "js/photo-index.mjs", "js/photo-key.mjs"]}/>}}
+{{<module src="js/private-photos.mjs" imports={["js/data.mjs", "js/motion.mjs", "js/photo-index.mjs", "js/photo-key.mjs", "js/private-video.mjs"]}/>}}
 {% endblock modules %}
 
 {% block container_class %} container-wide{% endblock container_class %}

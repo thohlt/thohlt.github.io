@@ -62,7 +62,8 @@ html[data-opening-photo] {
     display: contents;
   }
 
-  img {
+  img,
+  video {
     grid-area: 1 / 1;
     // Follows the finger while swiping.
     transform: translate(var(--drag, 0), var(--lift, 0));
@@ -70,6 +71,40 @@ html[data-opening-photo] {
     aspect-ratio: var(--ratio, 1.5);
     block-size: auto;
     background: center / cover no-repeat;
+  }
+
+  // Chrome paints it above the player, although it comes first.
+  figure:has(video) img {
+    visibility: hidden;
+  }
+
+  .lightbox-play {
+    grid-area: 1 / 1;
+    position: static;
+    grid-auto-flow: column;
+    gap: 0.5rem;
+    transform: translateY(var(--lift, 0));
+    inline-size: auto;
+    min-inline-size: 4rem;
+    block-size: 4rem;
+    padding-inline: 1rem;
+    color: #fff;
+    border: none;
+    border-radius: 2rem;
+
+    &,
+    &:hover {
+      background-color: rgb(0 0 0 / 50%);
+    }
+
+    .icon {
+      inline-size: 2rem;
+      block-size: 2rem;
+    }
+
+    span:empty {
+      display: none;
+    }
   }
 
   figcaption {
@@ -271,7 +306,7 @@ html[data-opening-photo] {
 @media (prefers-reduced-motion: no-preference) {
   .lightbox {
     // A bar fades as a whole: its arrows must not fade when paging dims them.
-    $controls: ".lightbox-close, .lightbox-zoom, figcaption, .lightbox-nav, .lightbox:not([data-controls='below']) .lightbox-nav > *";
+    $controls: ".lightbox-play, .lightbox-close, .lightbox-zoom, figcaption, .lightbox-nav, .lightbox:not([data-controls='below']) .lightbox-nav > *";
 
     &,
     &::backdrop,

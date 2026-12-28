@@ -121,7 +121,7 @@ jobs:
       - name: Test the files, which "npm run coverage" leaves out
         if: matrix.shard == 'files'
         run: |
-          sudo apt-get install --yes imagemagick
+          sudo apt-get install --yes ffmpeg imagemagick
           npm run test:files --prefix tests
 
       - name: Upload the test report
