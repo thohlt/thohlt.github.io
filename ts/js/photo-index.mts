@@ -8,7 +8,11 @@ export interface SealedFile {
   type: string;
 }
 
-export interface Photo extends Record<Exclude<PhotoSize, "original">, SealedFile> {
+export interface Photo {
+  thumbnail: SealedFile;
+  // Photos published before December 28, 2026 lack it and have their original beside them on the website.
+  medium?: SealedFile;
+  large: SealedFile;
   original?: SealedFile;
   name: string;
   year: string;
@@ -25,7 +29,7 @@ const sealedFileFrom = (data: unknown): SealedFile => ({
 });
 
 const photoFrom = (data: unknown): Photo => {
-  const original = valueIn(data, "original");
+  const [medium, original] = [valueIn(data, "medium"), valueIn(data, "original")];
   return {
     name: textIn(data, "name"),
     year: textIn(data, "year"),
@@ -33,6 +37,7 @@ const photoFrom = (data: unknown): Photo => {
     width: numberIn(data, "width"),
     height: numberIn(data, "height"),
     thumbnail: sealedFileFrom(valueIn(data, "thumbnail")),
+    ...medium !== undefined && { medium: sealedFileFrom(medium) },
     large: sealedFileFrom(valueIn(data, "large")),
     ...original !== undefined && { original: sealedFileFrom(original) },
   };

@@ -18,7 +18,9 @@ To take a photo offline, delete it there and publish again.
 
 Your file is published too, encrypted and unchanged, behind the link "Original" in the viewer. People with a key also get what the camera or phone wrote into it, which can be the exact place. The smaller versions have none of that.
 
-Together, the encrypted files can have 800 MB, because GitHub Pages allows 1 GB for the whole website. With originals of 9 MB, that is enough for about 80 photos.
+The website itself has only the smaller versions, about 0.8 MB per photo. Together they can have 800 MB, because GitHub Pages allows 1 GB for the whole website, so there is room for about 1,000 photos.
+
+The originals are in the [release](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases) `private-originals`, one encrypted file each. A release can have 1,000 files, and GitHub limits neither their total size nor the downloads. Each original is uploaded only once. When you delete a photo and publish, its file is deleted, and GitHub keeps no older version that anyone could open.
 
 ## People
 
@@ -28,11 +30,12 @@ Together, the encrypted files can have 800 MB, because GitHub Pages allows 1 GB 
 ./private-photos/manage.sh list
 ```
 
+- After `remove`, every original gets a new secret and is uploaded again. Until that is done, the link "Original" does not work for the others.
 - Each command waits until the website shows the change. Someone is removed only when it says "Done".
 - Give everyone a key of their own, so you can remove one person later. Send it in an encrypted messenger such as Signal.
 - They paste it on the photos page behind the padlock. The browser remembers it until they remove it there.
 - Whoever has the key has the access. If one gets into the wrong hands, remove the person and add them again.
-- Use only one computer for this, and keep a copy of `~/private-photos` in a safe place. It has all keys: without it, everyone needs a new one.
+- Use only one computer for this, and keep a copy of `~/private-photos` in a safe place. It has all keys: without `people.json`, everyone needs a new one, and without `originals.json`, all originals are uploaded again.
 
 ## What it protects against
 
@@ -40,7 +43,8 @@ Together, the encrypted files can have 800 MB, because GitHub Pages allows 1 GB 
 - Each photo has a random secret of its own. It is encrypted with AES-256 and then signed with HMAC-SHA-512, so nobody can change it unnoticed. The list of photos has the secrets of the photos, and its own secret is encrypted for each person with their key (HKDF with SHA-512). A key has 512 random bits, so nobody can guess one.
 - `manage.sh` leaves the encryption to OpenSSL and never passes it a key as an option, because other users of the computer could see that.
 - Quantum computers do not help to open the files: they threaten public-key methods such as RSA and elliptic curves, and there is none here. AES-256 and SHA-512 are among the methods that the NSA approves against them (CNSA 2.0).
-- Everything gets new keys and file names each time you publish, and the old files are deleted from GitHub. So a removed person can open neither the new photos nor the old ones on the website.
+- Everything on the website gets new keys and file names each time you publish, and the old files are deleted from GitHub. The originals get theirs when you remove someone. So a removed person can open neither the new photos nor the old ones.
+- Browsers let a page load files of a release only as a script. So the originals are scripts that hold nothing but encrypted data. They run in a frame that can reach neither the page nor the saved key, and the page checks their signature.
 
 ## What it cannot prevent
 

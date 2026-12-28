@@ -28,3 +28,5 @@ dark_theme = "github-dark-high-contrast"
 [extra]
 # Each opened original counts against the LFS bandwidth quota.
 originals_url = "https://media.githubusercontent.com/media/thohlt/thohlt.github.io/main/static/photography/"
+# A release with the encrypted originals of the private photos, which manage.sh writes.
+private_originals_url = "https://github.com/thohlt/thohlt.github.io/releases/download/private-originals/"

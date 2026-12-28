@@ -27,6 +27,8 @@ type Look = Pick<CSSStyleDeclaration, "transform" | "opacity">;
 
 const SWIPE_DISTANCE = 50;
 const PAGING_SHIFT = 64;
+// Of the smaller size for the viewer, see private-photos/manage.sh.
+const MEDIUM_WIDTH = 1600;
 const MAX_MAGNIFICATION = 2.5;
 const MIN_MAGNIFICATION = 1.15;
 const FADE = "fade";
@@ -53,6 +55,8 @@ let latestRequest = 0;
 let swipeStart: (Point & { shift?: number | undefined }) | null = null;
 let originalDownload = new AbortController();
 
+// Safari 15 on an iPad reports less than 1 while the window changes its size.
+const pinchZoom = (): number => Math.max(window.visualViewport?.scale ?? 1, 1);
 const visibleLinks = (): HTMLAnchorElement[] => findAll(HTMLAnchorElement, ".gallery > :not([hidden]) > a, .post-image");
 const thumbnailIn = (link: HTMLAnchorElement): HTMLImageElement => find(HTMLImageElement, "img", link);
 const shownImage = (): HTMLImageElement => find(HTMLImageElement, "img", figure);
@@ -81,7 +85,21 @@ const loadImage = (url: string, { srcset, sizes, address = url }: ImageSource = 
 
 // The photos of the gallery come in two sizes, and the browser takes the one that fits the window.
 // private-photos.mts gives its links a function that decrypts the photo.
-const loadLarge = (link: HTMLAnchorElement): LoadedImage => loadImage(link.href, link.decryptPhoto ? { address: link.decryptPhoto("large") } : link.dataset);
+const privateSizeFor = ({ width, height }: DOMStringMap): PhotoSize => {
+  const shownWidth = Math.min(root.clientWidth, (root.clientHeight * Number(width)) / Number(height)) * pinchZoom();
+  return shownWidth * devicePixelRatio > MEDIUM_WIDTH ? "large" : "medium";
+};
+
+const loadLarge = (link: HTMLAnchorElement): LoadedImage => (
+  loadImage(link.href, link.decryptPhoto ? { address: link.decryptPhoto(privateSizeFor(link.dataset)) } : link.dataset)
+);
+
+// The window or the zoom can change after a photo was loaded. It never goes back to the smaller size.
+const enlargePrivate = async (link: HTMLAnchorElement | undefined): Promise<void> => {
+  if (!link?.decryptPhoto || privateSizeFor(link.dataset) !== "large") return;
+  const [image, address] = await Promise.all([loadLarge(link).ready, link.decryptPhoto("large").catch(() => "")]);
+  if (address !== "" && image.src !== address) image.src = address;
+};
 
 const shownSource = ({ currentSrc, src }: HTMLImageElement): string => (currentSrc === "" ? src : currentSrc);
 
@@ -118,10 +136,9 @@ const resetOriginal = (): void => {
 const openPrivateOriginal = async (decryptPhoto: DecryptPhoto, shownLink: HTMLAnchorElement): Promise<void> => {
   if (shownLink.hasAttribute("aria-busy")) return;
   const { signal } = originalDownload;
-  const showProgress = (share: number): void => { shownLink.textContent = `Loading ${Math.floor(share * 100)}%`; };
   shownLink.setAttribute("aria-busy", "true");
-  showProgress(0);
-  const address = await decryptPhoto("original", { signal, onProgress: showProgress }).catch(() => "");
+  shownLink.textContent = "Loading…";
+  const address = await decryptPhoto("original", signal).catch(() => "");
   if (signal.aborted) return;
   resetOriginal();
   if (address === "") shownLink.textContent = "Original (could not be loaded)";
@@ -392,6 +409,7 @@ const show = async (index: number): Promise<void> => {
   root.removeAttribute("data-opening-photo");
   preloadNeighbours(index, link);
   if (firstReady !== large.image) await showLargeWhenLoaded(large, link, request);
+  if (request === latestRequest) await enlargePrivate(link);
 };
 
 // Without @property (before Firefox 128) lengths come back as written, not in px.
@@ -493,15 +511,16 @@ dialog.addEventListener("keydown", (event) => {
   void show(target);
 });
 
-const isPinchZoomed = (): boolean => (window.visualViewport?.scale ?? 1) > 1.01;
+const isPinchZoomed = (): boolean => pinchZoom() > 1.01;
 const isPannable = (): boolean => isPinchZoomed() || isMagnified();
 window.visualViewport?.addEventListener("resize", () => {
   dialog.toggleAttribute("data-zoomed", isPinchZoomed());
   const image = figure.querySelector("img");
-  const width = links[currentIndex]?.dataset.width;
-  if (!isPinchZoomed() || !image || width === undefined) return;
+  const link = links[currentIndex];
+  if (!isPinchZoomed() || !image || !link) return;
+  void enlargePrivate(link);
   // Lets the browser swap in the largest file.
-  if (image.srcset !== "") image.sizes = `${width}px`;
+  if (image.srcset !== "") image.sizes = `${link.dataset.width ?? ""}px`;
 });
 
 // After a drag it did not scroll, Chrome on Android drops the next tap's click.
@@ -571,6 +590,7 @@ dialog.addEventListener("close", () => {
 addEventListener("resize", () => {
   placeControls();
   resetZoom();
+  if (dialog.open) void enlargePrivate(links[currentIndex]);
 });
 addEventListener("hashchange", openFromHash);
 dialog.dataset.ready = "";

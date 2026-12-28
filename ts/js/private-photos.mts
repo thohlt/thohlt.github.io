@@ -111,6 +111,8 @@ const derive = async (key: CryptoKey, salt: BufferSource, purpose: string): Prom
 type Bytes = Uint8Array<ArrayBuffer>;
 
 const SIGNATURE_LENGTH = 64;
+// A frame that could not load itself sends no message.
+const LONGEST_SILENCE = 10_000;
 
 // The first half of the secret signs the content and its context, the other half encrypts it like `openssl enc`.
 const isGenuine = async (secret: string, context: string, box: Bytes, signature: Bytes): Promise<boolean> => {
@@ -130,8 +132,8 @@ const decrypt = async (secret: string, context: string, sealed: Bytes): Promise<
 
 const toText = (buffer: ArrayBuffer): string => new TextDecoder().decode(buffer);
 
-const download = async (name: string, options: RequestInit = {}): Promise<Response> => {
-  const response = await fetch(FOLDER + name, options);
+const download = async (address: string, options: RequestInit = {}): Promise<Response> => {
+  const response = await fetch(address, options);
   if (!response.ok) throw new Error(`Status ${response.status}`);
   return response;
 };
@@ -140,27 +142,45 @@ const download = async (name: string, options: RequestInit = {}): Promise<Respon
 const downloadIndex = async (): Promise<unknown> => {
   const early = window.privateIndex;
   delete window.privateIndex;
-  const response = early ? await early : await download("index.json", { cache: "no-cache" });
+  const response = early ? await early : await download(`${FOLDER}index.json`, { cache: "no-cache" });
   return response.json();
 };
 
-const readBody = async (body: ReadableStream<Bytes>, onProgress: (length: number) => void): Promise<Uint8Array<ArrayBuffer>> => {
-  const reader = body.getReader();
-  const parts: Bytes[] = [];
-  let length = 0;
-  for (let part = await reader.read(); !part.done; part = await reader.read()) {
-    parts.push(part.value);
-    length += part.value.length;
-    onProgress(length);
-  }
-  return new Uint8Array(await new Blob(parts).arrayBuffer());
+type Download = (file: string, signal?: AbortSignal) => Promise<Bytes>;
+
+const downloadBytes: Download = async (file, signal) => {
+  const response = await download(FOLDER + file, signal ? { signal } : {});
+  return new Uint8Array(await response.arrayBuffer());
 };
 
-const loadImage = async ({ file, key, size, type }: SealedFile, { signal, onProgress }: DownloadOptions = {}): Promise<string> => {
-  const { body } = await download(file, signal ? { signal } : {});
-  if (!body) throw new Error("Empty answer");
+// The frame sends the original, if it can load it, and then another message. See inline/original-frame.ts.
+const downloadOriginal: Download = async (file, signal) => {
+  const frame = document.createElement("iframe");
+  frame.sandbox.add("allow-scripts");
+  frame.hidden = true;
+  frame.title = "Original photo";
+  frame.src = `/original-frame/#${file}`;
+  const listening = new AbortController();
+  try {
+    return await new Promise<Bytes>((resolve, reject) => {
+      const fail = (): void => { reject(new Error("No original")); };
+      addEventListener("message", ({ source, data }: MessageEvent<unknown>) => {
+        if (source !== frame.contentWindow) return;
+        if (data instanceof ArrayBuffer) resolve(new Uint8Array(data));
+        else fail();
+      }, { signal: listening.signal });
+      frame.addEventListener("load", () => { setTimeout(fail, LONGEST_SILENCE); });
+      signal?.addEventListener("abort", fail);
+      document.body.append(frame);
+    });
+  } finally {
+    listening.abort();
+    frame.remove();
+  }
+};
+
+const openImage = async ({ file, key, size, type }: SealedFile, sealed: Bytes): Promise<string> => {
   // It is filled up a little beyond its size.
-  const sealed = await readBody(body, (length) => { onProgress?.(Math.min(length / size, 1)); });
   const image = (await decrypt(key, file, sealed)).slice(0, size);
   return URL.createObjectURL(new Blob([image], { type }));
 };
@@ -179,14 +199,15 @@ const loadPhotos = async (key: CryptoKey): Promise<Photo[] | undefined> => {
 };
 
 // Returns the address of the photo in the browser's memory. A failed photo is tried again the next time.
-const photoLoader = (sizes: Partial<Record<PhotoSize, SealedFile>>): DecryptPhoto => {
+const photoLoader = (sizes: Partial<Record<PhotoSize, SealedFile>>, downloadLargest: Download): DecryptPhoto => {
   const addresses = new Map<PhotoSize, Promise<string>>();
-  return (size, options) => {
+  return (size, signal) => {
     const known = addresses.get(size);
     if (known) return known;
     const file = sizes[size];
     if (!file) return Promise.reject(new Error(`No file for ${size}`));
-    const address = loadImage(file, options);
+    const downloadSize = size === "original" ? downloadLargest : downloadBytes;
+    const address = downloadSize(file.file, signal).then((sealed) => openImage(file, sealed));
     address.catch(() => addresses.delete(size));
     addresses.set(size, address);
     return address;
@@ -208,7 +229,7 @@ const emptyImage = (width: number, height: number): string => `data:image/svg+xm
 
 const countryOf = (caption: string): string => caption.split(", ").pop() ?? "";
 
-const createItem = ({ name, year, caption, width, height, thumbnail, large, original }: Photo): HTMLLIElement => {
+const createItem = ({ name, year, caption, width, height, thumbnail, large, medium, original }: Photo): HTMLLIElement => {
   const label = `${caption}, ${year} (private)`;
   const image = Object.assign(new Image(width, height), { alt: label, src: emptyImage(width, height) });
   const link = document.createElement("a");
@@ -216,7 +237,7 @@ const createItem = ({ name, year, caption, width, height, thumbnail, large, orig
   link.href = `#${link.id}`;
   Object.assign(link.dataset, { width, height, caption: label });
   // The viewer calls it too.
-  link.decryptPhoto = photoLoader({ thumbnail, large, ...original && { original } });
+  link.decryptPhoto = photoLoader({ thumbnail, medium: medium ?? large, large, ...original && { original } }, medium ? downloadOriginal : downloadBytes);
   if (original) link.dataset.original = link.href;
   link.append(image);
   thumbnailLoader.observe(link);
