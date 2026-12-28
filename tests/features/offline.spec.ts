@@ -333,7 +333,7 @@ test.describe("as an app", () => {
 
     await site.goDown();
     await page.goto("/photos/");
-    const large = page.locator(".gallery a").first();
+    const large = page.locator(".gallery a:not([data-video])").first();
     // Large screens ask for a larger one, which is not stored.
     expect(await large.evaluate(async ({ href }: HTMLAnchorElement) => (await createImageBitmap(await (await fetch(href)).blob())).width)).toBe(1600);
     await large.click();

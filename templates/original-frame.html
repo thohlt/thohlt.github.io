@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <title>{{ page.title }}</title>
 <meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src {{<inline_script_hash name="original-frame"/>}} {{ config.extra.private_originals_url }} https://release-assets.githubusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src {{<inline_script_hash name="original-frame"/>}} {{ config.extra.releases_url }}private-originals/ {{ config.extra.releases_url }}public-videos/ https://release-assets.githubusercontent.com; base-uri 'none'; form-action 'none'">
 </head>
-<body data-originals="{{ config.extra.private_originals_url }}">
+<body data-releases="{{ config.extra.releases_url }}">
 {{<inline_script name="original-frame"/>}}
 </body>
 </html>

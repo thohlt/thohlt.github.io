@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { POST, POST_WITH_IMAGES, animationsDone, attributeOf, box, createSignal, defined, deviceFor, expect, finishAnimationsIn, largeFiles, styleOf, test } from "../helpers.ts";
+import { POST, POST_WITH_IMAGES, animationsDone, attributeOf, box, createSignal, defined, deviceFor, expect, finishAnimationsIn, largeFiles, styleOf, test, textOf } from "../helpers.ts";
 
 interface Point {
   x: number;
@@ -634,11 +634,13 @@ const actions: Record<string, Action> = {
     await expect(page.locator("#lightbox")).toBeVisible();
   }],
   paging: [GALLERY, async (page): Promise<void> => {
-    await page.locator(".gallery a").first().click();
+    await page.locator(".gallery a:not([data-video])").first().click();
     await expect(page.locator("#lightbox")).toBeVisible();
     await animationsDone(page);
+    const position = page.locator(".lightbox-position");
+    const before = await textOf(position);
     await page.keyboard.press("ArrowRight");
-    await expect(page.locator(".lightbox-position")).toHaveText(/^2 of /u);
+    await expect(position).not.toHaveText(before);
   }],
 };
 

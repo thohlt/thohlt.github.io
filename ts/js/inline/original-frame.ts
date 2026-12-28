@@ -1,10 +1,10 @@
-// GitHub does not let a page read the files of a release, but anyone may run them as a script. So manage.sh
-// writes the originals as scripts, and they run here: private-photos.mts opens this page in a frame without
-// access to the website and the saved key. It checks the signature of what it gets.
+// GitHub does not let a page read the files of a release, but anyone may run them as a script. So manage.sh and
+// videos.sh write originals and videos as scripts, and they run here: release-files.mts opens this page in a frame
+// without access to the website and the saved key. private-photos.mts checks the signature of what it gets.
 {
   const file = location.hash.slice(1);
   const isIsolated = origin === "null";
-  if (isIsolated && /^[\da-f]{32}$/u.test(file)) {
+  if (isIsolated && /^(?:private-originals|public-videos)\/[\da-f]{32}$/u.test(file)) {
     window.original = (text): void => {
       const characters = atob(text);
       const bytes = new Uint8Array(characters.length);
@@ -16,7 +16,7 @@
     const end = (): void => { parent.postMessage("end", "*"); };
     script.addEventListener("load", end);
     script.addEventListener("error", end);
-    script.src = (document.body.dataset.originals ?? "") + file;
+    script.src = (document.body.dataset.releases ?? "") + file;
     document.head.append(script);
   }
 }

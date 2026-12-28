@@ -17,7 +17,7 @@ test("a photo opens large in the gallery", async ({ page }) => {
   await page.goto("/");
   const place = (await textOf(photos(page).first())).trim();
   await photos(page).first().click();
-  await expect(page).toHaveURL(/\/photos\/#\d+$/u);
+  await expect(page).toHaveURL(/\/photos\/#(?:\d+|video-[\w-]+)$/u);
   await expect(page.locator("#lightbox")).toBeVisible();
   await expect(page.locator("#lightbox figcaption")).toContainText(place);
 });

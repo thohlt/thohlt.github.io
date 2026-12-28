@@ -22,7 +22,7 @@
   <ul class="recent-photos" role="list">
     {%- for photo in gallery.extra.photos[-3:] | reverse %}
     <li>
-      <a href="{{ gallery.permalink | safe }}#{{ photo.file | replace(from='DSC', to='') | replace(from='.JPG', to='') }}">
+      <a href="{{ gallery.permalink | safe }}#{{<photo_id file={photo.file}/>}}">
         {{<photo_image file={photo.file} alt="" sizes={"(width >= 40em) min(33vw, 19rem), 100vw" if loop.first else "(width >= 40em) min(33vw, 19rem), 50vw"}/>}}
         {{ photo.caption }}
       </a>

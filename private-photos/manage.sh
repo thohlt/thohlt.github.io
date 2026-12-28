@@ -17,12 +17,7 @@ smaller_versions=$folder/smaller
 release=private-photos
 # One file per original, which the browser loads from there: the website has no room for them.
 originals_release=private-originals
-# GitHub allows this many files in a release.
-max_files=1000
-# Videos start after the first piece. Shorter ones would start sooner, but fewer minutes would fit in the release.
-piece_seconds=8
-# The browser has to decrypt each part of an original video in its memory, and phones have little.
-part_megabytes=64
+notes="Encrypted. The website shows them to people with a key."
 # GitHub Pages allows 1 GB for the whole site.
 max_megabytes=800
 size_step=65536
@@ -31,14 +26,12 @@ index_archive=private-photos.tar
 # The checks run first if they have not passed in the last days.
 longest_deploy=$((45 * 60))
 
+# shellcheck source=photo-tools.sh
+source "$(dirname "$0")/../photo-tools.sh"
+
 # Set while something is published. The folder also keeps out a second command.
 work=
 advice=
-
-fail() {
-  echo "$*" >&2
-  exit 1
-}
 
 finish() {
   local status=$?
@@ -117,80 +110,6 @@ publish_image() {
   size=$(stat -c %s "$image")
   { cat "$image"; head -c $((size_step - size % size_step)) /dev/zero; } | seal "$secret" "$file" | "$format" > "$target/$file"
   printf '{"file":"%s","key":"%s","size":%s,"type":"%s"}' "$file" "$secret" "$size" "$type"
-}
-
-# Makes a smaller version and prints its width and height. Of the metadata, only the color profile stays.
-resize() {
-  # Only the first picture of an animation.
-  magick "$1[0]" -auto-orient -resize "$2x>" +profile '!icc,*' -quality "$3" -define webp:method=6 -format '%w %h' -write info: "$4"
-}
-
-make_smaller_versions() {
-  local photo=$1 target=$2
-  resize "$photo" 960 70 "$target/thumbnail.webp" > /dev/null
-  # For phones, as in templates/photos.html.
-  resize "$photo" 1600 75 "$target/medium.webp" > /dev/null
-  resize "$photo" 2560 75 "$target/large.webp" > "$target/size"
-}
-
-# Prints a property of the picture (v) or the sound (a) of a video.
-probe() { ffprobe -v error -select_streams "$2:0" -show_entries "stream=$3" -of default=nk=1:nw=1 "$1" | head -n 1; }
-
-# Photos stay as they are, but cameras write videos that no browser plays. H.264 and AAC play everywhere, in Full HD
-# at most. Each piece can be played on its own, see ts/js/private-video.mts.
-convert_video() {
-  local video=$1 target=$2 parts=$work/parts part filters='' sound=()
-  if [[ $(probe "$video" v field_order) =~ ^(tt|bb|tb|bt)$ ]]; then filters='bwdif,'; fi
-  # HDR of phones, which would look pale in the pictures and in many browsers.
-  if [[ $(probe "$video" v color_transfer) =~ ^(arib-std-b67|smpte2084)$ ]]; then
-    filters+='zscale=t=linear:npl=100,format=gbrpf32le,tonemap=hable,zscale=p=bt709:t=bt709:m=bt709:r=tv,'
-  fi
-  # Square pixels, and not enlarged.
-  filters+="scale=trunc(iw*sar/2)*2:ih,setsar=1,scale='min(1920,iw)':'min(1920,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2"
-  # As long as the picture, because browsers play a piece only where it has both.
-  if [ -n "$(probe "$video" a codec_name)" ]; then sound=(-map 0:a:0 -af 'aresample=async=1:first_pts=0,apad' -shortest -c:a aac -b:a 160k -ac 2); fi
-  rm -rf "$parts"
-  mkdir "$parts" "$target/pieces"
-  # No B-frames, because they would delay the first picture, and Safari waits forever for what is missing before it.
-  # A key frame every second, because after a jump, a browser has to decode everything from the last one.
-  ffmpeg -nostdin -v error -stats -i "$video" -map 0:v:0 "${sound[@]}" -map_metadata -1 -map_chapters -1 \
-    -vf "$filters" -fpsmax 60 -c:v libx264 -preset medium -bf 0 -profile:v high -pix_fmt yuv420p -crf 21 -maxrate 8M -bufsize 16M \
-    -force_key_frames 'expr:gte(t,n_forced)' \
-    -f hls -hls_time "$piece_seconds" -hls_playlist_type vod -hls_segment_type fmp4 -hls_fmp4_init_filename start -hls_segment_filename "$parts/%04d.m4s" "$parts/list.m3u8"
-  for part in "$parts"/*.m4s; do cat "$parts/start" "$part" > "$target/pieces/$(basename "$part" .m4s)"; done
-  # The first picture, for the gallery.
-  ffmpeg -nostdin -v error -i "$target/pieces/0000" -frames:v 1 -f image2 -c:v png "$work/picture"
-  make_smaller_versions "$work/picture" "$target"
-  sed -n 's/^#EXTINF:\([0-9.]*\).*/\1/p' "$parts/list.m3u8" |
-    jq -cs --arg type "$(type_of_piece "$target/pieces/0000")" --argjson parts "$(count_parts "$video")" '{$type, durations: ., $parts}' > "$target/video"
-  rm -r "$parts" "$work/picture"
-}
-
-count_parts() {
-  local bytes=$((part_megabytes * 1024 * 1024))
-  echo $((($(stat -c %s "$1") + bytes - 1) / bytes))
-}
-
-# Browsers want to know the profile and level of H.264 in hexadecimal: "High" is 64.
-type_of_piece() {
-  local level audio
-  level=$(probe "$1" v level)
-  audio=$(probe "$1" a codec_name)
-  printf 'video/mp4; codecs="avc1.6400%02x%s"' "$level" "${audio:+, mp4a.40.2}"
-}
-
-is_video() {
-  local format
-  command -v ffprobe > /dev/null || fail "\"ffmpeg\" is not installed, which videos need. See private-photos/README.md."
-  format=$(ffprobe -v quiet -select_streams v -show_entries format=format_name:stream=codec_type -of default=nk=1:nw=1 "$1") || return 1
-  [[ $format =~ video.*(mpegts|mov,mp4) ]]
-}
-
-# Browsers do not let a page read the files of a release, but run them. See ts/js/inline/original-frame.ts.
-as_script() {
-  printf 'original("'
-  base64 -w 0
-  printf '")'
 }
 
 # Adds the names and secrets of a photo to a list.
@@ -340,23 +259,11 @@ publish_index() {
     '{$salt, access: ($access | add // {}), $photos, archives: $archives[0]}' > "$work/index/index.json"
 }
 
-create_release() {
-  local tag=$1 title=$2
-  gh release view "$tag" > /dev/null 2>&1 || gh release create "$tag" --latest=false --title "$title" --notes "Encrypted. The website shows them to people with a key."
-}
-
-# Prints the ID, the name and the state of each file. An interrupted upload leaves one that is not "uploaded".
-stored_files() {
-  local id
-  id=$(gh api "repos/{owner}/{repo}/releases/tags/$1" --jq .id)
-  gh api --paginate "repos/{owner}/{repo}/releases/$id/assets?per_page=100" --jq '.[] | "\(.id) \(.name) \(.state)"'
-}
-
 # Only what is at GitHub counts as uploaded: the list on this computer can be an older copy.
-uploaded_names() { stored_files "$1" | sed -n 's/^[0-9]* \(.*\) uploaded$/\1/p' | jq -Rn '[inputs]'; }
+uploaded_names() { stored_files "$1" | sed -n 's/^[0-9]* \(.*\) [0-9]* uploaded$/\1/p' | jq -Rn '[inputs]'; }
 
 find_encrypted_originals() {
-  create_release "$originals_release" "Originals of the private photos"
+  create_release "$originals_release" "Originals of the private photos" "$notes"
   uploaded_names "$originals_release" > "$work/names"
   jq --slurpfile names "$work/names" --rawfile ids "$work/checksums" --arg recipe "$recipe" '
     ($ids | split("\n") | map(., "\(.)-\($recipe)")) as $ids
@@ -366,7 +273,7 @@ find_encrypted_originals() {
 
 # A deleted photo takes its whole archive with it. The others from there are encrypted again for a new one.
 find_encrypted_smaller_versions() {
-  create_release "$release" "Private photos"
+  create_release "$release" "Private photos" "$notes"
   uploaded_names "$release" > "$work/names"
   jq --slurpfile names "$work/names" --rawfile ids "$work/checksums" --arg recipe "$recipe" '
     ($ids | split("\n") | map("\(.)-\($recipe)")) as $ids
@@ -567,7 +474,7 @@ chmod 700 "$folder"
 cd "$(dirname "$0")"
 
 # A change to what is made of a photo makes all of them new.
-recipe=$({ echo "$piece_seconds $part_megabytes"; declare -f resize make_smaller_versions convert_video probe type_of_piece count_parts publish_image seal; } | sha256sum | cut -c 1-16)
+recipe=$({ echo "$piece_seconds $part_megabytes"; declare -f resize make_smaller_versions convert_video picture_end probe type_of_piece count_parts publish_image seal; } | sha256sum | cut -c 1-16)
 
 command=${1:-}
 name=${*:2}

@@ -19,4 +19,4 @@ paths:
 - `title-line.html` has eight lines that lead from the title to that drawing. A page gets one by the length of its title and description. They are drawn to the left from `M2 73`, where every drawing starts, and cut off at the title: where common screens cut (150 to 245, 420 to 430 and 490 to 545 units from the end), leave out loops and zigzags. These are at most 11 units high, or they touch the title.
 - `anchor-link.html` replaces Zola's heading anchor so the heading text stays the accessible name.
 - Links to other sites need `rel="external"` for their icon. Zola adds it in Markdown, templates set it by hand (not on links that are only an icon).
-- The sitemap leaves out `/page/1/`, which only redirects, `/offline/`, which the service worker shows without a connection, and `/original-frame/`, which loads private originals. The app keeps every page of the sitemap.
+- The sitemap leaves out `/page/1/`, which only redirects, `/offline/`, which the service worker shows without a connection, and `/original-frame/`, which loads private originals and videos. The app keeps every page of the sitemap.

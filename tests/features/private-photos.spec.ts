@@ -12,7 +12,7 @@ const ORIGINALS = "https://github.com/thohlt/thohlt.github.io/releases/download/
 const [KEY, OTHER_KEY, REMOVED_KEY] = [createKey(), createKey(), createKey()];
 
 const publicPhotos = `${PUBLIC}/photography/optimized/`;
-const image = defined(readdirSync(publicPhotos)[0]);
+const image = defined(readdirSync(publicPhotos).find((name) => name.startsWith("DSC")));
 const files = new Map<string, string | Buffer>();
 const publish = (content = readFileSync(publicPhotos + image), type = "image/webp"): SealedFile => {
   const { content: sealed, ...access } = sealFile(content, type);
@@ -371,12 +371,14 @@ interface Size {
   top: number;
   width: number;
   height: number;
+  ratio: number;
 }
 
 // Without the tilt, which would make them larger.
-const sizesOfPhotos = (page: Page): Promise<Size[]> => page.locator(".gallery > li:not([hidden])").evaluateAll((items: HTMLElement[]) => items.map(({ offsetLeft, offsetTop, offsetWidth, offsetHeight }) => (
-  { left: offsetLeft, top: offsetTop, width: offsetWidth, height: offsetHeight }
-)));
+const sizesOfPhotos = (page: Page): Promise<Size[]> => page.locator(".gallery > li:not([hidden])").evaluateAll((items: HTMLElement[]) => items.map(({ offsetLeft, offsetTop, offsetWidth, offsetHeight, style }) => {
+  const [across, down = 1] = style.getPropertyValue("--ratio").split("/").map(Number);
+  return { left: offsetLeft, top: offsetTop, width: offsetWidth, height: offsetHeight, ratio: Number(across) / down };
+}));
 
 const gapsBelow = (sizes: Size[]): { size: Size; gap: number }[] => sizes.flatMap((size, index) => {
   const below = sizes.slice(index + 1).find(({ left }) => left === size.left);
@@ -406,11 +408,12 @@ for (const width of [390, 820, 1440]) {
     for (const size of sizes) {
       expect(Math.abs(size.width - usual.width)).toBeLessThanOrEqual(1);
       // The white frame is half a rem wide.
-      const picture = (size.width - rem) * (isUpright(size) ? 3 / 2 : 2 / 3);
+      const picture = (size.width - rem) / size.ratio;
       expect(Math.abs(size.height - rem - picture)).toBeLessThanOrEqual(2);
     }
     for (const { size, gap } of gapsBelow(sizes)) {
-      const tolerance = isUpright(size) ? rem : 2;
+      // Rows are as high as most photos, so others can be a bit off.
+      const tolerance = Math.abs(size.ratio - 3 / 2) < 0.01 ? 2 : rem;
       expect(Math.abs(gap - 1.75 * rem)).toBeLessThanOrEqual(tolerance);
     }
     // Read from the top to the bottom, they are still in their order.
@@ -452,6 +455,17 @@ test("private photos stand with the public ones of the same place, and older one
   expect(captions[cologne - 1]).not.toMatch(/^Cologne/u);
   expect(captions[0]).toBe("Oslo, Norway, 2026 (private)");
   expect(captions.at(-1)).toBe("Hanover, Germany, 2019 (private)");
+});
+
+test("private photos stand with a public video of the same place @desktop", async ({ page }) => {
+  await page.route(/\/photos\/$/u, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: (await response.text()).replaceAll('data-caption="Cologne, Germany, 2026"', 'data-caption="Cologne, Germany, 2026 (video)"') });
+  });
+  await unlock(page);
+  await expect(privatePhotos(page)).toHaveCount(PHOTOS.length);
+  const captions = await page.locator(".gallery a").evaluateAll((links) => links.map(({ dataset }) => dataset.caption));
+  expect(captions[captions.indexOf("Cologne, Germany, 2026 (private)") + 1]).toBe("Cologne, Germany, 2026 (video)");
 });
 
 test("filter offers the countries and years of the private photos, also from the address", async ({ page }) => {

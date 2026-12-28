@@ -1,26 +1,19 @@
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { type Server, type ServerResponse, createServer } from "node:http";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
 import { type Page, expect, test } from "@playwright/test";
 import { listOf, valueIn } from "../public/js/data.mjs";
 import { photosFrom } from "../public/js/photo-index.mjs";
 import type { Photo, SealedFile } from "../ts/js/photo-index.mts";
 import { defined, portOf } from "./helpers.ts";
 import { derive, idOf, open, readIndex } from "./sealing.ts";
+import { LIKE_A_CAMCORDER, commandsIn, installCommands, magick, recordVideo } from "./shell.ts";
 import { problemOf } from "../public/js/photo-key.mjs";
 
 const SCRIPT = new URL("../private-photos/manage.sh", import.meta.url).pathname;
 const UNPACK_SCRIPT = new URL("../private-photos/unpack.sh", import.meta.url).pathname;
-// Version 7 of ImageMagick has one command for everything, version 6 one for each task.
-const HAS_MAGICK = spawnSync("magick", ["-version"]).status === 0;
-const magick = (...options: string[]): string => {
-  const { status, stdout, stderr } = spawnSync(HAS_MAGICK ? "magick" : "convert", options, { encoding: "utf8" });
-  if (status !== 0) throw new Error(stderr);
-  return stdout;
-};
-
 test.skip(() => test.info().project.name !== "chrome-desktop", "the script is the same for every browser");
 
 let work: string;
@@ -30,39 +23,10 @@ let running: ChildProcess;
 
 type Files = Record<string, Buffer>;
 
-// Stands in for the GitHub CLI: it writes down each call and keeps the uploaded files, and a deploy shows them on the website.
-// Each file of a release has the number of its inode as ID.
-const GH = `#!/bin/sh
-echo "$*" >> "$GH_WORK/calls"
-case "$*" in "\${GH_FAILS:-nothing}"*) echo "no connection" >&2; exit 1 ;; esac
-case "$*" in
-  "release upload "*)
-    release=$3
-    shift 3
-    for file; do if [ "$file" != --clobber ]; then cp "$file" "$GH_WORK/releases/$release"; fi; done ;;
-  "workflow run"*) tar -xOf "$GH_WORK/releases/private-photos/private-photos.tar" index.json > "$GH_WORK/live.json" ;;
-  *"releases/tags/"*) echo "\${2##*/}" ;;
-  *"/assets?"*)
-    release=\${3%/assets*}
-    find "$GH_WORK/releases/\${release##*/}" -type f -printf "%i %f uploaded\\n" | while read -r id name state; do
-      if grep -qs "$name" "$GH_WORK/interrupted"; then state=starter; fi
-      echo "$id $name $state"
-    done ;;
-  *"releases/assets/"*DELETE) id=\${2##*/}; find "$GH_WORK/releases" -inum "$id" -delete ;;
-  *"artifacts?name=github-pages"*) echo 41; echo 42 ;;
-esac
-exit 0
-`;
-
 test.beforeEach(async () => {
   work = mkdtempSync(join(tmpdir(), "private-photos-test-"));
   folder = join(work, "home");
-  mkdirSync(join(work, "bin"));
-  for (const release of ["private-photos", "private-originals"]) mkdirSync(join(work, "releases", release), { recursive: true });
-  writeFileSync(join(work, "bin/gh"), GH);
-  chmodSync(join(work, "bin/gh"), 0o755);
-  const command = spawnSync("which", [HAS_MAGICK ? "magick" : "convert"], { encoding: "utf8" }).stdout.trim();
-  writeFileSync(join(work, "bin/magick"), `#!/bin/sh\necho "$1" >> "$GH_WORK/resized"\nexec ${command} "$@"\n`, { mode: 0o755 });
+  installCommands(work, ["private-photos", "private-originals"]);
   website = createServer((request, response) => {
     const isIndex = request.url?.startsWith("/photography/private/index.json?") === true && existsSync(join(work, "live.json"));
     response.end(isIndex ? readFileSync(join(work, "live.json")) : "");
@@ -95,12 +59,9 @@ interface Result {
 
 const manage = (options: string[], { fails = "" } = {}): Promise<Result> => new Promise((resolve) => {
   const env = {
-    ...process.env,
-    PATH: join(work, "bin") + delimiter + defined(process.env.PATH),
     PRIVATE_PHOTOS_FOLDER: folder,
     PRIVATE_PHOTOS_SITE: `http://127.0.0.1:${portOf(website)}`,
-    GH_WORK: work,
-    GH_FAILS: fails,
+    ...commandsIn(work, fails),
   };
   const script = spawn(SCRIPT, options, { env });
   running = script;
@@ -686,13 +647,10 @@ test("stopped removal says that the person still has access and lets the next co
 const makeVideo = (name: string, ...options: string[]): string => {
   const place = join(folder, "photos/2026/Oslo, Norway");
   mkdirSync(place, { recursive: true });
-  const sources = ["-f", "lavfi", "-i", "testsrc2=size=360x288:rate=50", "-f", "lavfi", "-i", "sine=440:sample_rate=48000", "-t", "10"];
-  const { status, stderr } = spawnSync("ffmpeg", ["-v", "error", ...sources, "-c:v", "libx264", "-preset", "ultrafast", ...options, join(place, name)], { encoding: "utf8" });
-  if (status !== 0) throw new Error(stderr);
+  recordVideo(join(place, name), ...options);
   return join(place, name);
 };
-// Like a camcorder: interlaced, with pixels that are not square and Dolby Digital sound.
-const makeMts = (): string => makeVideo("00012.MTS", "-vf", "tinterlace=interleave_top,setsar=4/3", "-r", "25", "-flags", "+ildct+ilme", "-c:a", "ac3", "-f", "mpegts", "-mpegts_m2ts_mode", "1");
+const makeMts = (): string => makeVideo("00012.MTS", ...LIKE_A_CAMCORDER);
 
 const openOriginal = (file: SealedFile): Buffer => openImage(file, publishedOriginals());
 const probe = (video: Buffer, entries: string, stream = ""): string => {

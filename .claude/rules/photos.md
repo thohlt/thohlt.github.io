@@ -13,7 +13,11 @@ paths:
   - "optimize-images.sh"
   - "private-photos/**"
   - "ts/js/private-photos.mts"
-  - "ts/js/private-video.mts"
+  - "ts/js/video-player.mts"
+  - "ts/js/public-videos.mts"
+  - "ts/js/release-files.mts"
+  - "photo-tools.sh"
+  - "videos.sh"
   - "ts/js/photo-key.mts"
   - "templates/components/private_photos.html"
 ---
@@ -23,6 +27,7 @@ paths:
 ## Files
 
 - Add a photo: copy the JPG to `static/photography/`, run `./optimize-images.sh`, append an `[[extra.photos]]` entry to `content/photos/index.md`. The last entry shows first. The extension stays uppercase `.JPG`.
+- Add a video: `./videos.sh add 00012.MTS`, then append the entry that it prints. `./videos.sh remove 00012` deletes one. The files are in the release `public-videos`, because LFS and Pages have too little room and traffic for videos. The browser loads the same pieces as of a private video, only not encrypted: GitHub calls every file of a release `application/octet-stream`, which Safari does not play. Without JavaScript, the link downloads the whole video (`-web.mp4`). The original is public too, so the script refuses one that says where it was recorded.
 - The page was `/photography/` until December 2026. That address leads to `/photos/` and keeps the filter and the photo (`templates/internal/alias.html`, and `ts/sw.ts` without a connection). The files stay in `static/photography/` and `/photography/private/`: links to single photos, the copies on devices and `manage.sh` use these addresses.
 - Originals and WebPs are in Git LFS. The originals are not published (Pages allows 1 GB); the viewer links to them on `media.githubusercontent.com`, which shows them in the browser (raw links and release assets would download). That works once the commit is on `main`, and each view counts against 10 GiB of free LFS bandwidth a month.
 - `optimize-images.sh` stays, although Zola could do the same: the build would need all originals then, over 900 MB, and each pull counts against that bandwidth.
@@ -53,7 +58,7 @@ paths:
 - There are no personal links with the key, by Thilo's wish: an address is too easily shared.
 - The original is the unchanged file. It opens as a `blob:` address in the same tab, like the public ones. Each is an encrypted file in the release `private-originals`. Thilo wants no history, room for hundreds and everything on GitHub, which rules out Git, LFS (never deletes) and Pages (1 GB). `originals.json` on his computer remembers names and secrets, so each is uploaded once. `website.json` does the same for the smaller versions. They are replaced after the website is live: removing someone must not wait for gigabytes, and old and new ones together could exceed the 1,000 files.
 - GitHub sends no CORS header for release files, but no `nosniff` either, so they load as scripts. `manage.sh` writes `original("<Base64>")`, and `/original-frame/` runs it in a sandboxed frame without an origin. That page refuses to work outside such a frame, or it could run foreign code on this domain. If GitHub changes its headers, only the link "Original" breaks. A script shows no progress.
-- Videos: `manage.sh` converts them to H.264 and AAC, which every browser plays, and cuts them into pieces of 8 seconds. Each piece starts with the header of the video, so it can be played on its own. `tests/video/` has such pieces: make them again when the options of FFmpeg change, because WebKit is picky about them. They are in `private-originals` as scripts, like the originals, because the website has only 1 GB. `private-video.mts` feeds them to a `MediaSource`, and on the iPhone, which lacks it, to a `ManagedMediaSource`. It keeps only 30 seconds or so in memory, so the length does not matter.
+- Videos: `photo-tools.sh` converts them for `manage.sh` and `videos.sh`. A change to its functions makes `manage.sh` encrypt everything again. It converts them to H.264 and AAC, which every browser plays, and cuts them into pieces of 8 seconds. Each piece starts with the header of the video, so it can be played on its own. `tests/video/` has such pieces: make them again when the options of FFmpeg change, because WebKit is picky about them. Test a change with the newest FFmpeg, too: Thilo has it from Arch Linux, and 9.1 cuts the sound at another place than 8.0 with `-shortest`. Private ones are in `private-originals` as scripts, like the originals, because the website has only 1 GB. `video-player.mts` feeds them to a `MediaSource`, and on the iPhone, which lacks it, to a `ManagedMediaSource`. It keeps only 30 seconds or so in memory, so the length does not matter.
 - The original of a video is cut into parts of 64 MB, because a phone has to decrypt each in memory. The browser puts them together and saves the file. That Thilo wants it published, too, is his decision.
 - In `originals.json`, the ID of a piece or part ends with its number, so an interrupted upload goes on with the missing ones.
 - `lightbox.mts` calls `decryptPhoto` on the links that have it. It takes `medium` or `large` by the same rule as `data-sizes`, because a `srcset` cannot decrypt. `gallery-filter.mts` reads the photos again on `photoschange`, and shows the filter for public and private ones only then.
