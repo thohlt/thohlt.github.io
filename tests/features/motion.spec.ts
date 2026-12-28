@@ -377,7 +377,6 @@ test("search results that stay move to their new place, and new ones fade in", a
 for (const [name, path, buttonClass, menuId] of [["theme menu", "/uses/", ".theme-button", "#theme-menu"], ["country filter", GALLERY, "[data-filter=country] .filter-button", "#country-menu"]] as const) {
   test(`${name} fades out where it was`, async ({ page }) => {
     await page.goto(path);
-    test.skip(!(await page.evaluate(() => CSS.supports("transition-behavior", "allow-discrete"))), "closes without animation in this browser");
     await page.locator(buttonClass).click();
     const menu = page.locator(menuId);
     await expect(menu).toBeVisible();

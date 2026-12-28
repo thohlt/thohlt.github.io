@@ -157,9 +157,10 @@ const updateDetails = (index: number, link: HTMLAnchorElement): void => {
   resetOriginal();
   position.textContent = `${index + 1} of ${links.length}`;
   updateCaption(link);
+  // Read first: Chrome 141 drops the focus as soon as the button is disabled.
+  const focused = document.activeElement;
   previousButton.disabled = index === 0;
   nextButton.disabled = index === links.length - 1;
-  const focused = document.activeElement;
   if (focused instanceof HTMLButtonElement && focused.disabled) closeButton.focus();
 };
 

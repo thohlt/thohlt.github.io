@@ -12,8 +12,9 @@
   border: var(--border);
   border-radius: var(--radius);
 
+  // Not display: none, which Firefox cannot delay until the menu has faded out.
   &[hidden] {
-    display: none;
+    visibility: hidden;
   }
 
   button {
@@ -42,17 +43,9 @@
     &[hidden] {
       opacity: 0;
       transform: translateY(-0.5rem);
-      pointer-events: none;
       transition-duration: 0.15s;
-      transition-property: opacity, transform, display;
-      transition-behavior: allow-discrete;
-    }
-
-    @starting-style {
-      &:not([hidden]) {
-        opacity: 0;
-        transform: translateY(-0.5rem);
-      }
+      // Only while closing: an open menu has to take the focus at once.
+      transition-property: opacity, transform, visibility;
     }
   }
 }
