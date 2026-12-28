@@ -80,20 +80,28 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           release=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.tag_name == "private-photos") | .id')
-          archives=
+          uploaded=
           if [ -n "$release" ]; then
-            archives=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$release/assets?per_page=100" --jq '
-              .[] | select((.name | endswith(".tar")) and .state == "uploaded") | .name')
+            uploaded=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$release/assets?per_page=100" --jq '.[] | select(.state == "uploaded") | .name')
           fi
-          # It has the list of photos, and manage.sh uploads it last.
-          if ! grep -qx private-photos.tar <<< "$archives"; then
+          if ! grep -qx private-photos.tar <<< "$uploaded"; then
             echo "::notice::There are no private photos, or their last upload failed."
             exit 0
           fi
+          add() {
+            gh release download private-photos --pattern "$1" --dir "$RUNNER_TEMP/private-photos"
+            ./private-photos/unpack.sh "$RUNNER_TEMP/private-photos/$1" public/photography/private
+          }
+          # It has the list of photos, which names the archives with them. Others are old.
+          add private-photos.tar
+          # An older list names none, and then all of them belong to it.
+          jq -r --arg uploaded "$uploaded" '
+            .archives // ($uploaded | split("\n") | map(select(endswith(".tar") and . != "private-photos.tar"))) | .[]
+          ' public/photography/private/index.json > "$RUNNER_TEMP/archives.txt"
           while read -r archive; do
-            gh release download private-photos --pattern "$archive" --dir "$RUNNER_TEMP/private-photos"
-            ./private-photos/unpack.sh "$RUNNER_TEMP/private-photos/$archive" public/photography/private
-          done <<< "$archives"
+            [[ $archive =~ ^[0-9a-f]{32}\.tar$ ]]
+            add "$archive" < /dev/null
+          done < "$RUNNER_TEMP/archives.txt"
 
       - name: Share the list of pages with the next job
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

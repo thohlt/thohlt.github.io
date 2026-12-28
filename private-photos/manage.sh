@@ -235,8 +235,10 @@ publish_index() {
   done | sort > "$work/access"
   join_photos | seal "$secret" photos | base64 -w 0 > "$work/list"
   bytes "$salt" | base64 -w 0 > "$work/salt"
-  jq -cn --rawfile salt "$work/salt" --slurpfile access "$work/access" --rawfile photos "$work/list" \
-    '{$salt, access: ($access | add // {}), $photos}' > "$work/index/index.json"
+  # deploy.yml takes only these archives. So once this list is live, no older photo is.
+  jq '.[].archive' "$work/website" | jq -s unique > "$work/archives"
+  jq -cn --rawfile salt "$work/salt" --slurpfile access "$work/access" --rawfile photos "$work/list" --slurpfile archives "$work/archives" \
+    '{$salt, access: ($access | add // {}), $photos, archives: $archives[0]}' > "$work/index/index.json"
 }
 
 create_release() {

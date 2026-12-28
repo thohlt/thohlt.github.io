@@ -4,6 +4,7 @@ import { type Server, type ServerResponse, createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { expect, test } from "@playwright/test";
+import { listOf, valueIn } from "../public/js/data.mjs";
 import { photosFrom } from "../public/js/photo-index.mjs";
 import type { Photo, SealedFile } from "../ts/js/photo-index.mts";
 import { defined, portOf } from "./helpers.ts";
@@ -121,9 +122,17 @@ const resizes = (): number => (existsSync(join(work, "resized")) ? readFileSync(
 
 const archives = (): string[] => readdirSync(join(work, "releases/private-photos")).toSorted();
 
+const namedArchives = (output: string): string[] => {
+  const index: unknown = JSON.parse(readFileSync(join(output, "index.json"), "utf8"));
+  return listOf(valueIn(index, "archives"), String);
+};
+
 const published = (): Files => {
   const output = mkdtempSync(join(work, "site-"));
-  for (const archive of archives()) expect(unpack(join(work, "releases/private-photos", archive), output).status).toBe(0);
+  const unpackInto = (archive: string): void => { expect(unpack(join(work, "releases/private-photos", archive), output).status).toBe(0); };
+  unpackInto("private-photos.tar");
+  // Like deploy.yml.
+  for (const archive of namedArchives(output)) unpackInto(archive);
   return filesIn(output);
 };
 
@@ -368,12 +377,16 @@ test("other users of the computer cannot see a secret in the options of a comman
 
 test("nothing readable leaves the computer", async () => {
   addPhoto("2026/Oslo, Norway", "DSC00001.JPG");
-  const anna = await add("Anna");
+  const anna = await add("Anna Smith");
   const { [`index.json`]: index } = published();
   const originals = Object.entries(publishedOriginals()).map(([name, content]) => name + content.toString("latin1")).join("");
   const visible = archives().map((archive) => readFileSync(join(work, "releases/private-photos", archive), "latin1")).join("") + calls().replaceAll(work, "") + originals;
-  for (const secret of [anna, "Anna", "Oslo", "2026", "DSC00001", "WEBP", "JFIF", "Exif", process.env.USER ?? "Anna"]) expect(visible).not.toContain(secret);
-  expect(JSON.parse(String(index))).toEqual({ ...readIndex(index) });
+  // Random bytes also have short words by chance.
+  const beginning = readFileSync(join(folder, "photos/2026/Oslo, Norway/DSC00001.JPG"), "latin1").slice(0, 16);
+  for (const secret of [anna, "Anna Smith", "Oslo, Norway", "DSC00001", beginning]) expect(visible).not.toContain(secret);
+  // The fields for the names of the user and the group in the first header of each archive.
+  for (const archive of archives()) expect(readFileSync(join(work, "releases/private-photos", archive)).subarray(265, 329).every((byte) => byte === 0)).toBe(true);
+  expect(JSON.parse(String(index))).toEqual({ ...readIndex(index), archives: archives().filter((name) => name !== "private-photos.tar") });
 });
 
 test("removed person cannot open anything that is published, and everyone else can", async () => {
