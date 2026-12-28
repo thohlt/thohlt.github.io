@@ -191,6 +191,26 @@ test("video that loses its connection, even after its end, goes on where it stop
   expect(await time(page)).toBeLessThan(20);
 });
 
+test("video goes on after its decoder gave up, unless that happens again and again at the same place", async ({ page }) => {
+  await openVideo(page);
+  await playButton(page).click();
+  await expectPlaying(page);
+  const failToDecode = (): Promise<void> => player(page).evaluate((video: HTMLVideoElement) => {
+    video.currentTime = 20;
+    Object.defineProperty(video, "error", { configurable: true, value: { code: MediaError.MEDIA_ERR_DECODE } });
+    video.dispatchEvent(new Event("error"));
+    Reflect.deleteProperty(video, "error");
+  });
+  await failToDecode();
+  await expect.poll(() => time(page), { timeout: 15_000 }).toBeGreaterThan(20.5);
+  await expect(playButton(page)).toBeHidden();
+  await player(page).evaluate((video: HTMLVideoElement) => {
+    Object.defineProperty(video, "error", { value: { code: MediaError.MEDIA_ERR_DECODE } });
+    for (let failures = 0; failures < 4; failures += 1) video.dispatchEvent(new Event("error"));
+  });
+  await expect(playButton(page)).toContainText("Try again");
+});
+
 test("video that the browser cannot play says so", async ({ page }) => {
   await openVideo(page);
   await page.evaluate(() => {

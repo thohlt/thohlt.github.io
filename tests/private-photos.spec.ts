@@ -723,6 +723,26 @@ test("video with 50 full pictures per second keeps each of them once", async () 
   expect(probe(openOriginal(defined(video?.pieces[0])), "r_frame_rate,nb_read_packets", "v")).toBe("50/1,100");
 });
 
+test("video starts at once, because Safari waits forever for a missing beginning", async () => {
+  makeVideo("clip.mp4", "-r", "10", "-t", "1");
+  const anna = await add("Anna");
+  const { video } = defined(photosFor(anna, published())?.[0]);
+  const starts = probe(openOriginal(defined(video?.pieces[0])), "start_time").split("\n").map(Number);
+  expect(starts).toHaveLength(2);
+  // WebKit bridges only two pictures of a film with 24 per second.
+  for (const start of starts) expect(start).toBeLessThan(2 / 24);
+});
+
+test("jumping in a video never has to decode more than a second", async () => {
+  makeVideo("clip.mp4", "-r", "10", "-t", "3");
+  const anna = await add("Anna");
+  const { video } = defined(photosFor(anna, published())?.[0]);
+  const path = join(work, "piece");
+  writeFileSync(path, openOriginal(defined(video?.pieces[0])));
+  const { stdout } = spawnSync("ffprobe", ["-v", "error", "-select_streams", "v", "-skip_frame", "nokey", "-show_entries", "frame=pts_time", "-of", "csv=p=0", path], { encoding: "utf8" });
+  expect(stdout.trim().split("\n").map((time) => Math.round(Number.parseFloat(time)))).toEqual([0, 1, 2]);
+});
+
 test("sound that ends before the picture is filled up with silence", async () => {
   makeVideo("clip.mp4", "-af", "atrim=end=8.5", "-c:a", "aac");
   const anna = await add("Anna");
@@ -733,7 +753,7 @@ test("sound that ends before the picture is filled up with silence", async () =>
 });
 
 test("HDR video of a phone gets the colors of ordinary screens", async () => {
-  makeVideo("clip.mov", "-t", "1", "-pix_fmt", "yuv420p10le", "-color_primaries", "bt2020", "-color_trc", "arib-std-b67", "-colorspace", "bt2020nc");
+  makeVideo("clip.mov", "-t", "1", "-vf", "format=yuv420p10le,setparams=color_primaries=bt2020:color_trc=arib-std-b67:colorspace=bt2020nc");
   const anna = await add("Anna");
   const { video } = defined(photosFor(anna, published())?.[0]);
   expect(probe(openOriginal(defined(video?.pieces[0])), "pix_fmt,color_transfer,color_primaries", "v")).toBe("yuv420p,bt709,bt709");

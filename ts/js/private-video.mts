@@ -13,6 +13,8 @@ const KEPT_BEHIND = 10;
 const TOLERANCE = 0.25;
 // Before each new attempt, in milliseconds. What is loaded ahead plays on in the meantime.
 const WAITS = [1000, 4000];
+// At one place, after the browser could not decode the video.
+const RESTARTS = 3;
 
 const once = (target: EventTarget, type: string): Promise<void> => new Promise((resolve) => {
   target.addEventListener(type, () => { resolve(); }, { once: true });
@@ -58,8 +60,7 @@ const createElement = (): HTMLVideoElement => {
   return Object.assign(video, { controls: true, disableRemotePlayback: true, playsInline: true, tabIndex: 0 });
 };
 
-export const createPlayer = ({ type, durations, loadPiece }: VideoSource, signal: AbortSignal): HTMLVideoElement => {
-  const video = createElement();
+const loadVideo = (video: HTMLVideoElement, { type, durations, loadPiece }: VideoSource, signal: AbortSignal): void => {
   const MediaSourceType = window.ManagedMediaSource ?? MediaSource;
   const media = new MediaSourceType();
   const pieces = durations.map((duration, index) => {
@@ -103,11 +104,34 @@ export const createPlayer = ({ type, durations, loadPiece }: VideoSource, signal
     for (const event of ["timeupdate", "seeking"]) video.addEventListener(event, () => { load(buffer); }, { signal });
     load(buffer);
   }, { once: true });
+  video.src = address;
+};
+
+export const createPlayer = (source: VideoSource, signal: AbortSignal): HTMLVideoElement => {
+  const video = createElement();
+  let current = new AbortController();
+  let failures = { place: 0, count: 0 };
+  const start = (): void => { loadVideo(video, source, AbortSignal.any([signal, current.signal])); };
+
+  // Decoders can give up, and in WebKitGTK they often do after a jump. A new start at the same place helps.
+  video.addEventListener("error", (event) => {
+    const { currentTime, error, paused } = video;
+    const isSamePlace = Math.abs(currentTime - failures.place) < 1;
+    failures = { place: currentTime, count: isSamePlace ? failures.count + 1 : 1 };
+    // The errors of this file have no code.
+    if (!error || failures.count > RESTARTS) return;
+    event.stopImmediatePropagation();
+    current.abort();
+    current = new AbortController();
+    start();
+    video.currentTime = currentTime;
+    if (!paused) video.play().catch(() => undefined);
+  }, { signal });
   signal.addEventListener("abort", () => {
     video.pause();
     video.removeAttribute("src");
     video.load();
   }, { once: true });
-  video.src = address;
+  start();
   return video;
 };

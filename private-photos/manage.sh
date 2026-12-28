@@ -151,9 +151,11 @@ convert_video() {
   if [ -n "$(probe "$video" a codec_name)" ]; then sound=(-map 0:a:0 -af 'aresample=async=1:first_pts=0,apad' -shortest -c:a aac -b:a 160k -ac 2); fi
   rm -rf "$parts"
   mkdir "$parts" "$target/pieces"
+  # No B-frames, because they would delay the first picture, and Safari waits forever for what is missing before it.
+  # A key frame every second, because after a jump, a browser has to decode everything from the last one.
   ffmpeg -nostdin -v error -stats -i "$video" -map 0:v:0 "${sound[@]}" -map_metadata -1 -map_chapters -1 \
-    -vf "$filters" -fpsmax 60 -c:v libx264 -preset medium -profile:v high -pix_fmt yuv420p -crf 21 -maxrate 8M -bufsize 16M \
-    -force_key_frames "expr:gte(t,n_forced*$piece_seconds)" \
+    -vf "$filters" -fpsmax 60 -c:v libx264 -preset medium -bf 0 -profile:v high -pix_fmt yuv420p -crf 21 -maxrate 8M -bufsize 16M \
+    -force_key_frames 'expr:gte(t,n_forced)' \
     -f hls -hls_time "$piece_seconds" -hls_playlist_type vod -hls_segment_type fmp4 -hls_fmp4_init_filename start -hls_segment_filename "$parts/%04d.m4s" "$parts/list.m3u8"
   for part in "$parts"/*.m4s; do cat "$parts/start" "$part" > "$target/pieces/$(basename "$part" .m4s)"; done
   # The first picture, for the gallery.
