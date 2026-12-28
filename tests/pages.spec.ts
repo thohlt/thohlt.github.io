@@ -24,6 +24,22 @@ for (const path of paths) {
   });
 }
 
+for (const path of [...paths, "/original-frame/"]) {
+  test(`${path} runs no script that someone slipped into it @desktop`, async ({ page }) => {
+    await page.goto(path);
+    const body = page.locator("body");
+    await body.evaluate((element) => {
+      const script = document.createElement("script");
+      script.textContent = 'document.body.dataset.injected = "script";';
+      const button = document.createElement("button");
+      button.setAttribute("onclick", 'document.body.dataset.injected = "attribute";');
+      element.append(script, button);
+      button.click();
+    });
+    await expect(body).not.toHaveAttribute("data-injected", /./u);
+  });
+}
+
 // Without the basic file, or with a character that is not in it, a page would load a second file for its text.
 for (const path of paths) {
   test(`${path} needs only the basic font files @desktop`, async ({ page }) => {

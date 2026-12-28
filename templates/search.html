@@ -1,5 +1,8 @@
 {% extends "base.html" %}
 
+{% block script_hashes %} {{<inline_script_hash name="search-head"/>}}{% endblock script_hashes %}
+{#- The form without JavaScript. #}
+{% block form_targets %} https://duckduckgo.com{% endblock form_targets %}
 {% block styles %}{{<css file="search"/>}}{% endblock styles %}
 
 {% block head %}

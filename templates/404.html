@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 
+{% block script_hashes %} {{<inline_script_hash name="not-found"/>}}{% endblock script_hashes %}
 {% block title %}404: Not found - {{ config.title }}{% endblock title %}
 {% block description %}Requested page not found.{% endblock description %}
 {% block head %}

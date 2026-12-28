@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 
+{% block script_hashes %} {{<inline_script_hash name="photos-head"/>}} {{<inline_script_hash name="photos-gallery"/>}}{% endblock script_hashes %}
 {% block styles %}{{<css file="gallery"/>}}{{<css file="viewer"/>}}{% endblock styles %}
 {% block modules %}
 {{<module src="js/gallery-filter.mjs" imports={["js/data.mjs", "js/motion.mjs"]}/>}}
@@ -10,10 +11,6 @@
 {% block container_class %} container-wide{% endblock container_class %}
 
 {% block head %}
-{%- if config.mode != "serve" %}
-{#- Makes it harder for code that got in here by mistake to send a photo or a key to another site. The live reload of `zola serve` needs one. #}
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'self'">
-{%- endif %}
 {{<inline_script name="photos-head"/>}}
 {% endblock head %}
 
