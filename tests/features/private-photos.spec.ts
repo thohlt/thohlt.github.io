@@ -14,8 +14,8 @@ const [KEY, OTHER_KEY, REMOVED_KEY] = [createKey(), createKey(), createKey()];
 const publicPhotos = `${PUBLIC}/photography/optimized/`;
 const image = defined(readdirSync(publicPhotos)[0]);
 const files = new Map<string, string | Buffer>();
-const publish = (): SealedFile => {
-  const { content, ...access } = sealImage(readFileSync(publicPhotos + image));
+const publish = (picture = readFileSync(publicPhotos + image)): SealedFile => {
+  const { content, ...access } = sealImage(picture);
   files.set(access.file, content);
   return access;
 };
@@ -348,6 +348,87 @@ test("photos are decrypted when they come into view", async ({ page }) => {
   }
   await expect(privatePhotos(page).first().locator("img")).toHaveAttribute("alt", "Oslo, Norway, 2026 (private)");
 });
+
+// Two by three pixels.
+const UPRIGHT = Buffer.from("UklGRh4AAABXRUJQVlA4TBEAAAAvAYAAAAdQt/IUr/+BiOh/AAA=", "base64");
+const uprightPhoto = (name: string, year: string, caption: string): Photo => ({ ...photo(name, year, caption), width: 1707, height: 2560, thumbnail: publish(UPRIGHT) });
+
+interface Size {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+// Without the tilt, which would make them larger.
+const sizesOfPhotos = (page: Page): Promise<Size[]> => page.locator(".gallery > li:not([hidden])").evaluateAll((items: HTMLElement[]) => items.map(({ offsetLeft, offsetTop, offsetWidth, offsetHeight }) => (
+  { left: offsetLeft, top: offsetTop, width: offsetWidth, height: offsetHeight }
+)));
+
+const gapsBelow = (sizes: Size[]): { size: Size; gap: number }[] => sizes.flatMap((size, index) => {
+  const below = sizes.slice(index + 1).find(({ left }) => left === size.left);
+  return below ? [{ size, gap: below.top - size.top - size.height }] : [];
+});
+
+for (const width of [390, 820, 1440]) {
+  test(`upright photos are taller than the others, which keep their size and move up (${width}px) ${deviceFor({ width })}`, async ({ page }) => {
+    const mixed = sealIndex([KEY], [
+      photo("DSC90009", "2026", "Oslo, Norway"),
+      uprightPhoto("DSC90008", "2026", "Oslo, Norway"),
+      uprightPhoto("DSC90007", "2026", "Cologne, Germany"),
+    ]);
+    await page.setViewportSize({ width, height: 800 });
+    await page.route(`**${FOLDER}index.json`, (route) => route.fulfill({ body: mixed }));
+    await page.goto(GALLERY);
+    const usual = defined((await sizesOfPhotos(page))[0]);
+    await unlock(page);
+    await expect(privatePhotos(page)).toHaveCount(3);
+    const upright = privatePhotos(page).nth(1).locator("img");
+    await expect.poll(() => isLoaded(upright)).toBe(true);
+
+    const rem = await page.evaluate(() => Number.parseFloat(getComputedStyle(document.documentElement).fontSize));
+    const sizes = await sizesOfPhotos(page);
+    const isUpright = ({ width: across, height }: Size): boolean => height > across;
+    expect(sizes.filter(isUpright)).toHaveLength(2);
+    for (const size of sizes) {
+      expect(Math.abs(size.width - usual.width)).toBeLessThanOrEqual(1);
+      // The white frame is half a rem wide.
+      const picture = (size.width - rem) * (isUpright(size) ? 3 / 2 : 2 / 3);
+      expect(Math.abs(size.height - rem - picture)).toBeLessThanOrEqual(2);
+    }
+    for (const { size, gap } of gapsBelow(sizes)) {
+      const tolerance = isUpright(size) ? rem : 2;
+      expect(Math.abs(gap - 1.75 * rem)).toBeLessThanOrEqual(tolerance);
+    }
+    // Read from the top to the bottom, they are still in their order.
+    const tops = sizes.map(({ top }) => top);
+    expect(tops).toEqual(tops.toSorted((a, b) => a - b));
+
+    await keySaved(page);
+    const release = await holdBack(page, "index.json");
+    await page.goto(GALLERY);
+    await expect(places(page)).toHaveCount(3);
+    const reserved = await sizesOfPhotos(page);
+    for (const [index, { top, height }] of reserved.entries()) {
+      expect(Math.abs(top - defined(sizes[index]).top)).toBeLessThanOrEqual(1);
+      expect(Math.abs(height - defined(sizes[index]).height)).toBeLessThanOrEqual(1);
+    }
+    release();
+  });
+
+  test(`photo that the filter leaves alone stays as large as before (${width}px) ${deviceFor({ width })}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await unlock(page);
+    await expect(privatePhotos(page)).toHaveCount(PHOTOS.length);
+    const before = defined((await sizesOfPhotos(page))[0]);
+    await choose(page, "country", "Norway");
+    await expect(page.locator(".gallery > li:not([hidden])")).toHaveCount(1);
+    const alone = defined((await sizesOfPhotos(page))[0]);
+    expect(alone.left).toBe(before.left);
+    // The page may lose its scrollbar.
+    expect(Math.abs(alone.width - before.width)).toBeLessThanOrEqual(8);
+  });
+}
 
 test("private photos stand with the public ones of the same place, and older ones at the end", async ({ page }) => {
   await unlock(page);
