@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>{{ page.title }}</title>
 <meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' {{ config.extra.private_originals_url }} https://release-assets.githubusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src {{<inline_script_hash name="original-frame"/>}} {{ config.extra.private_originals_url }} https://release-assets.githubusercontent.com; base-uri 'none'; form-action 'none'">
 </head>
 <body data-originals="{{ config.extra.private_originals_url }}">
 {{<inline_script name="original-frame"/>}}

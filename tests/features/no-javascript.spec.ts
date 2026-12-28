@@ -29,4 +29,8 @@ test("search goes to DuckDuckGo, limited to this site", async ({ page }) => {
   expect(await isShown(page, 'input[type="submit"]')).toBe(true);
   expect(await isShown(page, ".search-hint .no-js")).toBe(true);
   expect(await isShown(page, ".search-hint .requires-js")).toBe(false);
+  await page.route("https://duckduckgo.com/**", (route) => route.fulfill({ contentType: "text/html", body: "Results" }));
+  await page.locator("#search-input").fill("nixos");
+  await page.locator('input[type="submit"]').click();
+  await expect(page).toHaveURL(/^https:\/\/duckduckgo\.com\/\?sites=.+&q=nixos$/u);
 });

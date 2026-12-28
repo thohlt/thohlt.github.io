@@ -1,0 +1,5 @@
+{% component inline_script_hash(name: string) %}
+{#- With the line break that inline_script.html puts before the code. -#}
+'sha256-{{ get_hash(literal="
+" ~ load_data(path="static/js/inline/" ~ name ~ ".js", format="plain"), sha_type=256, base64=true) | safe }}'
+{%- endcomponent inline_script_hash %}

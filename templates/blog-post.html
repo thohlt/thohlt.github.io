@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 
+{% block script_hashes %}{% if page.toc %} {{<inline_script_hash name="open-contents"/>}}{% endif %}{% endblock script_hashes %}
 {% block styles %}{{<css file="post"/>}}{% if page.content is containing(pat='class="post-image"') %}{{<css file="viewer"/>}}{% endif %}{% endblock styles %}
 
 {% block head %}

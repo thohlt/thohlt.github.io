@@ -20,6 +20,7 @@ paths:
 
 - Workflows get `contents: read`, and a job that needs more asks for just that.
 - Pin actions to a full commit SHA with the version in a comment, and downloads to a checksum. Dependabot updates actions and test packages monthly, a week after their release.
+- Whoever can change a release can change what the deploy takes from it. `private-photos/unpack.sh` stops the deploy if the archive has a file with another name than `manage.sh` gives, or it would be a way to add a page past the checks of `main`. It does not check that the files are encrypted.
 - Pass `${{ }}` values to scripts through `env`, never inside `run`. No `pull_request_target`.
 - No secrets in the repository or in logs. The workflows need none.
 - The log, caches, artifacts and releases of this repository are public.

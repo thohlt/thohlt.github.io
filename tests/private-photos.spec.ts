@@ -11,6 +11,7 @@ import { derive, idOf, open, readIndex } from "./sealing.ts";
 import { problemOf } from "../public/js/photo-key.mjs";
 
 const SCRIPT = new URL("../private-photos/manage.sh", import.meta.url).pathname;
+const UNPACK_SCRIPT = new URL("../private-photos/unpack.sh", import.meta.url).pathname;
 // Version 7 of ImageMagick has one command for everything, version 6 one for each task.
 const HAS_MAGICK = spawnSync("magick", ["-version"]).status === 0;
 const magick = (...options: string[]): string => {
@@ -109,9 +110,11 @@ const uploads = (): string[] => (existsSync(join(work, "calls")) ? calls().split
 
 const filesIn = (path: string): Files => Object.fromEntries(readdirSync(path).filter((name) => !name.startsWith(".")).map((name) => [name, readFileSync(join(path, name))]));
 
+const unpack = (archive: string, output: string): ReturnType<typeof spawnSync> => spawnSync(UNPACK_SCRIPT, [archive, output], { encoding: "utf8" });
+
 const published = (): Files => {
   const output = mkdtempSync(join(work, "site-"));
-  expect(spawnSync("tar", ["-xf", join(work, "private-photos.tar"), "-C", output]).status).toBe(0);
+  expect(unpack(join(work, "private-photos.tar"), output).status).toBe(0);
   return filesIn(output);
 };
 
@@ -398,6 +401,36 @@ test("keys are kept where only this user of the computer can read them", async (
   expect(statSync(folder).mode & 0o777).toBe(0o700);
   expect(statSync(join(folder, "people.json")).mode & 0o777).toBe(0o600);
   expect((await manage(["list"])).stdout).toBe(`Anna Smith\n  ${anna}\n`);
+});
+
+test("archive with a file that the script does not make adds nothing to the website", () => {
+  const name = "0123456789abcdef".repeat(2);
+  const extras: Record<string, (path: string) => void> = {
+    "index.html": (path) => { writeFileSync(path, "<script>alert()</script>"); },
+    [`${name}.js`]: (path) => { writeFileSync(path, "alert()"); },
+    "page index.json": (path) => { writeFileSync(path, "{}"); },
+    folder: (path) => { mkdirSync(path); },
+    ["f".repeat(32)]: (path) => { symlinkSync("index.json", path); },
+  };
+  for (const [extra, create] of Object.entries(extras)) {
+    const source = mkdtempSync(join(work, "source-"));
+    const output = join(source, "website");
+    const archive = join(source, "archive.tar");
+    mkdirSync(join(source, "files"));
+    writeFileSync(join(source, "files/index.json"), "{}");
+    writeFileSync(join(source, "files", name), "encrypted");
+    const pack = (): void => { expect(spawnSync("tar", ["-cf", archive, "-C", join(source, "files"), "."]).status).toBe(0); };
+    pack();
+    expect(unpack(archive, output).status).toBe(0);
+    expect(readdirSync(output).sort()).toEqual([name, "index.json"]);
+    rmSync(output, { recursive: true });
+    create(join(source, "files", extra));
+    pack();
+    const { status, stderr } = unpack(archive, output);
+    expect(status, extra).toBe(1);
+    expect(stderr).toContain(extra);
+    expect(existsSync(output)).toBe(false);
+  }
 });
 
 test("without anyone who has access, no photo is published", async () => {
