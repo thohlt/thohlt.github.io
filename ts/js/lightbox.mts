@@ -21,6 +21,8 @@ type Look = Pick<CSSStyleDeclaration, "transform" | "opacity">;
 
 const SWIPE_DISTANCE = 50;
 const PAGING_SHIFT = 64;
+// Of the smaller size for the viewer, see private-photos/manage.sh.
+const MEDIUM_WIDTH = 1600;
 const MAX_MAGNIFICATION = 2.5;
 const MIN_MAGNIFICATION = 1.15;
 const FADE = "fade";
@@ -75,7 +77,19 @@ const loadImage = (url: string, { srcset, sizes, address = url }: ImageSource = 
 
 // The photos of the gallery come in two sizes, and the browser takes the one that fits the window.
 // private-photos.mts gives its links a function that decrypts the photo.
-const loadLarge = (link: HTMLAnchorElement): LoadedImage => loadImage(link.href, link.decryptPhoto ? { address: link.decryptPhoto("large") } : link.dataset);
+const privateSizeFor = ({ width, height }: DOMStringMap): PhotoSize => {
+  const shownWidth = Math.min(innerWidth, (innerHeight * Number(width)) / Number(height));
+  return shownWidth * devicePixelRatio > MEDIUM_WIDTH ? "large" : "medium";
+};
+
+const loadLarge = (link: HTMLAnchorElement): LoadedImage => (
+  loadImage(link.href, link.decryptPhoto ? { address: link.decryptPhoto(privateSizeFor(link.dataset)) } : link.dataset)
+);
+
+const showLargestPrivate = async (image: HTMLImageElement, decryptPhoto: DecryptPhoto): Promise<void> => {
+  const address = await decryptPhoto("large").catch(() => image.src);
+  if (image.src !== address) image.src = address;
+};
 
 const shownSource = ({ currentSrc, src }: HTMLImageElement): string => (currentSrc === "" ? src : currentSrc);
 
@@ -453,10 +467,11 @@ const isPannable = (): boolean => isPinchZoomed() || isMagnified();
 window.visualViewport?.addEventListener("resize", () => {
   dialog.toggleAttribute("data-zoomed", isPinchZoomed());
   const image = figure.querySelector("img");
-  const width = links[currentIndex]?.dataset.width;
-  if (!isPinchZoomed() || !image || width === undefined) return;
+  const link = links[currentIndex];
+  if (!isPinchZoomed() || !image || !link) return;
+  if (link.decryptPhoto) void showLargestPrivate(image, link.decryptPhoto);
   // Lets the browser swap in the largest file.
-  if (image.srcset !== "") image.sizes = `${width}px`;
+  else if (image.srcset !== "") image.sizes = `${link.dataset.width ?? ""}px`;
 });
 
 // After a drag it did not scroll, Chrome on Android drops the next tap's click.

@@ -18,7 +18,7 @@ To take a photo offline, delete it there and publish again.
 
 Your file is published too, encrypted and unchanged, behind the link "Original" in the viewer. People with a key also get what the camera or phone wrote into it, which can be the exact place. The smaller versions have none of that.
 
-The website itself has only the smaller versions, about 0.6 MB per photo. Together they can have 800 MB, because GitHub Pages allows 1 GB for the whole website, so there is room for more than 1,000 photos.
+The website itself has only the smaller versions, about 0.8 MB per photo. Together they can have 800 MB, because GitHub Pages allows 1 GB for the whole website, so there is room for about 1,000 photos.
 
 The originals are in [Git LFS](https://docs.github.com/en/billing/concepts/product-billing/git-lfs) like the public ones, in the branch `private-originals`. They share its free 10 GiB, and each view counts against 10 GiB of downloads a month. Each original is uploaded only once, because GitHub never deletes anything from there: a deleted or changed photo keeps taking up its space.
 

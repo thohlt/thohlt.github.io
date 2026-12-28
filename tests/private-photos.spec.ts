@@ -136,7 +136,7 @@ const photosFor = (key: string, files: Files): Photo[] | undefined => {
 
 const firstPhotoFor = (key: string, files: Files): Required<Photo> => {
   const photo = defined(photosFor(key, files)?.[0]);
-  return { ...photo, original: defined(photo.original) };
+  return { ...photo, medium: defined(photo.medium), original: defined(photo.original) };
 };
 
 const openImage = ({ file, key, size }: SealedFile, files: Files): Buffer<ArrayBuffer> => open(key, file, defined(files[file])).subarray(0, size);
@@ -152,12 +152,12 @@ test("photos are published encrypted, upright, smaller and without metadata", as
   addPhoto("2026/Rügen, Germany", "DSC00001.JPG");
   const anna = await add("Anna");
   const files = published();
-  expect(Object.keys(files)).toHaveLength(2 * 2 + 1);
+  expect(Object.keys(files)).toHaveLength(2 * 3 + 1);
   const photos = defined(photosFor(anna, files));
   expect(photos.map(({ year, caption, name }) => [year, caption, name])).toEqual([["2026", "Rügen, Germany", "DSC00001"], ["2025", "Oslo, Norway", "DSC00002"]]);
-  for (const { thumbnail, large, width, height } of photos) {
+  for (const { thumbnail, medium, large, width, height } of photos) {
     expect([width, height]).toEqual([2000, 3000]);
-    expect([thumbnail, large].map((image) => summaryOf(openImage(image, files)))).toEqual(["WEBP 960 1440", "WEBP 2000 3000"]);
+    expect([thumbnail, defined(medium), large].map((image) => summaryOf(openImage(image, files)))).toEqual(["WEBP 960 1440", "WEBP 1600 2400", "WEBP 2000 3000"]);
   }
   expect(calls()).toContain("workflow run deploy.yml");
 });
@@ -256,8 +256,8 @@ test("other users of the computer cannot see a secret in the options of a comman
   const anna = await add("Anna");
   const options = readFileSync(join(work, "options"), "utf8");
   expect(options).toContain("aes-256-cbc");
-  const { thumbnail, large, original } = firstPhotoFor(anna, published());
-  for (const secret of [anna, "Oslo", ...[thumbnail, large, original].flatMap(({ key }) => [key.slice(0, 64), key.slice(64)])]) expect(options).not.toContain(secret);
+  const { thumbnail, medium, large, original } = firstPhotoFor(anna, published());
+  for (const secret of [anna, "Oslo", ...[thumbnail, medium, large, original].flatMap(({ key }) => [key.slice(0, 64), key.slice(64)])]) expect(options).not.toContain(secret);
 });
 
 test("nothing readable leaves the computer", async () => {
@@ -298,8 +298,8 @@ test("no key, salt or file name on the website is ever used twice", async () => 
   for (const files of [published(), await manage(["publish"]).then(published)]) {
     const { salt, access, photos } = readIndex(files["index.json"]);
     seen.push(salt, photos.slice(0, 20), ...Object.values(access).map((sealed) => sealed.slice(0, 20)));
-    const { thumbnail, large } = firstPhotoFor(anna, files);
-    seen.push(thumbnail.key, large.key, ...[thumbnail, large].map(({ file }) => defined(files[file]).subarray(0, 16).toString("base64")));
+    const { thumbnail, medium, large } = firstPhotoFor(anna, files);
+    seen.push(thumbnail.key, medium.key, large.key, ...[thumbnail, medium, large].map(({ file }) => defined(files[file]).subarray(0, 16).toString("base64")));
   }
   expect(new Set(seen).size).toBe(seen.length);
 });

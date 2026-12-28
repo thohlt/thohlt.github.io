@@ -210,7 +210,7 @@ const emptyImage = (width: number, height: number): string => `data:image/svg+xm
 
 const countryOf = (caption: string): string => caption.split(", ").pop() ?? "";
 
-const createItem = ({ name, year, caption, width, height, thumbnail, large, original }: Photo): HTMLLIElement => {
+const createItem = ({ name, year, caption, width, height, thumbnail, large, medium = large, original }: Photo): HTMLLIElement => {
   const label = `${caption}, ${year} (private)`;
   const image = Object.assign(new Image(width, height), { alt: label, src: emptyImage(width, height) });
   const link = document.createElement("a");
@@ -218,7 +218,7 @@ const createItem = ({ name, year, caption, width, height, thumbnail, large, orig
   link.href = `#${link.id}`;
   Object.assign(link.dataset, { width, height, caption: label });
   // The viewer calls it too.
-  link.decryptPhoto = photoLoader({ thumbnail, large, ...original && { original } });
+  link.decryptPhoto = photoLoader({ thumbnail, medium, large, ...original && { original } });
   if (original) link.dataset.original = link.href;
   link.append(image);
   thumbnailLoader.observe(link);

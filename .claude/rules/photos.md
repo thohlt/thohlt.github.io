@@ -43,7 +43,7 @@ paths:
 - The tool is a shell script by Thilo's wish. `openssl enc` cannot do AES-GCM, so it is AES-256-CBC, then HMAC-SHA-512. Secrets go to commands through pipes or the environment, never as options, which other users of the computer can see.
 - There are no personal links with the key, by Thilo's wish: an address is too easily shared.
 - The original is the unchanged file. It opens as a `blob:` address in the same tab, like the public ones. It is encrypted in Git LFS, in the branch `private-originals`, by Thilo's decision, so it does not count against the 1 GB of Pages. It cannot be in the release, because GitHub sends no CORS header for release files. LFS never deletes anything, so a new secret would protect nothing and only fill the storage: `originals.json` on his computer remembers name and secret, and each file is uploaded once. The list of photos has these secrets, so it must never get into Git.
-- `lightbox.mts` calls `decryptPhoto` on the links that have it. `gallery-filter.mts` reads the photos again on `photoschange`, and shows the filter for public and private ones only then.
+- `lightbox.mts` calls `decryptPhoto` on the links that have it. It takes `medium` or `large` by the same rule as `data-sizes`, because a `srcset` cannot decrypt. `gallery-filter.mts` reads the photos again on `photoschange`, and shows the filter for public and private ones only then.
 - Safari deletes the saved key after seven days of use without a visit. The key works again.
 
 ## Filter (`gallery-filter.mts`)

@@ -125,23 +125,26 @@ publish_original() {
 }
 
 publish_photo() {
-  local path=$1 type size thumbnail large original megabytes
+  local path=$1 type size thumbnail medium large original megabytes
   type=$(file --brief --mime-type "$photos/$path")
   # Not SVG, which could run scripts when it is opened as an original.
   [[ $type =~ ^image/(jpeg|png|webp)$ ]] || fail "\"$path\" cannot be read. JPEG, PNG and WebP work."
   resize "$photos/$path" 960 70 "$work/thumbnail.webp" > /dev/null
+  # For phones, as in templates/photos.html.
+  resize "$photos/$path" 1600 75 "$work/medium.webp" > /dev/null
   size=$(resize "$photos/$path" 2560 75 "$work/large.webp")
   thumbnail=$(publish_image "$work/thumbnail.webp" image/webp "$work/site")
+  medium=$(publish_image "$work/medium.webp" image/webp "$work/site")
   large=$(publish_image "$work/large.webp" image/webp "$work/site")
   original=$(publish_original "$photos/$path" "$type")
   megabytes=$(du --summarize --apparent-size --block-size=1000000 "$work/site" | cut -f 1)
   [ "$megabytes" -le "$max_megabytes" ] || fail "The photos are too large for GitHub Pages: together they can have $max_megabytes MB."
   # In the environment, because other users of this computer cannot see it, unlike options.
-  path=$path size=$size thumbnail=$thumbnail large=$large original=$original jq -n '
+  path=$path size=$size thumbnail=$thumbnail medium=$medium large=$large original=$original jq -n '
     (env.path | split("/")) as [$year, $caption, $file]
     | (env.size | split(" ") | map(tonumber)) as [$width, $height]
     | {name: ($file | sub("[.][^.]*$"; "")), $year, $caption, $width, $height}
-      + (env | {thumbnail, large, original} | map_values(fromjson))'
+      + (env | {thumbnail, medium, large, original} | map_values(fromjson))'
 }
 
 # Prints the paths, the newest photo first.

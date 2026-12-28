@@ -31,7 +31,7 @@ interface DOMStringMap {
 type FilterName = "country" | "visibility" | "year";
 type WantedFilters = Partial<Record<FilterName, string>>;
 
-type PhotoSize = "thumbnail" | "large" | "original";
+type PhotoSize = "thumbnail" | "medium" | "large" | "original";
 
 interface DownloadOptions {
   signal?: AbortSignal;

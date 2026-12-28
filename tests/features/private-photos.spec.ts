@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import type { Locator, Page, Route } from "@playwright/test";
 import type { Photo, SealedFile } from "../../ts/js/photo-index.mts";
 import { createKey, readIndex, sealImage, sealIndex } from "../sealing.ts";
-import { type Box, animationsDone, box, createSignal, defined, expect, hiddenFocusFrame, nextFrame, test } from "../helpers.ts";
+import { type Box, animationsDone, box, createSignal, defined, deviceFor, expect, hiddenFocusFrame, nextFrame, test } from "../helpers.ts";
 import { PUBLIC } from "../site.ts";
 
 const GALLERY = "/photos/";
@@ -19,7 +19,7 @@ const publish = (): SealedFile => {
   files.set(access.file, content);
   return access;
 };
-const photo = (name: string, year: string, caption: string): Required<Photo> => ({ name, year, caption, width: 2560, height: 1707, thumbnail: publish(), large: publish(), original: publish() });
+const photo = (name: string, year: string, caption: string): Required<Photo> => ({ name, year, caption, width: 2560, height: 1707, thumbnail: publish(), medium: publish(), large: publish(), original: publish() });
 
 const PHOTOS = [
   photo("DSC90003", "2026", "Oslo, Norway"),
@@ -893,12 +893,46 @@ test("original that could not be loaded says so and can be tried again", async (
   await page.waitForURL(/^blob:/u);
 });
 
-test("photos published before there were originals have no link to one", async ({ page }) => {
-  const old = sealIndex([KEY], PHOTOS.map(({ original, ...others }) => others));
+const isRequested = (page: Page, { file }: SealedFile): Promise<unknown> => page.waitForRequest((request) => request.url().endsWith(file));
+const shownAddress = (page: Page): Promise<string> => page.locator("#lightbox figure img:first-child").evaluate(({ src }: HTMLImageElement) => src);
+
+for (const [name, viewport, size, other] of [["phone", { width: 390, height: 800 }, "medium", "large"], ["very large screen", { width: 2560, height: 1700 }, "large", "medium"]] as const) {
+  test(`private photo loads only as large as it is shown (${name}) ${deviceFor(viewport)}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await unlock(page);
+    const requested: string[] = [];
+    page.on("request", (request) => { requested.push(request.url().replace(/.*\//u, "")); });
+    const loaded = isRequested(page, PHOTOS[0][size]);
+    await privatePhotos(page).first().click();
+    await loaded;
+    // The photo beside it comes last.
+    await expect.poll(() => requested.length).toBeGreaterThan(1);
+    expect(requested).not.toContain(PHOTOS[0][other].file);
+  });
+}
+
+test("private photo loads its largest file when it is zoomed with two fingers @phone", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "only Chromium can pinch in a test");
+  await unlock(page);
+  await privatePhotos(page).first().click();
+  await expect(viewer(page)).toBeVisible();
+  await animationsDone(page);
+  const before = await shownAddress(page);
+  const loaded = isRequested(page, PHOTOS[0].large);
+  const client = await page.context().newCDPSession(page);
+  await client.send("Input.synthesizePinchGesture", { x: 200, y: 400, scaleFactor: 2 });
+  await loaded;
+  await expect.poll(() => shownAddress(page)).not.toBe(before);
+  expect(await isLoaded(page.locator("#lightbox figure img:first-child"))).toBe(true);
+});
+
+test("photos published before there were originals and smaller versions for phones still open, without a link to the original", async ({ page }) => {
+  const old = sealIndex([KEY], PHOTOS.map(({ medium, original, ...others }) => others));
   await page.route(`**${FOLDER}index.json`, (route) => route.fulfill({ body: old }));
   await unlock(page);
   await privatePhotos(page).first().click();
   await expect(page.locator(".lightbox-caption")).toHaveText("Oslo, Norway, 2026 (private)");
+  await expect.poll(() => isLoaded(page.locator("#lightbox figure img:first-child"))).toBe(true);
   await expect(page.locator(".lightbox-original")).toBeHidden();
 });
 
