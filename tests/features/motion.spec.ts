@@ -84,14 +84,14 @@ test("photo grows from its thumbnail and shrinks back to it", async ({ page }) =
 });
 
 // Where the browser draws the tape of a photo, which is a pseudo-element.
-const tapeBox = (page: Page): Promise<DOMRect> => page.locator(".gallery > li").first().evaluate((item) => {
+const tapeBox = (page: Page): Promise<Point & { width: number }> => page.locator(".gallery > li").first().evaluate((item) => {
   const { top, left, width, height, transform } = getComputedStyle(item, "::before");
   const probe = document.createElement("span");
   Object.assign(probe.style, { position: "absolute", top, left, width, height, transform });
   item.append(probe);
-  const place = probe.getBoundingClientRect();
+  const { left: x, top: y, width: boxWidth } = probe.getBoundingClientRect();
   probe.remove();
-  return place;
+  return { x, y, width: boxWidth };
 });
 
 test("tape stays on a photo while it grows and shrinks", async ({ page }) => {
@@ -110,7 +110,7 @@ test("tape stays on a photo while it grows and shrinks", async ({ page }) => {
   const expectInPlace = async (): Promise<void> => {
     await expect(flying).toHaveCSS("opacity", /^(1|0\.99\d*)$/u);
     const [place, target] = [await box(flying), await tapeBox(page)];
-    expect(distance({ x: place.left, y: place.top }, { x: target.left, y: target.top })).toBeLessThan(1);
+    expect(distance({ x: place.left, y: place.top }, target)).toBeLessThan(1);
     expect(place.width).toBeCloseTo(target.width, 0);
     // The one below would shine through.
     expect(await page.locator(".gallery > li").first().evaluate((item) => getComputedStyle(item, "::before").visibility)).toBe("hidden");
