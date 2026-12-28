@@ -120,6 +120,19 @@
   }
 }
 
+// lightbox.mts adds the second one to the photo that it moves.
+.gallery > li::before,
+.lightbox-tape {
+  inline-size: 5rem;
+  block-size: 1.5rem;
+  background-color: var(--color-tape);
+  pointer-events: none;
+}
+
+.lightbox-tape {
+  grid-area: 1 / 1;
+}
+
 .gallery {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
@@ -135,11 +148,11 @@
       inset-block-start: -0.75rem;
       inset-inline-start: calc(50% - 2.5rem);
       z-index: 1;
-      inline-size: 5rem;
-      block-size: 1.5rem;
-      background-color: var(--color-tape);
       transform: rotate(-2deg);
-      pointer-events: none;
+    }
+
+    &[data-untaped]::before {
+      visibility: hidden;
     }
 
     &:nth-child(4n + 2)::before {
