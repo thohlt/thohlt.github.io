@@ -3,7 +3,7 @@ html {
 }
 
 body {
-  min-block-size: var(--viewport-height);
+  min-block-size: 100dvh;
   display: flex;
   flex-direction: column;
   font-family: var(--font-sans);

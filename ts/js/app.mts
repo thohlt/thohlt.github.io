@@ -8,34 +8,22 @@ const home = find(HTMLAnchorElement, ".home-tab");
 
 const hasModifier = (event: MouseEvent): boolean => event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
 
-interface PreviousPage {
-  path: string;
-  distance: number;
-}
-
-const { hash: hashAtStart } = location;
-
-// The page before this one, if it is known and part of this site. Jumps within a page do not count.
-const previousPage = (): PreviousPage | undefined => {
-  if ("navigation" in window) {
-    const { currentEntry } = window.navigation;
-    const index = currentEntry?.index ?? 0;
-    const paths = window.navigation.entries().slice(0, index).map(({ url }) => (url === null ? "" : new URL(url).pathname));
-    const isOther = paths.map((path) => path !== location.pathname);
-    const position = isOther.lastIndexOf(true);
-    return position === -1 ? undefined : { path: paths[position] ?? "", distance: position - index };
-  }
-  // Before Safari 26.2 and Firefox 147, a jump hides how far away it is, and after a change between tabs it is unknown.
-  const isKnown = location.hash === hashAtStart && history.length > 1 && document.referrer.startsWith(`${location.origin}/`);
-  return isKnown ? { path: new URL(document.referrer).pathname, distance: -1 } : undefined;
+// How far back the page before this one is, if it was the home page. Jumps within a page do not count.
+const wayHome = (): number | undefined => {
+  if (!("navigation" in window)) return undefined;
+  const { navigation } = window;
+  const entries = navigation.entries().slice(0, navigation.currentEntry?.index);
+  const position = entries.findLastIndex(({ url }) => url !== null && new URL(url).pathname !== location.pathname);
+  const url = entries[position]?.url ?? location.href;
+  return new URL(url).pathname === home.pathname ? position - entries.length : undefined;
 };
 
 // As in other apps, "back" leads from every tab to the home page and from there out of the app.
 const openTab = (tab: HTMLAnchorElement): void => {
-  const previous = previousPage();
+  const distance = tab === home ? wayHome() : undefined;
   if (tab.getAttribute("aria-current") === "page") scrollTo(0, 0);
-  else if (tab === home && previous?.path === home.pathname) history.go(previous.distance);
-  else location.replace(tab.href);
+  else if (distance === undefined) location.replace(tab.href);
+  else history.go(distance);
 };
 
 tabs.addEventListener("click", (event) => {

@@ -34,8 +34,7 @@ const pageFrom = (data: unknown): Page => ({
   body: textIn(data, "body"),
 });
 
-const index: unknown = await fetch(INDEX_URL).then((response) => response.json());
-const fuse = new Fuse(listOf(index, pageFrom), {
+const fuse = new Fuse<Page>([], {
   keys: [{ name: "title", weight: 3 }, { name: "description", weight: 2 }, "body"],
   includeMatches: true,
   includeScore: true,
@@ -58,7 +57,7 @@ const searchAllWords = (words: string[]): Result[] => {
       score: results.reduce((sum, { score = 0 }) => sum + score, 0),
       matches: results.flatMap(({ matches = [] }) => matches),
     }))
-    .sort((a, b) => a.score - b.score);
+    .toSorted((a, b) => a.score - b.score);
 };
 
 const escapeRegExp = (text: string): string => text.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&");
@@ -75,10 +74,10 @@ const wholeWordRanges = (text: string, fuzzyIndices: Indices): RangeTuple[] => f
   return [start, end + 1];
 });
 
-const mergeOverlapping = (ranges: RangeTuple[]): RangeTuple[] => [...ranges]
-  .sort((a, b) => a[0] - b[0])
+const mergeOverlapping = (ranges: RangeTuple[]): RangeTuple[] => ranges
+  .toSorted((a, b) => a[0] - b[0])
   .reduce<RangeTuple[]>((merged, [start, end]) => {
-    const previous = merged[merged.length - 1];
+    const previous = merged.at(-1);
     if (previous && start <= previous[1]) previous[1] = Math.max(previous[1], end);
     else merged.push([start, end]);
     return merged;
@@ -164,11 +163,17 @@ const render = (): void => {
   resultList.replaceChildren(...results.map(renderResult));
 };
 
-input.form?.addEventListener("submit", (event) => {
-  event.preventDefault();
-  resultList.querySelector("a")?.focus();
-});
-input.addEventListener("input", () => { animateListChange(resultList, render, (result) => result.querySelector("a")?.href); });
-// Keeps what was typed while this module was loading.
-input.value ||= new URLSearchParams(location.search).get("q") ?? "";
-render();
+const start = async (): Promise<void> => {
+  const index: unknown = await (await fetch(INDEX_URL)).json();
+  fuse.setCollection(listOf(index, pageFrom));
+  input.form?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    resultList.querySelector("a")?.focus();
+  });
+  input.addEventListener("input", () => { animateListChange(resultList, render, (result) => result.querySelector("a")?.href); });
+  // Keeps what was typed while this module was loading.
+  input.value ||= new URLSearchParams(location.search).get("q") ?? "";
+  render();
+};
+
+void start();

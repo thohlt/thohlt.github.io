@@ -53,7 +53,7 @@ test("a heading lights up when jumped to, also the second time @desktop", async 
 test("external links have an icon", async ({ page }) => {
   await page.goto(POST);
   const link = page.locator('.prose a[rel~="external"]').first();
-  expect(await styleOf(link, "mask-image", "::after") + await styleOf(link, "-webkit-mask-image", "::after")).toContain("svg");
+  expect(await styleOf(link, "mask-image", "::after")).toContain("svg");
   expect(Number.parseFloat(await styleOf(link, "padding-inline-end", "::after"))).toBeGreaterThan(0);
   const unmarked = await page.locator(".prose a").evaluateAll((all: HTMLAnchorElement[]) => all.filter(({ origin, relList }) => origin !== location.origin && !relList.contains("external")).length);
   expect(unmarked).toBe(0);

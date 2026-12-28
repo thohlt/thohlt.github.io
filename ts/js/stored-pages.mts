@@ -18,7 +18,7 @@ const listPages = async (): Promise<void> => {
   const names = await caches.keys();
   const requests = await Promise.all(names.map(async (name) => (await caches.open(name)).keys()));
   const paths = new Set(requests.flat().map(({ url }) => new URL(url).pathname));
-  const pages = [...paths].filter((path) => path.endsWith("/") && path !== "/offline/").sort();
+  const pages = [...paths].filter((path) => path.endsWith("/") && path !== "/offline/").toSorted();
   if (pages.length === 0) return;
   list.append(...await Promise.all(pages.map(linkTo)));
   section.hidden = false;

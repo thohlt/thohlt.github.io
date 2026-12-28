@@ -81,7 +81,7 @@
     --distance: var(--column-width) / 2;
     --scale: 0.8;
 
-    @media not all and (min-width: $photo-row) {
+    @media (width < $photo-row) {
       display: none;
     }
   }

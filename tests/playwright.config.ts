@@ -8,7 +8,7 @@ process.env.WEBKIT_SKIA_ENABLE_CPU_RENDERING = "1";
 
 const isCI = Boolean(CI);
 
-// The oldest Playwright lacks the newer devices.
+// The older versions of Playwright lack the newer devices.
 const newestOf = (newest: string, older: string): (typeof devices)[string] => {
   const device = devices[newest] ?? devices[older];
   if (!device) throw new Error(`Playwright has neither ${newest} nor ${older}`);

@@ -13,7 +13,7 @@
 {%- for screen in [{"density": 1, "width": 907}, {"density": 1.25, "width": 1133}, {"density": 1.5, "width": 1360}] -%}
 {%- if screen.width < meta.width -%}
 {%- set exact = resize_image(path=path, width=screen.width, op="fit_width", format="webp") -%}
-<source media="(min-width: 1800px) and (resolution: {{ screen.density }}dppx)" srcset="{{ exact.url | safe }}" width="{{ exact.width }}" height="{{ exact.height }}">
+<source media="(width >= 1800px) and (resolution: {{ screen.density }}dppx)" srcset="{{ exact.url | safe }}" width="{{ exact.width }}" height="{{ exact.height }}">
 {%- endif -%}
 {%- endfor -%}
 <img src="{{ full.url | safe }}" width="{{ full.width }}" height="{{ full.height }}" alt="{{ alt }}" loading="lazy" decoding="async"></picture></a>

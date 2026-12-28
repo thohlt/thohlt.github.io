@@ -25,7 +25,7 @@ paths:
 - The page was `/photography/` until December 2026. That address leads to `/photos/` and keeps the filter and the photo (`templates/internal/alias.html`, and `ts/sw.ts` without a connection). The files stay in `static/photography/` and `/photography/private/`: links to single photos, the copies on devices and `manage.sh` use these addresses.
 - Originals and WebPs are in Git LFS. The originals are not published (Pages allows 1 GB); the viewer links to them on `media.githubusercontent.com`, which shows them in the browser (raw links and release assets would download). That works once the commit is on `main`, and each view counts against 10 GiB of free LFS bandwidth a month.
 - `optimize-images.sh` stays, although Zola could do the same: the build would need all originals then, over 900 MB, and each pull counts against that bandwidth.
-- Zola makes the thumbnails (AVIF, and one WebP for older browsers) and the 1600px version for the viewer from the large WebP. AVIF takes about a second per photo, so the first build takes two minutes; after that they are in `static/processed_images/`.
+- Zola makes the thumbnails (AVIF) and the 1600px version for the viewer from the large WebP. AVIF takes about a second per photo, so the first build takes two minutes; after that they are in `static/processed_images/`.
 - Country is the part of `caption` after the last comma.
 
 ## Private photos (`private-photos/`, `private-photos.mts`)
@@ -51,8 +51,8 @@ paths:
 
 - `photo-filters` in the local storage has the last choice. A script after the gallery applies it before the first paint. A link with other filters wins without replacing it, and a linked photo is always shown. What only private photos have is missing in the address, so that alone does not make it a link from someone else. Removing the key removes these choices.
 - The choices submit the form until the module runs, so an early pick arrives in the address and is not lost.
-- A menu that would reach out of the screen is aligned with the right edge of its button.
-- Without anchor positioning the menu is placed from the page while it is in the top layer, and from `.filter` while it fades out or where there are no popovers.
+- The menus open before the module runs, too: `inline/photos-gallery.ts` does it until the module stops the event.
+- On phones two filters stand side by side, and the menu of the right one is aligned with its right edge.
 
 ## Viewer (`lightbox.mts`, also for images in posts)
 
@@ -68,4 +68,3 @@ paths:
 - In posts there is no caption and no address change, and images are never shown larger than their own pixels, except with the zoom button.
 - After a drag it did not scroll, Chrome on Android drops the next tap. So one-finger `touchmove`s are canceled, unless the photo is zoomed. Reproduce it with `Input.dispatchTouchEvent`; `synthesizeTapGesture` gives no click in headless.
 - Everything at an edge pads its content out of the safe area. The bar's distance from the bottom is `--gap`, up to 1rem if the widest photo leaves room.
-- `--safe-*` and `--control` are registered with `@property` so the script can read them in px; without it, `lightbox.mts` converts `rem`.

@@ -50,7 +50,6 @@
         $underline: list.nth($underlines, $index);
 
         inline-size: list.nth($underline, 1) * 0.0625rem;
-        -webkit-mask-image: list.nth($underline, 2);
         mask-image: list.nth($underline, 2);
       }
     }

@@ -1,0 +1,51 @@
+@use "../abstracts/mixins" as *;
+
+// A button opens it to pick one of several choices: the theme or a filter.
+.choice-menu {
+  position: absolute;
+  inset-block-start: 100%;
+  z-index: 5;
+  display: grid;
+  inline-size: max-content;
+  padding: 0.25rem;
+  background-color: var(--color-bg);
+  border: var(--border);
+  border-radius: var(--radius);
+
+  // Not display: none, which Firefox cannot delay until the menu has faded out.
+  &[hidden] {
+    visibility: hidden;
+  }
+
+  button {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem 0.5rem 0.5rem;
+    background: none;
+    border: none;
+    border-radius: var(--radius);
+    cursor: pointer;
+
+    @include hover-background;
+
+    &[aria-pressed="true"] {
+      font-weight: bold;
+      color: var(--color-link);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .choice-menu {
+    transition: opacity 0.2s var(--ease-out), transform 0.2s var(--ease-out);
+
+    &[hidden] {
+      opacity: 0;
+      transform: translateY(-0.5rem);
+      transition-duration: 0.15s;
+      // Only while closing: an open menu has to take the focus at once.
+      transition-property: opacity, transform, visibility;
+    }
+  }
+}

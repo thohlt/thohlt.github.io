@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { type Box, animationsDone, attributeOf, box, createSignal, deviceFor, expect, nextFrame, styleOf, test, withoutAnchors } from "../helpers.ts";
+import { animationsDone, attributeOf, box, createSignal, deviceFor, expect, nextFrame, styleOf, test } from "../helpers.ts";
 
 const GALLERY = "/photos/";
 
@@ -35,16 +35,11 @@ test("shows every photo once, with a description and reserved space", async ({ p
   await expect(count(page)).toHaveText(`${ids.length} photos`);
 });
 
-test("photos come as AVIF, or as WebP where the browser does not know it", async ({ page }) => {
+test("photos come as AVIF", async ({ page }) => {
   await page.goto(GALLERY);
   const photo = page.locator(".gallery img").first();
   await expect.poll(() => photo.evaluate(({ complete, naturalWidth }: HTMLImageElement) => complete && naturalWidth)).toBeGreaterThan(0);
-  const knowsAvif = await page.locator(".gallery source").first().evaluate(async (source: HTMLSourceElement) => {
-    const image = new Image();
-    image.src = source.srcset.replace(/ .*/u, "");
-    return image.decode().then(() => true, () => false);
-  });
-  expect(await photo.evaluate(({ currentSrc }: HTMLImageElement) => currentSrc)).toMatch(knowsAvif ? /\.avif$/u : /\.webp$/u);
+  expect(await photo.evaluate(({ currentSrc }: HTMLImageElement) => currentSrc)).toMatch(/\.avif$/u);
 });
 
 test("country filter shows only that country and keeps it in the address", async ({ page }) => {
@@ -258,57 +253,32 @@ test("page prepared by the browser takes over a country chosen in the meantime @
 test("filter opened before the script has loaded works like one opened later", async ({ page }) => {
   const release = await holdBack(page, /gallery-filter/u);
   await page.goto(GALLERY, { waitUntil: "commit" });
-  test.skip(!await page.evaluate(() => "popover" in HTMLElement.prototype), "needs the script to open");
   // Safari draws nothing before the script has loaded, so a real click would wait for it.
   await filterButton(page, "country").evaluate((button: HTMLElement) => { button.click(); });
   await expect(menu(page)).toBeVisible();
   release();
-  await expect(filterButton(page, "country")).toHaveAttribute("data-active", "");
+  await expect(filterButton(page, "country")).toHaveAttribute("aria-expanded", "true");
   await expect(pressed(page)).toBeFocused();
 });
 
-for (const [name, prepare] of [["with CSS anchor positioning", (): void => undefined], ["placed by JavaScript", withoutAnchors]] as const) {
-  test(`filter opens right below its button and stays there while the page scrolls (${name}) @phone`, async ({ page }) => {
-    await page.addInitScript(prepare);
-    await page.setViewportSize({ width: 390, height: 600 });
-    await page.goto(GALLERY);
-    await page.evaluate(() => { scrollTo(0, 40); });
-    await filterButton(page, "country").click();
-    await expect(menu(page)).toBeVisible();
-    await animationsDone(page);
-    const expectBelowButton = async (): Promise<void> => {
-      const [button, panel] = [await box(filterButton(page, "country")), await box(menu(page))];
-      expect(Math.abs(panel.top - button.bottom)).toBeLessThanOrEqual(1);
-      expect(Math.abs(panel.left - button.left)).toBeLessThanOrEqual(1);
-      expect(panel.right).toBeLessThanOrEqual(390);
-    };
-    await expectBelowButton();
-    await page.evaluate(() => { scrollTo(0, 0); });
-    await nextFrame(page);
-    await expectBelowButton();
-  });
-
-  test(`filter fades out where it was, even if the content contains its layout (${name})`, async ({ page }) => {
-    await page.addInitScript(prepare);
-    await page.goto(GALLERY);
-    // Older browsers do this for container queries.
-    await page.addStyleTag({ content: ".content { contain: layout; } .popover-menu[data-closing] { animation-play-state: paused !important; }" });
-    await filterButton(page, "country").click();
-    await expect(menu(page)).toBeVisible();
-    await animationsDone(page);
-    const open = await box(menu(page));
-    await page.keyboard.press("Escape");
-    const closing = await menu(page).evaluate((element): Pick<Box, "left" | "top" | "width"> => {
-      element.toggleAttribute("data-closing", true);
-      element.toggleAttribute("data-open", true);
-      const { left, top, width } = element.getBoundingClientRect();
-      return { left, top, width };
-    });
-    expect(Math.abs(closing.left - open.left)).toBeLessThanOrEqual(1);
-    expect(Math.abs(closing.top - open.top)).toBeLessThanOrEqual(1);
-    expect(Math.abs(closing.width - open.width)).toBeLessThanOrEqual(1);
-  });
-}
+test("filter opens right below its button and stays there while the page scrolls @phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 600 });
+  await page.goto(GALLERY);
+  await page.evaluate(() => { scrollTo(0, 40); });
+  await filterButton(page, "country").click();
+  await expect(menu(page)).toBeVisible();
+  await animationsDone(page);
+  const expectBelowButton = async (): Promise<void> => {
+    const [button, panel] = [await box(filterButton(page, "country")), await box(menu(page))];
+    expect(Math.abs(panel.top - button.bottom)).toBeLessThanOrEqual(1);
+    expect(Math.abs(panel.left - button.left)).toBeLessThanOrEqual(1);
+    expect(panel.right).toBeLessThanOrEqual(390);
+  };
+  await expectBelowButton();
+  await page.evaluate(() => { scrollTo(0, 0); });
+  await nextFrame(page);
+  await expectBelowButton();
+});
 
 test("photo under the pointer is dimmed at once and shows the expand icon", async ({ page }) => {
   await page.goto(GALLERY);

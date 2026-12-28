@@ -51,7 +51,7 @@
       data-sizes="min(100vw, {{ (100 * large.width / large.height) | round(precision=1) }}vh)"
       data-caption="{{ label }}" data-original="{{ config.extra.originals_url ~ photo.file }}">
       {{<photo_image file={photo.file} alt={label} lazy={loop.index > 3} high_priority={loop.first}
-        sizes="(min-width: 66rem) min(33vw, 30rem), (min-width: 43rem) 50vw, 100vw"/>}}
+        sizes="(width >= 66rem) min(33vw, 30rem), (width >= 43rem) 50vw, 100vw"/>}}
     </a>
   </li>
   {%- endfor %}

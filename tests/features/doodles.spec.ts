@@ -170,10 +170,7 @@ test("underlines of the headings vary, and no two alike follow each other @deskt
   const seen = new Set();
   for (const path of paths) {
     await page.goto(path);
-    const lines = await page.locator(":is(.prose, .preview) > h2 > a").evaluateAll((links) => links.map((link) => {
-      const style = getComputedStyle(link, "::after");
-      return style.getPropertyValue("mask-image") + style.getPropertyValue("-webkit-mask-image");
-    }));
+    const lines = await page.locator(":is(.prose, .preview) > h2 > a").evaluateAll((links) => links.map((link) => getComputedStyle(link, "::after").maskImage));
     expect(lines.filter((underline) => !underline.includes("svg"))).toEqual([]);
     expect(lines.filter((underline, index) => underline === lines[index - 1]), path).toEqual([]);
     for (const underline of lines) seen.add(underline);

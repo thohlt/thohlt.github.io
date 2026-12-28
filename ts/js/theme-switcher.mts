@@ -1,5 +1,5 @@
 import { find, findAll } from "./elements.mjs";
-import { setUpMenu } from "./popover-menu.mjs";
+import { setUpMenu } from "./choice-menu.mjs";
 
 const STORAGE_KEY = "theme";
 const DEFAULT_THEME = "system";
@@ -52,10 +52,7 @@ const chooseTheme = (theme: string): void => {
   });
 };
 
-const closeMenu = setUpMenu(button, menu, ({ bottom, right }) => ({
-  insetBlockStart: `${bottom}px`,
-  insetInlineEnd: `max(var(--gutter), ${root.clientWidth - right}px)`,
-}));
+const closeMenu = setUpMenu(button, menu);
 
 const syncWithOtherTabs = (event: StorageEvent): void => {
   if (event.key === STORAGE_KEY) applyTheme(event.newValue ?? DEFAULT_THEME);

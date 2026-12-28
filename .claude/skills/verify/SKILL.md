@@ -24,7 +24,7 @@ npm run test:files --prefix tests # all other tests
 - `ENGINES=chromium npm test --prefix tests` runs one engine (`chromium`, `firefox`, `webkit`; comma-separated). Add `-- theme` to run one file, or `-- -g "part of a name"` to run one test.
 - For shell scripts and workflows, also run `shellcheck` and `actionlint` (`ci.yml` has the version).
 - If a browser is missing, run `npx playwright install firefox webkit` in `tests/`. If the download is blocked, run the engines you have; the pull request's checks run all of them. Wait for those before calling the work done.
-- For layout, CSS or script changes, also run `tests/old-browsers.sh v1.21.0-focal` (Safari 15.4, Chrome 101, Firefox 98) and `v1.56.0-noble` (Safari 26.0). They need Docker; start it with `dockerd` if it is not running. Playwright's current WebKit does not show bugs that only older Safari versions have.
+- For layout, CSS or script changes, also run `ENGINES=chromium,firefox tests/old-browsers.sh v1.46.1-jammy` (Chrome 128, Firefox 128), and with `ENGINES=webkit` `v1.51.1-noble` (Safari 18.4) and `v1.56.0-noble` (Safari 26.0). They need Docker; start it with `dockerd` if it is not running. Playwright's current WebKit does not show bugs that only older Safari versions have.
 - Fix the site, not the test. Never skip or loosen a test to get it to pass.
 
 ## 2. Reproduce bugs first

@@ -20,7 +20,7 @@ interface Window {
   transitions: string[];
 }
 
-// The built scripts, because the oldest Playwright cannot load their sources. Their types come from there.
+// The built scripts, because their sources import each other by the built names. Their types come from there.
 declare module "*/public/js/data.mjs" {
   type Data = typeof import("../ts/js/data.mts");
   export const listOf: Data["listOf"];

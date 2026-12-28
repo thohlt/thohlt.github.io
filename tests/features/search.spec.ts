@@ -89,7 +89,7 @@ test("query markup is shown as text @desktop", async ({ page }) => {
 
 test.describe("slash key", () => {
   test("opens the search from any page and focuses the field @desktop", async ({ page }) => {
-    // Safari 15 ignores a navigation in the same moment as the load event.
+    // Safari 15 ignored a navigation in the same moment as the load event.
     await page.goto("/blog/", { waitUntil: "networkidle" });
     await page.keyboard.press("/");
     await expect(page).toHaveURL(/\/search\/$/u);

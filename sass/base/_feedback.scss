@@ -15,7 +15,7 @@
 }
 
 :where(a, button) > .icon {
-  transform: rotate(var(--tilt, 0deg)) scale(var(--size, 1));
+  transform: rotate(var(--tilt)) scale(var(--size));
 }
 
 @media (prefers-reduced-motion: no-preference) {

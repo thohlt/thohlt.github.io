@@ -11,7 +11,7 @@ const COVERAGE_FOLDER = new URL("coverage/", import.meta.url);
 
 export const test = base.extend<{ usesServiceWorker: boolean; blockServiceWorker: undefined; recordCoverage: undefined }>({
   usesServiceWorker: [false, { option: true }],
-  // It would answer requests before a test can replace them. Playwright 1.21 has no setting for this.
+  // It would answer requests before a test can replace them. The setting serviceWorkers of Playwright gives the page an empty answer.
   blockServiceWorker: [async ({ context, usesServiceWorker }, use): Promise<void> => {
     if (!usesServiceWorker) await context.addInitScript(() => { if ("serviceWorker" in navigator) navigator.serviceWorker.register = (): Promise<ServiceWorkerRegistration> => new Promise(() => { /* Never ready. */ }); });
     await use(undefined);
@@ -47,12 +47,6 @@ export const portOf = (server: Server): number => {
   const address = server.address();
   if (typeof address === "object" && address) return address.port;
   throw new Error("The server has no port");
-};
-
-// For addInitScript: as in Safari before 26.
-export const withoutAnchors = (): void => {
-  const supports = CSS.supports.bind(CSS);
-  CSS.supports = (query: string, value?: string): boolean => !query.includes("anchor-name") && (value === undefined ? supports(query) : supports(query, value));
 };
 
 // For addInitScript: the installed site. No test browser can install one or pretend to have its display mode,
@@ -109,7 +103,6 @@ export const hiddenFocusFrame = (locator: Locator): Promise<number> => locator.e
 
 export const animationsDone = async (page: Page): Promise<void> => {
   // In Firefox, animations inside closed details never start.
-  // Not with waitForFunction, which the content security policy stops in Playwright 1.21.
   await expect.poll(() => page.evaluate(() => document.getAnimations().every(({ timeline, playState, effect }) => (
     timeline !== document.timeline || playState !== "running" || (effect instanceof KeyframeEffect && Boolean(effect.target?.closest("details:not([open])")))
   )))).toBeTruthy();

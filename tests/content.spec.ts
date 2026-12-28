@@ -26,6 +26,7 @@ test("footer has the year, the legal pages and the contact links", async ({ page
   const links = await footer.locator("a").evaluateAll((all: HTMLAnchorElement[]) => all.map(({ href }) => href));
   expect(links).toEqual([
     expect.stringContaining("/app/"),
+    expect.stringContaining("/browser-support/"),
     expect.stringContaining("/legal-disclosure/"),
     expect.stringContaining("/privacy-policy/"),
     "https://github.com/thohlt/thohlt.github.io",
@@ -84,7 +85,7 @@ test("blog lists every post once, newest first, across its pages", async ({ page
   }
   expect(new Set(posts.map(({ url }) => url)).size).toBe(posts.length);
   const dates = posts.map(({ date }) => date);
-  expect(dates).toEqual([...dates].sort().reverse());
+  expect(dates).toEqual(dates.toSorted().toReversed());
 
   const published = [...(await (await page.request.get("/sitemap.xml")).text()).matchAll(/<loc>[^<]*(\/blog\/(?!page\/)[^<]+)<\/loc>/gu)].map(([, url]) => defined(url));
   expect(new Set(posts.map(({ url }) => url))).toEqual(new Set(published));
@@ -132,6 +133,6 @@ test("strokes of the header are drawn one after the other", async ({ page }) => 
   for (const path of paths) {
     await page.goto(path);
     const starts = await page.locator(".page-header :is(.title-line, .doodle path)").evaluateAll((strokes) => strokes.map((stroke) => Number.parseFloat(getComputedStyle(stroke).animationDelay)));
-    expect(starts, path).toEqual([...new Set(starts)].sort((a, b) => a - b));
+    expect(starts, path).toEqual([...new Set(starts)].toSorted((a, b) => a - b));
   }
 });

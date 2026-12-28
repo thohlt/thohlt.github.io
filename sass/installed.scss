@@ -21,14 +21,14 @@
   }
 }
 
-@media (min-width: $nav-labels) {
+@media (width >= $nav-labels) {
   :root[data-app] .home-tab {
     display: none;
   }
 }
 
 // On phones, the menu is a bar within reach of the thumb: the one of the header, mirrored.
-@media not all and (min-width: $nav-labels) {
+@media (width < $nav-labels) {
   :root[data-app] {
     --tab-bar-size: calc(3.5rem + env(safe-area-inset-bottom, 0px));
 
@@ -51,7 +51,6 @@
     // Its mask would cut off the bar, too.
     .menu {
       overflow: visible;
-      -webkit-mask: none;
       mask: none;
       animation: none;
     }

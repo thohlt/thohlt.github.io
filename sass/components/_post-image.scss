@@ -35,7 +35,7 @@
 
   // One image pixel per screen pixel, with the widths from image.html.
   @each $density, $width in (1: 907, 1.25: 1133, 1.5: 1360) {
-    @media (min-width: 1800px) and (resolution: #{$density}dppx) {
+    @media (width >= 1800px) and (resolution: #{$density}dppx) {
       img {
         max-inline-size: calc(#{$width}px / #{$density});
       }

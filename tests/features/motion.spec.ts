@@ -10,7 +10,7 @@ const GALLERY = "/photos/";
 
 // Everything else makes the browser lay out or paint large parts of the page again for every frame.
 const CHEAP = ["transform", "opacity", "display", "overlay", "contentVisibility"];
-const CHEAP_IF_SMALL = ["--tilt", "--size", "--waiting", "clipPath", "strokeDasharray", "strokeDashoffset", "backgroundColor", "textDecorationColor", "borderTopColor", "borderRightColor", "borderBottomColor", "borderLeftColor"];
+const CHEAP_IF_SMALL = ["--tilt", "--size", "--waiting", "--below", "clipPath", "strokeDasharray", "strokeDashoffset", "backgroundColor", "textDecorationColor", "borderTopColor", "borderRightColor", "borderBottomColor", "borderLeftColor"];
 
 const photo = (page: Page): Locator => page.locator("#lightbox figure img:first-child");
 
@@ -377,13 +377,12 @@ test("search results that stay move to their new place, and new ones fade in", a
 for (const [name, path, buttonClass, menuId] of [["theme menu", "/uses/", ".theme-button", "#theme-menu"], ["country filter", GALLERY, "[data-filter=country] .filter-button", "#country-menu"]] as const) {
   test(`${name} fades out where it was`, async ({ page }) => {
     await page.goto(path);
-    test.skip(!(await page.evaluate(() => "popover" in HTMLElement.prototype)), "closes without animation in this browser");
-    await page.addStyleTag({ content: ".popover-menu { animation-duration: 60s !important }" });
     await page.locator(buttonClass).click();
     const menu = page.locator(menuId);
     await expect(menu).toBeVisible();
     await animationsDone(page);
     const { left, top } = await box(menu);
+    await page.addStyleTag({ content: ".choice-menu { transition-duration: 60s !important }" });
     await page.keyboard.press("Escape");
     await expect(page.locator(buttonClass)).toBeFocused();
     await expect(menu).toBeVisible();
@@ -394,25 +393,11 @@ for (const [name, path, buttonClass, menuId] of [["theme menu", "/uses/", ".them
     await expect(menu).toBeHidden();
   });
 
-  test(`${name} closed right after it opened fades out in full`, async ({ page }) => {
+  test(`${name} closed right after it opened is gone`, async ({ page }) => {
     await page.goto(path);
-    test.skip(!(await page.evaluate(() => "popover" in HTMLElement.prototype)), "closes without animation in this browser");
-    await page.addStyleTag({ content: ".popover-menu { animation-duration: 60s !important }" });
-    await page.clock.install();
     await page.locator(buttonClass).click();
     await page.keyboard.press("Escape");
-    await expect(page.locator(menuId)).toHaveAttribute("data-closing", "");
-    await page.clock.runFor(1000);
-    expect(await page.locator(menuId).evaluate((element) => element.getAnimations().map((animation) => (animation instanceof CSSAnimation ? animation.animationName : "")))).toContain("menu-close");
-  });
-}
-
-for (const [button, menu] of [[".theme-button", "#theme-menu"], ["[data-filter=country] .filter-button", "#country-menu"]] as const) {
-  test(`${menu} appears even if the browser holds its animation back`, async ({ page }) => {
-    await page.goto(GALLERY);
-    await page.addStyleTag({ content: ".popover-menu:popover-open { transition-delay: 60s !important; }" });
-    await page.locator(button).click();
-    await expect(page.locator(menu)).toHaveCSS("opacity", "1");
+    await expect(page.locator(menuId)).toBeHidden();
   });
 }
 
@@ -529,7 +514,6 @@ test("page fades to the other theme, but switches at once with reduced motion", 
 test("menu icons tilt under the pointer without turning into a blurry bitmap", async ({ page }) => {
   await page.goto("/uses/");
   test.skip(!(await page.evaluate(() => matchMedia("(hover: hover)").matches)), "needs a pointer that hovers");
-  test.skip(!(await page.evaluate(() => "registerProperty" in CSS)), "tilts at once in this browser");
   await page.addStyleTag({ content: ".menu .icon { transition-duration: 60s !important }" });
   const icon = page.locator(".theme-button .icon:visible");
   await page.locator(".theme-button").hover();
@@ -603,7 +587,7 @@ test("table of contents unrolls and rolls up again, with its entries in place @p
   await finish();
   expect(await isUncovered()).toBe(true);
   expect((await box(list)).top).toBe(top);
-  test.skip(browserName === "webkit" && browser.version() === "26.0", "Safari 26.0 hides closed details at once");
+  test.skip(browserName === "webkit" && Number.parseFloat(browser.version()) <= 26, "Safari up to 26.0 hides closed details at once");
   await page.locator(".toc summary").click();
   await expect(page.locator(".toc details[open]")).toHaveCount(0);
   expect(await isUncovered()).toBe(true);
