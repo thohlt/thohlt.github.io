@@ -114,11 +114,19 @@ resize() {
   magick "$1[0]" -auto-orient -resize "$2x>" +profile '!icc,*' -quality "$3" -define webp:method=6 -format '%w %h' -write info: "$4"
 }
 
+# Removing someone must not fail because of an original, for example when Git LFS is full.
+handles_originals() { [ "$command" != remove ] && [ "$(jq length "$people")" != 0 ]; }
+
 # GitHub keeps every version, so an original is encrypted and uploaded only once.
 publish_original() {
   local path=$1 type=$2 checksum original
   checksum=$(sha256sum < "$path" | cut -d ' ' -f 1)
-  original=$(cat "$originals" "$work/originals" | checksum=$checksum jq -cn 'reduce inputs as $known ({}; . + $known) | .[env.checksum] // empty')
+  original=$(cat "$work/known" "$work/originals" | checksum=$checksum jq -cn 'reduce inputs as $known ({}; . + $known) | .[env.checksum] // empty')
+  if [ -z "$original" ] && ! handles_originals; then
+    : > "$work/incomplete"
+    printf null
+    return
+  fi
   if [ -z "$original" ]; then original=$(publish_image "$path" "$type" "$work/new"); fi
   checksum=$checksum original=$original jq -cn '{(env.checksum): (env.original | fromjson)}' >> "$work/originals"
   printf '%s' "$original"
@@ -144,7 +152,7 @@ publish_photo() {
     (env.path | split("/")) as [$year, $caption, $file]
     | (env.size | split(" ") | map(tonumber)) as [$width, $height]
     | {name: ($file | sub("[.][^.]*$"; "")), $year, $caption, $width, $height}
-      + (env | {thumbnail, medium, large, original} | map_values(fromjson))'
+      + (env | {thumbnail, medium, large, original} | map_values(fromjson) | del(.original | nulls))'
 }
 
 # Prints the paths, the newest photo first.
@@ -185,8 +193,10 @@ git_originals() {
   git -C "$work/branch" -c user.name=private-photos -c user.email=private-photos@localhost -c commit.gpgsign=false "$@"
 }
 
-# Leaves exactly the originals of the current photos in the branch.
-upload_originals() {
+stored_originals() { find "$work/branch" -maxdepth 1 -type f ! -name '.*' -printf '%f\n' | sort; }
+
+# Only what is in the branch counts as uploaded: the list on this computer can be an older copy.
+fetch_originals() {
   local repository
   repository=${PRIVATE_PHOTOS_REPOSITORY:-$(git remote get-url --push origin)}
   git init --quiet --initial-branch="$branch" "$work/branch"
@@ -195,18 +205,36 @@ upload_originals() {
   if [ -n "$(git_originals ls-remote origin "refs/heads/$branch")" ]; then
     git_originals pull --quiet --depth=1 origin "refs/heads/$branch"
   fi
-  echo '[0-9a-f]* filter=lfs diff=lfs merge=lfs -text' > "$work/branch/.gitattributes"
-  jq -r '.[].file' "$work/originals" | sort > "$work/wanted"
-  find "$work/branch" -maxdepth 1 -type f ! -name '.*' -printf '%f\n' | sort | comm -23 - "$work/wanted" | (cd "$work/branch" && xargs --no-run-if-empty rm --)
-  find "$work/new" -type f -exec mv -t "$work/branch" {} +
+  stored_originals | jq -Rn '[inputs]' > "$work/stored"
+  jq --slurpfile stored "$work/stored" 'with_entries(select(IN(.value.file; $stored[0][])))' "$originals" > "$work/known"
+}
+
+push_originals() {
   git_originals add --all
-  if ! git_originals diff --cached --quiet; then
-    git_originals commit --quiet --message "Update the originals"
-    git_originals push --quiet origin "HEAD:refs/heads/$branch"
-  fi
-  # Only now, so an original that did not arrive is uploaded the next time. The secrets of deleted photos are gone with it.
-  jq -n 'reduce inputs as $original ({}; . + $original)' "$work/originals" > "$originals.new"
+  if git_originals diff --cached --quiet; then return; fi
+  git_originals commit --quiet --message "Update the originals"
+  git_originals push --quiet origin "HEAD:refs/heads/$branch"
+}
+
+remember_originals() {
+  jq -n 'reduce inputs as $original ({}; . + $original)' "$@" > "$originals.new"
   mv "$originals.new" "$originals"
+}
+
+# They are remembered only once they have arrived, so a failed upload is repeated the next time.
+upload_originals() {
+  echo '[0-9a-f]* filter=lfs diff=lfs merge=lfs -text' > "$work/branch/.gitattributes"
+  find "$work/new" -type f -exec mv -t "$work/branch" {} +
+  push_originals
+  remember_originals "$work/known" "$work/originals"
+}
+
+# The secrets of deleted photos go with them.
+delete_old_originals() {
+  jq -r '.[].file' "$work/originals" | sort > "$work/wanted"
+  stored_originals | comm -23 - "$work/wanted" | (cd "$work/branch" && xargs --no-run-if-empty rm --)
+  push_originals
+  remember_originals "$work/originals"
 }
 
 upload() {
@@ -241,6 +269,8 @@ publish() {
   [ -e "$people" ] || fail "$people does not exist. Start with \"add\", or bring back your copy."
   [ -e "$originals" ] || echo '{}' > "$originals"
   mkdir "$work/site" "$work/new"
+  cp "$originals" "$work/known"
+  if handles_originals; then fetch_originals; fi
   : > "$work/photos"
   : > "$work/originals"
   # Without anyone who may see them, none leaves this computer.
@@ -252,12 +282,16 @@ publish() {
   done < "$work/paths"
   publish_index
   echo "Uploading…"
-  # Before the list that names them. Without anyone who may see them, they stay for the next person.
-  if [ "$(jq length "$people")" != 0 ]; then upload_originals; fi
+  # Before the list that names them.
+  if handles_originals; then upload_originals; fi
   upload
   echo "Waiting until the website shows it, which can take 25 minutes…"
   wait_until_live
   delete_old_copies
+  advice="Everything is published, but the originals of deleted photos are still at GitHub. Run \"publish\" to try again."
+  # After the website stopped naming them.
+  if handles_originals; then delete_old_originals; fi
+  if [ -e "$work/incomplete" ]; then echo "New photos have no original yet. Run \"publish\" to add it."; fi
   echo "Done. Photos: $number. People with access: $(jq length "$people")."
 }
 

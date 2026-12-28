@@ -10,7 +10,7 @@ export interface SealedFile {
 
 export interface Photo {
   thumbnail: SealedFile;
-  // Photos published before December 28, 2026 lack it.
+  // Photos published before December 28, 2026 lack it and have their original beside them on the website.
   medium?: SealedFile;
   large: SealedFile;
   original?: SealedFile;

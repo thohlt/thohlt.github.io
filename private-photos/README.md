@@ -20,7 +20,7 @@ Your file is published too, encrypted and unchanged, behind the link "Original" 
 
 The website itself has only the smaller versions, about 0.8 MB per photo. Together they can have 800 MB, because GitHub Pages allows 1 GB for the whole website, so there is room for about 1,000 photos.
 
-The originals are in [Git LFS](https://docs.github.com/en/billing/concepts/product-billing/git-lfs) like the public ones, in the branch `private-originals`. They share its free 10 GiB, and each view counts against 10 GiB of downloads a month. Each original is uploaded only once, because GitHub never deletes anything from there: a deleted or changed photo keeps taking up its space.
+The originals are in [Git LFS](https://docs.github.com/en/billing/concepts/product-billing/git-lfs) like the public ones, in the branch `private-originals`. They share its free 10 GiB, and each view counts against 10 GiB of downloads a month. Each original is uploaded only once, because GitHub never deletes anything from there: a deleted or changed photo keeps taking up its space. `remove` does not touch the originals, so it also works when there is no space left. Photos that are new at that moment get their original with the next `publish`.
 
 ## People
 

@@ -926,6 +926,49 @@ test("private photo loads its largest file when it is zoomed with two fingers @p
   expect(await isLoaded(page.locator("#lightbox figure img:first-child"))).toBe(true);
 });
 
+test("private photo is loaded larger when the window grows", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await unlock(page);
+  const medium = isRequested(page, PHOTOS[0].medium);
+  await privatePhotos(page).first().click();
+  await medium;
+  await expect(viewer(page)).toBeVisible();
+  const large = isRequested(page, PHOTOS[0].large);
+  await page.setViewportSize({ width: 2560, height: 1700 });
+  await large;
+});
+
+test("private photo stays in its smaller size when the larger one cannot be loaded", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.route(`**/${PHOTOS[0].large.file}`, (route) => route.abort());
+  await unlock(page);
+  await privatePhotos(page).first().click();
+  const medium = await privatePhotos(page).first().evaluate((link) => (link instanceof HTMLAnchorElement ? link.decryptPhoto?.("medium") : undefined));
+  await expect.poll(() => shownAddress(page)).toBe(medium);
+  const failed = page.waitForEvent("requestfailed", (request) => request.url().endsWith(PHOTOS[0].large.file));
+  await page.setViewportSize({ width: 2560, height: 1700 });
+  await failed;
+  await nextFrame(page);
+  expect(await shownAddress(page)).toBe(medium);
+  expect(await isLoaded(page.locator("#lightbox figure img:first-child"))).toBe(true);
+});
+
+test("private photo zoomed before it was loaded ends up in its largest size @phone", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "only Chromium can pinch in a test");
+  await unlock(page);
+  const release = await holdBack(page, PHOTOS[0].medium.file);
+  await privatePhotos(page).first().click();
+  await expect(viewer(page)).toBeVisible();
+  await animationsDone(page);
+  const large = page.waitForResponse((response) => response.url().endsWith(PHOTOS[0].large.file));
+  const client = await page.context().newCDPSession(page);
+  await client.send("Input.synthesizePinchGesture", { x: 200, y: 400, scaleFactor: 2 });
+  await large;
+  release();
+  const largest = await privatePhotos(page).first().evaluate((link) => (link instanceof HTMLAnchorElement ? link.decryptPhoto?.("large") : undefined));
+  await expect.poll(() => shownAddress(page)).toBe(largest);
+});
+
 test("photos published before there were originals and smaller versions for phones still open, without a link to the original", async ({ page }) => {
   const old = sealIndex([KEY], PHOTOS.map(({ medium, original, ...others }) => others));
   await page.route(`**${FOLDER}index.json`, (route) => route.fulfill({ body: old }));
@@ -934,6 +977,16 @@ test("photos published before there were originals and smaller versions for phon
   await expect(page.locator(".lightbox-caption")).toHaveText("Oslo, Norway, 2026 (private)");
   await expect.poll(() => isLoaded(page.locator("#lightbox figure img:first-child"))).toBe(true);
   await expect(page.locator(".lightbox-original")).toBeHidden();
+});
+
+test("original published before December 28, 2026 is found on the website itself", async ({ page }) => {
+  const old = sealIndex([KEY], PHOTOS.map(({ medium, ...others }) => others));
+  await page.route(`**${FOLDER}index.json`, (route) => route.fulfill({ body: old }));
+  await page.route(`${ORIGINALS}*`, (route) => route.abort());
+  await unlock(page);
+  await privatePhotos(page).first().click();
+  await originalLink(page).click();
+  await expect(page).toHaveURL(/^blob:/u);
 });
 
 for (const width of [320, 390]) {

@@ -211,10 +211,15 @@ test("originals stay for the next person when no one has access", async () => {
   expect(Object.keys(before)).toEqual([firstPhotoFor(ben, published()).original.file]);
 });
 
-test("original that could not be uploaded is not named on the website and is uploaded the next time", async () => {
-  addPhoto("2026/Oslo, Norway", "DSC00001.JPG");
+const refuseUploads = (): string => {
   const hook = join(repository(), "hooks/pre-receive");
   writeFileSync(hook, "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  return hook;
+};
+
+test("original that could not be uploaded is not named on the website and is uploaded the next time", async () => {
+  addPhoto("2026/Oslo, Norway", "DSC00001.JPG");
+  const hook = refuseUploads();
   const { status } = await manage(["add", "Anna"]);
   expect(status).not.toBe(0);
   expect(existsSync(join(work, "calls"))).toBe(false);
@@ -223,6 +228,45 @@ test("original that could not be uploaded is not named on the website and is upl
   const anna = defined(/photos_\w+/u.exec((await manage(["list"])).stdout)?.[0]);
   const { original } = firstPhotoFor(anna, published());
   expect(openImage(original, publishedOriginals())).toHaveLength(original.size);
+});
+
+test("removing someone works while GitHub accepts no originals, and new photos get theirs the next time", async () => {
+  addPhoto("2026/Oslo, Norway", "DSC00001.JPG");
+  const anna = await add("Anna");
+  const ben = await add("Ben");
+  addPhoto("2025/Bergen, Norway", "DSC00002.JPG");
+  writeFileSync(join(folder, "photos/2025/Bergen, Norway/DSC00002.JPG"), "different", { flag: "a" });
+  const hook = refuseUploads();
+  const { status, stdout } = await manage(["remove", "Ben"]);
+  expect(status).toBe(0);
+  expect(stdout).toContain("no original yet");
+  expect(photosFor(ben, published())).toBe(undefined);
+  expect(photosFor(anna, published())?.map(({ original }) => original !== undefined)).toEqual([true, false]);
+
+  rmSync(hook);
+  expect((await manage(["publish"])).stdout).not.toContain("no original yet");
+  const names = photosFor(anna, published())?.map(({ original }) => original?.file);
+  expect(Object.keys(publishedOriginals()).toSorted()).toEqual(names?.toSorted());
+});
+
+test("original that is missing at GitHub is uploaded again", async () => {
+  addPhoto("2026/Oslo, Norway", "DSC00001.JPG");
+  const anna = await add("Anna");
+  git("-C", repository(), "update-ref", "-d", `refs/heads/${BRANCH}`);
+  expect((await manage(["publish"])).status).toBe(0);
+  const { original } = firstPhotoFor(anna, published());
+  expect(openImage(original, publishedOriginals())).toHaveLength(original.size);
+});
+
+test("original of a deleted photo stays until the website no longer names it", async () => {
+  addPhoto("2026/Oslo, Norway", "DSC00001.JPG");
+  await add("Anna");
+  const before = publishedOriginals();
+  rmSync(join(folder, "photos/2026"), { recursive: true });
+  expect((await manage(["publish"], { fails: "release upload" })).status).toBe(1);
+  expect(publishedOriginals()).toEqual(before);
+  expect((await manage(["publish"])).status).toBe(0);
+  expect(publishedOriginals()).toEqual({});
 });
 
 test("browser opens what the script published", async ({ page }) => {

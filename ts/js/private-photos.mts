@@ -181,14 +181,14 @@ const loadPhotos = async (key: CryptoKey): Promise<Photo[] | undefined> => {
 };
 
 // Returns the address of the photo in the browser's memory. A failed photo is tried again the next time.
-const photoLoader = (sizes: Partial<Record<PhotoSize, SealedFile>>): DecryptPhoto => {
+const photoLoader = (sizes: Partial<Record<PhotoSize, SealedFile>>, originalsFolder: string): DecryptPhoto => {
   const addresses = new Map<PhotoSize, Promise<string>>();
   return (size, options) => {
     const known = addresses.get(size);
     if (known) return known;
     const file = sizes[size];
     if (!file) return Promise.reject(new Error(`No file for ${size}`));
-    const address = loadImage(size === "original" ? ORIGINALS : FOLDER, file, options);
+    const address = loadImage(size === "original" ? originalsFolder : FOLDER, file, options);
     address.catch(() => addresses.delete(size));
     addresses.set(size, address);
     return address;
@@ -210,7 +210,7 @@ const emptyImage = (width: number, height: number): string => `data:image/svg+xm
 
 const countryOf = (caption: string): string => caption.split(", ").pop() ?? "";
 
-const createItem = ({ name, year, caption, width, height, thumbnail, large, medium = large, original }: Photo): HTMLLIElement => {
+const createItem = ({ name, year, caption, width, height, thumbnail, large, medium, original }: Photo): HTMLLIElement => {
   const label = `${caption}, ${year} (private)`;
   const image = Object.assign(new Image(width, height), { alt: label, src: emptyImage(width, height) });
   const link = document.createElement("a");
@@ -218,7 +218,7 @@ const createItem = ({ name, year, caption, width, height, thumbnail, large, medi
   link.href = `#${link.id}`;
   Object.assign(link.dataset, { width, height, caption: label });
   // The viewer calls it too.
-  link.decryptPhoto = photoLoader({ thumbnail, medium, large, ...original && { original } });
+  link.decryptPhoto = photoLoader({ thumbnail, medium: medium ?? large, large, ...original && { original } }, medium ? ORIGINALS : FOLDER);
   if (original) link.dataset.original = link.href;
   link.append(image);
   thumbnailLoader.observe(link);
