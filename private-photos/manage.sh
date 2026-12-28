@@ -474,7 +474,7 @@ chmod 700 "$folder"
 cd "$(dirname "$0")"
 
 # A change to what is made of a photo makes all of them new.
-recipe=$({ echo "$piece_seconds $part_megabytes"; declare -f resize make_smaller_versions convert_video probe type_of_piece count_parts publish_image seal; } | sha256sum | cut -c 1-16)
+recipe=$({ echo "$piece_seconds $part_megabytes"; declare -f resize make_smaller_versions convert_video picture_end probe type_of_piece count_parts publish_image seal; } | sha256sum | cut -c 1-16)
 
 command=${1:-}
 name=${*:2}

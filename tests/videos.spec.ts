@@ -44,6 +44,11 @@ const piecesOf = (name: string): { file: string; duration: number }[] => {
 
 const lengthOf = (path: string): number => Number(run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path]).stdout);
 
+const endOf = (path: string, stream: "a" | "v"): number => {
+  const { stdout } = run("ffprobe", ["-v", "error", "-select_streams", stream, "-show_entries", "packet=pts_time", "-of", "json", path]);
+  return Math.max(...listOf(valueIn(JSON.parse(stdout), "packets"), (packet) => Number(textIn(packet, "pts_time"))));
+};
+
 const addVideo = (): string => {
   recordVideo(join(camera, "00012.MTS"), ...LIKE_A_CAMCORDER);
   const { status, stdout, stderr } = videos(["add", "00012.MTS"]);
@@ -96,6 +101,16 @@ test("video with the entry that the script prints plays on the photos page, to i
   await expect.poll(() => player.evaluate((video: HTMLVideoElement) => video.ended), { timeout: 20_000 }).toBe(true);
   await expect(page.locator(".gallery a")).toHaveAttribute("href", `${RELEASE}00012-web.mp4`);
   await expect(page.locator(".gallery-note")).toContainText("each video is downloaded");
+});
+
+test("picture does not freeze at the end, also when the sound is longer or shorter", () => {
+  for (const [name, sound] of [["same", 10], ["longer", 12], ["shorter", 8]] as const) {
+    recordVideo(join(camera, `${name}.MTS`), ...LIKE_A_CAMCORDER, "-t", "12", "-filter:a", `atrim=end=${sound}`, "-filter:v", "tinterlace=interleave_top,setsar=4/3,trim=end=10");
+    expect(videos(["add", `${name}.MTS`]).status).toBe(0);
+    const whole = inRelease(`${name}-web.mp4`);
+    expect(endOf(whole, "v")).toBeCloseTo(10, 0);
+    expect(Math.abs(endOf(whole, "a") - endOf(whole, "v"))).toBeLessThan(0.1);
+  }
 });
 
 test("after a failed upload, adding the video again uploads only what is missing", () => {

@@ -30,10 +30,16 @@ make_smaller_versions() {
 # Prints a property of the picture (v) or the sound (a) of a video.
 probe() { ffprobe -v error -select_streams "$2:0" -show_entries "stream=$3" -of default=nk=1:nw=1 "$1" | head -n 1; }
 
+# In seconds from the start of the file, where the sound can begin before the picture.
+picture_end() {
+  ffprobe -v error -select_streams v:0 -show_entries stream=start_time,duration:format=start_time -of json "$1" |
+    jq '(.streams[0] | (.start_time | tonumber) + (.duration | tonumber)) - (.format.start_time | tonumber)'
+}
+
 # Photos stay as they are, but cameras write videos that no browser plays. H.264 and AAC play everywhere, in Full HD
 # at most. Each piece can be played on its own, see ts/js/video-player.mts.
 convert_video() {
-  local video=$1 target=$2 parts=$work/parts part filters='' sound=()
+  local video=$1 target=$2 parts=$work/parts part filters='' sound=() end
   if [[ $(probe "$video" v field_order) =~ ^(tt|bb|tb|bt)$ ]]; then filters='bwdif,'; fi
   # HDR of phones, which would look pale in the pictures and in many browsers.
   if [[ $(probe "$video" v color_transfer) =~ ^(arib-std-b67|smpte2084)$ ]]; then
@@ -41,8 +47,10 @@ convert_video() {
   fi
   # Square pixels, and not enlarged.
   filters+="scale=trunc(iw*sar/2)*2:ih,setsar=1,scale='min(1920,iw)':'min(1920,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2"
-  # As long as the picture, because browsers play a piece only where it has both.
-  if [ -n "$(probe "$video" a codec_name)" ]; then sound=(-map 0:a:0 -af 'aresample=async=1:first_pts=0,apad' -shortest -c:a aac -b:a 160k -ac 2); fi
+  # As long as the picture, because browsers play a piece only where it has both. Not with -shortest, which FFmpeg 9.1
+  # applies seconds too late.
+  end=$(picture_end "$video")
+  if [ -n "$(probe "$video" a codec_name)" ]; then sound=(-map 0:a:0 -af "aresample=async=1:first_pts=0,apad=whole_dur=$end,atrim=end=$end" -c:a aac -b:a 160k -ac 2); fi
   rm -rf "$parts"
   mkdir "$parts" "$target/pieces"
   # No B-frames, because they would delay the first picture, and Safari waits forever for what is missing before it.
