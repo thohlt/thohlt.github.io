@@ -7,7 +7,7 @@ Details about one part of the site are in `.claude/rules/`, which load when you 
 ## Priorities
 
 1. Performance, accessibility and SEO, as far as possible: Lighthouse accessibility, best practices and SEO stay at 100, performance as close as possible (LCP under 2.5 s, INP under 200 ms, CLS under 0.05).
-2. Content and core functions work without JavaScript and in every supported browser: Chrome and Edge 90, Firefox 98, Safari 15.4 and newer. Prefer modern features, with a fallback where these lack them.
+2. Content and core functions work without JavaScript and in every browser that has all of [Baseline widely available](https://web.dev/baseline). Use the most modern feature that suits best and is widely available, without a fallback for older browsers. Newer ones are only those in `tests/baseline.ts`, where a browser without them loses nothing but an extra.
 3. Phone, tablet and desktop, light and dark mode, touch, mouse and keyboard all count equally.
 4. Privacy: no tracking, cookies or requests to other sites. A new storage key, embed, form or host needs an update of the privacy policy.
 
@@ -47,7 +47,7 @@ Everything is American English: "recognize", "toward", "gray", "email", dates li
 - `npm run lint --prefix tests`: type checks (TypeScript 7), Oxlint and Stylelint
 - `npm test --prefix tests -- theme --project=chrome-desktop`: one test file in one browser; without arguments, everything
 - `npm run compare --prefix tests`: screenshots before and after, against `origin/main`
-- `tests/old-browsers.sh v1.21.0-focal`: tests in the oldest supported browsers (Docker)
+- `ENGINES=chromium,firefox tests/old-browsers.sh v1.46.1-jammy` and `ENGINES=webkit tests/old-browsers.sh v1.49.1-noble`: tests in older browsers (Docker)
 
 ## Decisions by Thilo, not to be undone
 

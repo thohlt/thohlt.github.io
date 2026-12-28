@@ -7,7 +7,7 @@ paths:
 # Styles
 
 - `style.scss` has what every page needs, in cascade order. The other files next to it (`post`, `viewer`, `gallery`…) are for the pages that name them in the block `styles`, and `print` always comes last so it wins. `installed.css` is a file of its own, for the installed app only. That keeps most pages below 14 KB, which arrive in the first round trip. `styles.spec.ts` finds missing files. `abstracts/` outputs nothing.
-- Colors, sizes and fonts are custom properties in `base/_tokens.scss`. A new color needs a light and a dark value in `$colors`, which also feeds the fallback for browsers without `light-dark()`. Text contrast is at least 4.5:1, in marks 5.5:1.
+- Colors, sizes and fonts are custom properties in `base/_tokens.scss`. A new color needs a light and a dark value (`light-dark()`). Text contrast is at least 4.5:1, in marks 5.5:1.
 - grass prints Sass variables inside `clamp()` literally: write `#{$name}`.
 - Sizes are in rem and ch, because the root font size grows with the screen. Lines are in whole px: browsers round borders down, and a fraction leaves gaps.
 - Icons are masks or centered backgrounds, not `content: url()`, which sits on the text baseline.
@@ -21,7 +21,7 @@ paths:
 - The curves are in `_tokens.scss`. Answers to an action are 90% done within 0.15s and end within 0.4s: the curves start fast and land softly, so a longer time does not feel slower. What closes takes less time than what opens. No curve overshoots on large areas.
 - `ease-in-out` or plain fades only where nothing moves: pages, themes, highlights. The first stroke of a header drawing keeps `ease-out`, because the title line arrives there at speed.
 - `_feedback.scss` animates hover and press for all links and buttons.
-- Firefox and Safari have no `overlay`, so a transition of a closing dialog or popover is cut off. The viewer closes after its animation (`data-closing`), and the theme menu plays one after it left the top layer.
+- Firefox and Safari have no `overlay`, so a transition of a closing dialog is cut off. The viewer closes after its animation (`data-closing`). The menus are not in the top layer, so CSS alone fades them out.
 - Browsers without a feature skip the animation. Nothing may depend on one having run.
 - A page that Chrome prerenders plays its CSS animations before anyone sees them. The drawings wait for `prerenderingchange` (`data-prerendering`).
 - `@starting-style` also applies when a page loads, so it leaves out what is open from the start.
@@ -36,13 +36,11 @@ paths:
 - The slope above the footer climbs by a share of the width (`--steepness`), because CSS in older browsers cannot divide two lengths. That way the trees and the flag find their height at any width: percentages of a margin refer to the width, too.
 - The tilt is on the list item, not on the link, so the viewer can read it and the link's frame and icon turn with it.
 
-## Fallbacks for older browsers
+## Browsers
 
-- A declaration with `var()` cannot fall back by repeating it, because custom properties accept any value. Use `@supports`.
-- `float: inline-end` is missing before Chrome 118: use `right`.
-- `:has()` is missing in supported browsers: use a class or attribute, such as `has-toc` or `data-lightbox-open`.
-- `-webkit-mask` goes next to `mask`. `::backdrop` does not inherit custom properties before Chrome 122.
-- Safari 26.0 stretches a popover placed with `position-area`: the theme menu uses `anchor()` insets.
+- Stylelint allows only what is widely available and the exceptions in `tests/baseline.ts`. `@supports` is forbidden: what needs it is too new.
+- It misses new functions in values, such as `contrast-color()` and `rgb(from …)`. Look those up.
+- `has-toc` stays a class: `:has(.toc)` matches only once the contents are parsed, and the header would jump.
 - Safari paints an inline box outside a smaller mask solid, so the external link icon's mask covers the whole box.
 
 ## Safe areas

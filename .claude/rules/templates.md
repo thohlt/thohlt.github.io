@@ -10,7 +10,7 @@ paths:
 - A child template can only override blocks its parent defines. There are no macros: reusable pieces are components in `templates/components/`, called as `{{<icon name="blog"/>}}` without an import.
 - `%+` is no date format here. ISO 8601 is `%Y-%m-%dT%H:%M:%S%:z`.
 - `css.html` inlines a CSS file with `load_data` and strips the byte order mark grass puts in front of it.
-- `minify_html` stays off: it rewrites the CSS into range media queries, which break before Safari 16.4 and Chrome 104, and drops `border-image: none` and `type="submit"`.
+- `minify_html` stays off: it drops `border-image: none` and `type="submit"`.
 - Inline scripts (`ts/js/inline/`, component `inline_script`) only do what must happen before the first paint: theme, `data-js` and `data-prerendering` (`head.html`), open contents on wide screens (`blog-post.html`), space for results (`search.html`), cover for photo links (`photos.html`).
 - The Content-Security-Policy in `base.html` runs scripts of this site only, and inline ones only by their hash. A template with an inline script names it in the block `script_hashes`, or the browser blocks it and `pages.spec.ts` fails. No `onclick` or other handlers in the HTML. `zola serve` has no policy, so test with `zola build`. The alias pages have none either: they only redirect.
 - Controls that need JavaScript are in the HTML from the start with the class `requires-js`, so nothing shifts. `no-js` marks their fallbacks.
