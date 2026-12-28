@@ -15,7 +15,7 @@ const publish = (content: Buffer, type: string): SealedFile => {
 };
 
 const photos = `${PUBLIC}/photography/optimized/`;
-const picture = publish(readFileSync(photos + defined(readdirSync(photos)[0])), "image/webp");
+const picture = publish(readFileSync(photos + defined(readdirSync(photos).find((name) => name.startsWith("DSC")))), "image/webp");
 const sizes = { width: 2560, height: 1707, thumbnail: picture, medium: picture, large: picture };
 // 40 seconds of a test picture with a tone, in pieces as manage.sh makes them.
 const PIECE_SECONDS = 8;

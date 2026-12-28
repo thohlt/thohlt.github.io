@@ -1,5 +1,5 @@
 {% component photo_image(file: string, alt: string, sizes: string, lazy: bool = false, high_priority: bool = false) %}
-{%- set webp = "photography/optimized/" ~ file | replace(from=".JPG", to=".WEBP") -%}
+{%- set webp = "photography/optimized/" ~ (file | split(pat=".") | first) ~ ".WEBP" -%}
 {%- set source = webp if get_image_metadata(path=webp, allow_missing=true) else "photography/" ~ file -%}
 <img sizes="{{ sizes }}" srcset="
 {%- for width in [480, 640, 960] -%}

@@ -26,7 +26,8 @@ test("shows the photo with its caption, position and original", async ({ page })
   await openPhoto(page);
   const photo = photos(page).first();
   await expect(shownImage(page)).toHaveAttribute("alt", await attributeOf(photo, "data-caption"));
-  await expect(shownImage(page)).toHaveAttribute("src", await photo.evaluate(({ href }: HTMLAnchorElement) => href));
+  const [largest] = (await largeFiles(photo)).slice(-1);
+  await expect.poll(() => shownImage(page).evaluate(({ src }: HTMLImageElement) => src)).toBe(largest);
   await expect(page.locator(".lightbox-caption")).toHaveText(await attributeOf(photo, "data-caption"));
   await expect(page.locator("figcaption a")).toHaveAttribute("href", await attributeOf(photo, "data-original"));
   await expect(position(page)).toHaveText(`1 of ${await photos(page).count()}`);
@@ -186,19 +187,26 @@ for (const [name, viewport] of [["landscape phone", { width: 844, height: 390 }]
 
 const shownFile = (page: Page): Promise<string> => shownImage(page).evaluate(({ currentSrc }: HTMLImageElement) => currentSrc);
 
+// The picture of a video can be too small for a second size.
+const openInTwoSizes = async (page: Page): Promise<string[]> => {
+  await page.goto(GALLERY);
+  const photo = page.locator(".gallery a:not([data-video])").first();
+  await photo.click();
+  await expect(viewer(page)).toBeVisible();
+  return largeFiles(photo);
+};
+
 for (const [name, viewport, index] of [["phone", { width: 390, height: 800 }, 0], ["very large screen", { width: 2560, height: 1700 }, 1]] as const) {
   test(`loads the photo only as large as it is shown (${name}) ${deviceFor(viewport)}`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await openPhoto(page);
-    const files = await largeFiles(photos(page).first());
+    const files = await openInTwoSizes(page);
     await expect.poll(() => shownFile(page)).toBe(files[index]);
   });
 }
 
 test("loads the largest file when the photo is zoomed with two fingers @phone", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "only Chromium can pinch in a test");
-  await openPhoto(page);
-  const files = await largeFiles(photos(page).first());
+  const files = await openInTwoSizes(page);
   await expect.poll(() => shownFile(page)).toBe(files[0]);
   await animationsDone(page);
   const client = await page.context().newCDPSession(page);

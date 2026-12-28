@@ -60,11 +60,15 @@ jobs:
       - name: Build
         run: zola build --base-url http://localhost:8080
 
-      - name: Check that every photo has its original
+      - name: Check that every photo has its original, and every video its picture and pieces
         run: |
           status=0
           while read -r file; do
-            [ -f "static/photography/$file" ] || { echo "::error::Missing static/photography/$file"; status=1; }
+            paths=("$file")
+            if [[ $file != *.JPG ]]; then paths=("optimized/${file%.*}.WEBP" "optimized/${file%.*}.json"); fi
+            for path in "${paths[@]}"; do
+              [ -f "static/photography/$path" ] || { echo "::error::Missing static/photography/$path"; status=1; }
+            done
           done < <(grep -oP '^file = "\K[^"]+' content/photos/index.md)
           exit $status
 
@@ -118,6 +122,9 @@ jobs:
         if: matrix.shard == 'features'
         run: npm run coverage --prefix tests
 
+      # videos.spec.ts builds the site with a video.
+      - uses: ./.github/actions/setup-zola
+        if: matrix.shard == 'files'
       - name: Test the files, which "npm run coverage" leaves out
         if: matrix.shard == 'files'
         run: |

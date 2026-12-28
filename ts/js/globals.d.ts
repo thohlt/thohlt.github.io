@@ -12,10 +12,10 @@ interface DOMStringMap {
   js?: string;
   openingPhoto?: string;
   original?: string;
-  originals?: string;
   prerendering?: string;
   query?: string;
   ready?: string;
+  releases?: string;
   scheme?: string;
   sizes?: string;
   srcset?: string;
@@ -49,7 +49,7 @@ interface Window {
   readonly ManagedMediaSource?: typeof MediaSource;
   // inline/photos-head.ts asks for it, and private-photos.mts reads it.
   privateIndex?: Promise<Response>;
-  // Each original of a private photo is a script that calls it, see inline/original-frame.ts.
+  // Each original of a private photo and each piece of a video is a script that calls it, see inline/original-frame.ts.
   original?: (text: string) => void;
   // From the address or the last visit. inline/photos-gallery.ts sets it, and gallery-filter.mts calls it.
   wantedFilters?: () => WantedFilters;

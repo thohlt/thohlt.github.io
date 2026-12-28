@@ -3,7 +3,8 @@ import { find, findAll, findAround } from "./elements.mjs";
 import { animateListChange } from "./motion.mjs";
 import { type Photo, type SealedFile, type Video, accessFor, photosFrom } from "./photo-index.mjs";
 import { KEY_LENGTH, PREFIX, cleanKey, problemOf } from "./photo-key.mjs";
-import { createPlayer } from "./private-video.mjs";
+import { createPlayer } from "./video-player.mjs";
+import { downloadFromRelease } from "./release-files.mjs";
 
 // Where a private photo stood on the last visit, for inline/photos-gallery.ts.
 interface Place {
@@ -111,8 +112,6 @@ const derive = async (key: CryptoKey, salt: BufferSource, purpose: string): Prom
 type Bytes = Uint8Array<ArrayBuffer>;
 
 const SIGNATURE_LENGTH = 64;
-// A frame that could not load itself sends no message.
-const LONGEST_SILENCE = 10_000;
 
 // The first half of the secret signs the content and its context, the other half encrypts it like `openssl enc`.
 const isGenuine = async (secret: string, context: string, box: Bytes, signature: Bytes): Promise<boolean> => {
@@ -148,36 +147,11 @@ const downloadIndex = async (): Promise<unknown> => {
 
 type Download = (file: string, signal?: AbortSignal) => Promise<Bytes>;
 
+const downloadOriginal: Download = (file, signal) => downloadFromRelease(`private-originals/${file}`, signal);
+
 const downloadBytes: Download = async (file, signal) => {
   const response = await download(FOLDER + file, signal ? { signal } : {});
   return new Uint8Array(await response.arrayBuffer());
-};
-
-// The frame sends the original, if it can load it, and then another message. See inline/original-frame.ts.
-const downloadOriginal: Download = async (file, signal) => {
-  signal?.throwIfAborted();
-  const frame = document.createElement("iframe");
-  frame.sandbox.add("allow-scripts");
-  frame.hidden = true;
-  frame.title = "Original photo";
-  frame.src = `/original-frame/#${file}`;
-  const listening = new AbortController();
-  try {
-    return await new Promise<Bytes>((resolve, reject) => {
-      const fail = (): void => { reject(new Error("No original")); };
-      addEventListener("message", ({ source, data }: MessageEvent<unknown>) => {
-        if (source !== frame.contentWindow) return;
-        if (data instanceof ArrayBuffer) resolve(new Uint8Array(data));
-        else fail();
-      }, { signal: listening.signal });
-      frame.addEventListener("load", () => { setTimeout(fail, LONGEST_SILENCE); });
-      signal?.addEventListener("abort", fail);
-      document.body.append(frame);
-    });
-  } finally {
-    listening.abort();
-    frame.remove();
-  }
 };
 
 // It is filled up a little beyond its size.
@@ -246,7 +220,7 @@ const addVideo = (link: HTMLAnchorElement, video: Video): void => {
   link.decryptPhoto = (size, signal, showProgress): Promise<string> => (
     size === "original" || !decryptPhoto ? loadOriginalVideo(video, signal, showProgress) : decryptPhoto(size, signal)
   );
-  link.createPlayer = (stop): HTMLVideoElement => createPlayer({
+  link.createPlayer = (stop): HTMLVideoElement => createPlayer(() => Promise.resolve({
     type,
     durations: pieces.map(({ duration }) => duration),
     loadPiece: async (index, signal) => {
@@ -254,7 +228,7 @@ const addVideo = (link: HTMLAnchorElement, video: Video): void => {
       if (!piece) throw new RangeError(`There is no piece ${index}`);
       return openFile(piece, await downloadOriginal(piece.file, signal));
     },
-  }, stop);
+  }), stop);
 };
 
 const createItem = ({ name, year, caption, width, height, thumbnail, large, medium, original, video }: Photo): HTMLLIElement => {
@@ -280,7 +254,7 @@ const createItem = ({ name, year, caption, width, height, thumbnail, large, medi
 
 // Before the public photos of the same place and year, or else before those of that year and older ones.
 const itemAfter = ({ caption, year }: Photo, publicItems: HTMLElement[]): HTMLElement | null => (
-  publicItems.find((item) => item.querySelector("a")?.dataset.caption === `${caption}, ${year}`)
+  publicItems.find((item) => (item.querySelector("a")?.dataset.caption ?? "").startsWith(`${caption}, ${year}`))
   ?? publicItems.find((item) => item.dataset.year !== undefined && item.dataset.year <= year)
   ?? null
 );

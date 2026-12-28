@@ -26,7 +26,7 @@ test("shows every photo once, with a description and reserved space", async ({ p
     alt: image.alt, width: image.getAttribute("width"), height: image.getAttribute("height"), lazy: image.getAttribute("loading") === "lazy",
   })));
   for (const { alt, width, height } of images) {
-    expect(alt).toMatch(/, \d{4}$/u);
+    expect(alt).toMatch(/, \d{4}(?: \(video\))?$/u);
     expect(Number(width) * Number(height)).toBeGreaterThan(0);
   }
   expect(images.findIndex(({ lazy }) => lazy)).toBe(3);
@@ -282,7 +282,8 @@ test("filter opens right below its button and stays there while the page scrolls
 
 test("photo under the pointer is dimmed at once and shows the expand icon", async ({ page }) => {
   await page.goto(GALLERY);
-  const photo = page.locator(".gallery a").first();
+  // The play symbol of a video always shows.
+  const photo = page.locator(".gallery a:not([data-video])").first();
   expect(await styleOf(photo, "opacity", "::before")).toBe("0");
   await photo.hover();
   expect(await styleOf(photo, "opacity", "::before")).toBe("1");

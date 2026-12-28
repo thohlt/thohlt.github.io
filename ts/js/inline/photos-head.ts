@@ -1,4 +1,4 @@
-if (/^#\d+$/u.test(location.hash)) {
+if (/^#(?:\d+|video-[\w-]+)$/u.test(location.hash)) {
   document.documentElement.dataset.openingPhoto = "";
   // Uncover the page if lightbox.mts did not run.
   addEventListener("load", () => {

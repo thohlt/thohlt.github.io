@@ -5,8 +5,10 @@
 {% block styles %}{{<css file="gallery"/>}}{{<css file="viewer"/>}}{% endblock styles %}
 {% block modules %}
 {{<module src="js/gallery-filter.mjs" imports={["js/data.mjs", "js/motion.mjs"]}/>}}
+{#- Before the viewer, which can open a video at once. #}
+{{<module src="js/public-videos.mjs"/>}}
 {{<module src="js/lightbox.mjs"/>}}
-{{<module src="js/private-photos.mjs" imports={["js/data.mjs", "js/motion.mjs", "js/photo-index.mjs", "js/photo-key.mjs", "js/private-video.mjs"]}/>}}
+{{<module src="js/private-photos.mjs" imports={["js/data.mjs", "js/motion.mjs", "js/photo-index.mjs", "js/photo-key.mjs", "js/release-files.mjs", "js/video-player.mjs"]}/>}}
 {% endblock modules %}
 
 {% block container_class %} container-wide{% endblock container_class %}
@@ -17,10 +19,11 @@
 
 {% block content %}
 {%- set photos = page.extra.photos | reverse %}
+{%- set videos = [photo for photo in photos if photo.file is not ending_with(pat=".JPG")] %}
 {%- set countries = [photo.caption | split(pat=", ") | last for photo in photos] | unique | sort %}
 {%- set years = [photo.year for photo in photos] | unique | sort | reverse %}
 
-<p class="gallery-note no-js">JavaScript is off, so each photo opens on its own page and the country and year filter is not available.</p>
+<p class="gallery-note no-js">JavaScript is off, so each photo opens on its own page{% if videos %}, each video is downloaded{% endif %} and the country and year filter is not available.</p>
 
 <form class="gallery-filter requires-js">
   {{<filter name="country" label="Country" all="All countries" choices={countries}/>}}
@@ -36,7 +39,9 @@
 <div class="gallery-board">
 <ul class="gallery" role="list">
   {%- for photo in photos %}
-  {%- set stem = photo.file | replace(from=".JPG", to="") %}
+  {%- set stem = photo.file | split(pat=".") | first %}
+  {#- videos.sh writes the first picture and the list of pieces of a video. #}
+  {%- set is_video = photo.file is not ending_with(pat=".JPG") %}
   {%- set webp = "photography/optimized/" ~ stem ~ ".WEBP" %}
   {%- set meta = get_image_metadata(path=webp, allow_missing=true) %}
   {%- if meta %}
@@ -45,13 +50,15 @@
     {%- set large = resize_image(path="photography/" ~ photo.file, width=2560, op="fit_width", format="webp", quality=75) %}
   {%- endif %}
   {%- set medium = resize_image(path=webp if meta else "photography/" ~ photo.file, width=1600, op="fit_width", format="webp", quality=75) %}
-  {%- set label = photo.caption ~ ", " ~ photo.year %}
+  {%- set label = photo.caption ~ ", " ~ photo.year ~ (" (video)" if is_video else "") %}
+  {%- set videos_url = config.extra.releases_url ~ "public-videos/" %}
   <li data-country="{{ photo.caption | split(pat=', ') | last }}" data-year="{{ photo.year }}" data-visibility="Public" style="--ratio: {{ large.width }} / {{ large.height }}">
-    <a id="{{ stem | replace(from='DSC', to='') }}" href="{{ large.url | safe }}"
+    <a id="{{<photo_id file={photo.file}/>}}" href="{{ videos_url ~ stem ~ "-web.mp4" if is_video else large.url | safe }}"
       data-width="{{ large.width }}" data-height="{{ large.height }}"
-      data-srcset="{{ medium.url | safe }} {{ medium.width }}w, {{ large.url | safe }} {{ large.width }}w"
+      data-srcset="{% if large.width > medium.width %}{{ medium.url | safe }} {{ medium.width }}w, {% endif %}{{ large.url | safe }} {{ large.width }}w"
       data-sizes="min(100vw, {{ (100 * large.width / large.height) | round(precision=1) }}vh)"
-      data-caption="{{ label }}" data-original="{{ config.extra.originals_url ~ photo.file }}">
+      data-caption="{{ label }}" data-original="{{ (videos_url if is_video else config.extra.originals_url) ~ photo.file }}"
+      {%- if is_video %} data-video="{{ get_url(path="photography/optimized/" ~ stem ~ ".json", cachebust=true) | safe }}"{% endif %}>
       {{<photo_image file={photo.file} alt={label} lazy={loop.index > 3} high_priority={loop.first}
         sizes="(width >= 66rem) min(33vw, 30rem), (width >= 43rem) 50vw, 100vw"/>}}
     </a>

@@ -31,7 +31,7 @@ make_smaller_versions() {
 probe() { ffprobe -v error -select_streams "$2:0" -show_entries "stream=$3" -of default=nk=1:nw=1 "$1" | head -n 1; }
 
 # Photos stay as they are, but cameras write videos that no browser plays. H.264 and AAC play everywhere, in Full HD
-# at most. Each piece can be played on its own, see ts/js/private-video.mts.
+# at most. Each piece can be played on its own, see ts/js/video-player.mts.
 convert_video() {
   local video=$1 target=$2 parts=$work/parts part filters='' sound=()
   if [[ $(probe "$video" v field_order) =~ ^(tt|bb|tb|bt)$ ]]; then filters='bwdif,'; fi
@@ -75,7 +75,7 @@ type_of_piece() {
 
 is_video() {
   local format
-  command -v ffprobe > /dev/null || fail "\"ffmpeg\" is not installed, which videos need. See private-photos/README.md."
+  command -v ffprobe > /dev/null || fail "\"ffmpeg\" is not installed, which videos need. On Arch Linux: sudo pacman -S ffmpeg"
   format=$(ffprobe -v quiet -select_streams v -show_entries format=format_name:stream=codec_type -of default=nk=1:nw=1 "$1") || return 1
   [[ $format =~ video.*(mpegts|mov,mp4) ]]
 }
@@ -92,9 +92,9 @@ create_release() {
   gh release view "$tag" > /dev/null 2>&1 || gh release create "$tag" --latest=false --title "$title" --notes "$notes"
 }
 
-# Prints the ID, the name and the state of each file. An interrupted upload leaves one that is not "uploaded".
+# Prints the ID, the name, the size and the state of each file. An interrupted upload leaves one that is not "uploaded".
 stored_files() {
   local id
   id=$(gh api "repos/{owner}/{repo}/releases/tags/$1" --jq .id)
-  gh api --paginate "repos/{owner}/{repo}/releases/$id/assets?per_page=100" --jq '.[] | "\(.id) \(.name) \(.state)"'
+  gh api --paginate "repos/{owner}/{repo}/releases/$id/assets?per_page=100" --jq '.[] | "\(.id) \(.name) \(.size) \(.state)"'
 }

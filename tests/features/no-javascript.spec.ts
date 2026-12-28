@@ -17,7 +17,7 @@ test("images and photos link to their large version", async ({ page }) => {
   await page.goto(POST_WITH_IMAGES);
   await expect(page.locator(".post-image").first()).toHaveAttribute("href", /\.webp$/u);
   await page.goto("/photos/");
-  await expect(page.locator(".gallery a").first()).toHaveAttribute("href", /\.webp$/iu);
+  await expect(page.locator(".gallery a:not([data-video])").first()).toHaveAttribute("href", /\.webp$/iu);
   expect(await isShown(page, ".gallery-filter")).toBe(false);
   expect(await isShown(page, ".gallery-note")).toBe(true);
 });

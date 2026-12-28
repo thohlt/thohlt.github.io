@@ -260,7 +260,7 @@ publish_index() {
 }
 
 # Only what is at GitHub counts as uploaded: the list on this computer can be an older copy.
-uploaded_names() { stored_files "$1" | sed -n 's/^[0-9]* \(.*\) uploaded$/\1/p' | jq -Rn '[inputs]'; }
+uploaded_names() { stored_files "$1" | sed -n 's/^[0-9]* \(.*\) [0-9]* uploaded$/\1/p' | jq -Rn '[inputs]'; }
 
 find_encrypted_originals() {
   create_release "$originals_release" "Originals of the private photos" "$notes"

@@ -1,10 +1,13 @@
-// Plays a video while it is still loading. private-photos/manage.sh cuts it into pieces, because a page can neither read
-// a part of a file at GitHub nor decrypt one.
+// Plays a video while it is still loading. The scripts that upload it cut it into pieces, because a page can neither
+// read a part of a file at GitHub nor decrypt one. Safari would not play the whole file from there: GitHub calls it
+// "application/octet-stream".
 export interface VideoSource {
   type: string;
   durations: number[];
   loadPiece: (index: number, signal: AbortSignal) => Promise<ArrayBuffer>;
 }
+
+type LoadSource = (signal: AbortSignal) => Promise<VideoSource>;
 
 // In seconds. Browsers keep about 100 MB of a video, and phones less.
 const LOADED_AHEAD = 20;
@@ -35,6 +38,9 @@ const withRetries = async <Result,>(attempt: () => Promise<Result>, signal: Abor
   return attempt();
 };
 
+// Like an error of the browser itself.
+const fail = (video: HTMLVideoElement, signal: AbortSignal): void => { if (!signal.aborted) video.dispatchEvent(new Event("error")); };
+
 const isBuffered = ({ buffered }: SourceBuffer, start: number, end: number): boolean => (
   Array.from({ length: buffered.length }, (_, index) => index).some((index) => (
     buffered.start(index) <= start + TOLERANCE && buffered.end(index) >= end - TOLERANCE
@@ -60,9 +66,9 @@ const createElement = (): HTMLVideoElement => {
   return Object.assign(video, { controls: true, disableRemotePlayback: true, playsInline: true, tabIndex: 0 });
 };
 
-const loadVideo = (video: HTMLVideoElement, { type, durations, loadPiece }: VideoSource, signal: AbortSignal): void => {
-  const MediaSourceType = window.ManagedMediaSource ?? MediaSource;
-  const media = new MediaSourceType();
+const mediaSourceType = (): typeof MediaSource => window.ManagedMediaSource ?? MediaSource;
+
+const loadPieces = (video: HTMLVideoElement, media: MediaSource, { type, durations, loadPiece }: VideoSource, signal: AbortSignal): void => {
   const pieces = durations.map((duration, index) => {
     const start = durations.slice(0, index).reduce((sum, before) => sum + before, 0);
     return { index, start, end: start + duration };
@@ -86,32 +92,33 @@ const loadVideo = (video: HTMLVideoElement, { type, durations, loadPiece }: Vide
     if (last && media.readyState === "open" && isBuffered(buffer, last.start, last.end)) media.endOfStream();
   };
 
-  // Like an error of the browser itself.
-  const fail = (): void => { if (!signal.aborted) video.dispatchEvent(new Event("error")); };
-  const load = (buffer: SourceBuffer): void => {
-    loading ??= loadInto(buffer).catch(fail).finally(() => { loading = undefined; });
+  if (!mediaSourceType().isTypeSupported(type)) throw new Error(`The browser cannot play ${type}`);
+  const buffer = media.addSourceBuffer(type);
+  media.duration = pieces.at(-1)?.end ?? 0;
+  const load = (): void => {
+    loading ??= loadInto(buffer).catch(() => { fail(video, signal); }).finally(() => { loading = undefined; });
   };
+  for (const event of ["timeupdate", "seeking"]) video.addEventListener(event, load, { signal });
+  load();
+};
 
+const loadVideo = (video: HTMLVideoElement, loadSource: LoadSource, signal: AbortSignal): void => {
+  const media = new (mediaSourceType())();
   const address = URL.createObjectURL(media);
-  media.addEventListener("sourceopen", () => {
+  const open = async (): Promise<void> => {
     URL.revokeObjectURL(address);
-    if (!MediaSourceType.isTypeSupported(type)) {
-      fail();
-      return;
-    }
-    const buffer = media.addSourceBuffer(type);
-    media.duration = pieces.at(-1)?.end ?? 0;
-    for (const event of ["timeupdate", "seeking"]) video.addEventListener(event, () => { load(buffer); }, { signal });
-    load(buffer);
-  }, { once: true });
+    const source = await withRetries(() => loadSource(signal), signal);
+    if (!signal.aborted) loadPieces(video, media, source, signal);
+  };
+  media.addEventListener("sourceopen", () => { open().catch(() => { fail(video, signal); }); }, { once: true });
   video.src = address;
 };
 
-export const createPlayer = (source: VideoSource, signal: AbortSignal): HTMLVideoElement => {
+export const createPlayer = (loadSource: LoadSource, signal: AbortSignal): HTMLVideoElement => {
   const video = createElement();
   let current = new AbortController();
   let failures = { place: 0, count: 0 };
-  const start = (): void => { loadVideo(video, source, AbortSignal.any([signal, current.signal])); };
+  const start = (): void => { loadVideo(video, loadSource, AbortSignal.any([signal, current.signal])); };
 
   // Decoders can give up, and in WebKitGTK they often do after a jump. A new start at the same place helps.
   video.addEventListener("error", (event) => {

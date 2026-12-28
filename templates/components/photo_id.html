@@ -1,0 +1,3 @@
+{% component photo_id(file: string) %}
+{%- if file is not ending_with(pat=".JPG") %}video-{% endif %}{{ file | split(pat=".") | first | replace(from="DSC", to="") -}}
+{%- endcomponent photo_id %}

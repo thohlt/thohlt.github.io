@@ -93,9 +93,13 @@ const privateSizeFor = ({ width, height }: DOMStringMap): PhotoSize => {
   return shownWidth * devicePixelRatio > MEDIUM_WIDTH ? "large" : "medium";
 };
 
-const loadLarge = (link: HTMLAnchorElement): LoadedImage => (
-  loadImage(link.href, link.decryptPhoto ? { address: link.decryptPhoto(privateSizeFor(link.dataset)) } : link.dataset)
-);
+// The link of a public video leads to the video, so take the last one of its srcset, which is the largest.
+const largeAddress = ({ href, dataset }: HTMLAnchorElement): string => dataset.srcset?.split(" ").at(-2) ?? href;
+
+const loadLarge = (link: HTMLAnchorElement): LoadedImage => {
+  const { srcset, sizes } = link.dataset;
+  return loadImage(link.href, link.decryptPhoto ? { address: link.decryptPhoto(privateSizeFor(link.dataset)) } : { srcset, sizes, address: largeAddress(link) });
+};
 
 // The window or the zoom can change after a photo was loaded. It never goes back to the smaller size.
 const enlargePrivate = async (link: HTMLAnchorElement | undefined): Promise<void> => {
@@ -159,7 +163,7 @@ const playVideo = (): void => {
   const player = links[currentIndex]?.createPlayer?.(playing.signal);
   if (!player || !playButton) return;
   const picture = shownImage();
-  player.poster = picture.src;
+  player.poster = shownSource(picture);
   player.setAttribute("aria-label", picture.alt);
   player.style.setProperty("--ratio", picture.style.getPropertyValue("--ratio"));
   player.addEventListener("error", () => {
