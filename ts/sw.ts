@@ -79,8 +79,11 @@ const cacheThenUpdate: Strategy = async (event, key) => {
   return (await stored(key)) ?? update;
 };
 
-// The browser keeps the part after the #.
-const toGallery: Strategy = ({ request }) => Promise.resolve(Response.redirect(GALLERY + new URL(request.url).search));
+// A page like templates/internal/alias.html, because Safari 18.2 loses the part after the # in a redirect from here.
+const toGallery: Strategy = () => Promise.resolve(new Response(
+  `<!doctype html><title>This page has moved</title><script>location.replace("${GALLERY}" + location.search + location.hash);</script>`,
+  { headers: { "content-type": "text/html; charset=utf-8" } },
+));
 
 const networkOnly: Strategy = (event) => fetch(event.request);
 

@@ -40,7 +40,8 @@ const download = async (): Promise<void> => {
 const keep = async (): Promise<void> => {
   await navigator.locks.request(PHOTOS, () => caches.open(PHOTOS));
   // Otherwise the browser may delete them when space runs out. Firefox asks the visitor, so nothing waits for the answer.
-  void navigator.storage.persist();
+  // Safari for Linux, which runs the tests, does not have it.
+  if ("storage" in navigator) void navigator.storage.persist();
   await download();
 };
 

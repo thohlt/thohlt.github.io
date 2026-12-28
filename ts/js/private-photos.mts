@@ -414,5 +414,9 @@ savedDialog.addEventListener("close", () => {
 });
 form.addEventListener("submit", (event) => { void unlockFromForm(event); });
 input.addEventListener("input", checkInput);
+// Safari 18.2 keeps the dialog open while the focus is in the text field.
+input.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") dialog.close();
+});
 dialog.dataset.ready = "";
 void unlockWithSavedKey();
