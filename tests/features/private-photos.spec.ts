@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import type { Locator, Page, Route } from "@playwright/test";
 import type { Photo, SealedFile } from "../../ts/js/photo-index.mts";
 import { createKey, readIndex, sealFile, sealIndex } from "../sealing.ts";
-import { type Box, animationsDone, box, createSignal, defined, deviceFor, expect, hiddenFocusFrame, nextFrame, test } from "../helpers.ts";
+import { type Box, animationsDone, box, createSignal, defined, deviceFor, expect, hiddenFocusFrame, nextFrame, recordProblems, test } from "../helpers.ts";
 import { PUBLIC } from "../site.ts";
 
 const GALLERY = "/photos/";
@@ -106,6 +106,19 @@ test("key shows the private photos and is remembered", async ({ page }) => {
 
   await page.goto(GALLERY);
   await expect(privatePhotos(page)).toHaveCount(PHOTOS.length);
+});
+
+test("browser reports nothing while private photos take their places, also with a link to one", async ({ page }) => {
+  await unlock(page);
+  await keySaved(page);
+  const problems = recordProblems(page);
+  for (const address of [GALLERY, `${GALLERY}#private-DSC90001`]) {
+    await page.goto("/uses/");
+    await page.goto(address);
+    await expect(privatePhotos(page)).toHaveCount(PHOTOS.length);
+  }
+  // Safari advises against AES-CBC without a check of its own, which the HMAC is.
+  expect(problems.filter((text) => !text.startsWith("AES-CBC"))).toEqual([]);
 });
 
 test("everyone with access has a key of their own", async ({ page }) => {

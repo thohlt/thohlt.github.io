@@ -4,6 +4,9 @@ const textIn = (data: unknown, name: string): string => {
   return typeof value === "string" || typeof value === "number" ? String(value) : "";
 };
 
+// Firefox warns of an empty id.
+const elementWith = (id: string): HTMLElement | null => (id === "" ? null : document.getElementById(id));
+
 // Keep the places of the private photos free, so nothing moves when they arrive.
 try {
   // private-photos.mts wrote it.
@@ -15,7 +18,7 @@ try {
     place.setAttribute("aria-hidden", "true");
     place.style.setProperty("--ratio", textIn(data, "ratio"));
     for (const name of ["country", "year", "visibility"] as const) place.dataset[name] = textIn(data, name);
-    const next = document.getElementById(textIn(data, "before"));
+    const next = elementWith(textIn(data, "before"));
     document.querySelector(".gallery")?.insertBefore(place, next?.parentElement ?? null);
   }
   const isUnlocked = localStorage.getItem("private-photos") !== null;
@@ -58,7 +61,7 @@ try {
   const wanted = wantedFilters();
   const known = names.filter((name) => wanted[name] !== undefined && items.some(({ dataset }) => dataset[name] === wanted[name]));
   const matches = ({ dataset }: HTMLElement): boolean => known.every((name) => dataset[name] === wanted[name]);
-  const linked = document.getElementById(location.hash.slice(1))?.closest(".gallery > li");
+  const linked = elementWith(location.hash.slice(1))?.closest(".gallery > li");
   if (!(linked instanceof HTMLElement) || matches(linked)) {
     for (const item of items) item.hidden = !matches(item);
     for (const name of known) document.getElementById(`${name}-value`)?.replaceChildren(wanted[name] ?? "");
@@ -86,6 +89,6 @@ addEventListener("load", () => {
 });
 // Start loading a linked photo before lightbox.mts runs.
 if ("openingPhoto" in document.documentElement.dataset) {
-  const { srcset = "", sizes = "" } = document.getElementById(location.hash.slice(1))?.dataset ?? {};
+  const { srcset = "", sizes = "" } = elementWith(location.hash.slice(1))?.dataset ?? {};
   if (srcset !== "") Object.assign(new Image(), { sizes, srcset });
 }

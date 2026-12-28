@@ -1,11 +1,9 @@
-import { defined, expect, test } from "./helpers.ts";
+import { defined, expect, nextFrame, recordProblems, test } from "./helpers.ts";
 import { paths } from "./site.ts";
 
 for (const path of paths) {
-  test(`${path} loads without errors, fits the screen and contacts no other site`, async ({ page, context }) => {
-    const problems: string[] = [];
-    page.on("pageerror", (error) => problems.push(error.message));
-    page.on("console", (message) => message.type() === "error" && problems.push(message.text()));
+  test(`${path} loads without errors or warnings, fits the screen and contacts no other site`, async ({ page, context }) => {
+    const problems = recordProblems(page);
     page.on("response", (response) => response.status() >= 400 && problems.push(`${response.status()} ${response.url()}`));
     const otherSites: string[] = [];
     page.on("request", (request) => {
@@ -57,6 +55,25 @@ test("accented letters outside the basic font file still have the font of the si
   const loaded = page.waitForResponse(/atkinson-hyperlegible-next-more\.woff2$/u);
   await page.locator("h1").evaluate((heading) => { heading.textContent = "Çalışkan Ångström"; });
   expect((await loaded).status()).toBe(200);
+});
+
+test("fade between two pages reports no error when the browser skips it", async ({ page }) => {
+  await page.addInitScript(() => {
+    // After the listener of the site, as when the browser itself skips it.
+    new MutationObserver((_changes, observer) => {
+      if (!document.querySelector("body")) return;
+      observer.disconnect();
+      addEventListener("pageswap", ({ viewTransition }) => { viewTransition?.skipTransition(); });
+    }).observe(document, { childList: true, subtree: true });
+  });
+  const problems = recordProblems(page);
+  await page.goto("/");
+  for (const path of ["/uses/", "/favorites/", "/uses/"]) {
+    await page.locator(`.site-header a[href="${path}"]`).click();
+    await expect(page).toHaveURL(path);
+    await nextFrame(page);
+  }
+  expect(problems).toEqual([]);
 });
 
 test("site works from another address, such as a tunnel to a local server", async ({ page, baseURL }) => {

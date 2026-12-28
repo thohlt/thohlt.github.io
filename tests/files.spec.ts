@@ -127,6 +127,10 @@ test("head names every script of the page, so nothing else delays them", () => {
   }
 });
 
+test("no page preloads a font, because Firefox warns of that from the second page on", () => {
+  for (const path of paths) expect(read(path.endsWith("/") ? `${path}index.html` : path), path).not.toContain('as="font"');
+});
+
 test("pages stay small", () => {
   for (const path of paths) {
     const html = read(path.endsWith("/") ? `${path}index.html` : path);

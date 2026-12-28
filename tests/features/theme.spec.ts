@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { POST, animationsDone, box, expect, styleOf, test } from "../helpers.ts";
+import { POST, animationsDone, box, expect, recordProblems, styleOf, test } from "../helpers.ts";
 
 const button = (page: Page): Locator => page.locator(".theme-button");
 const menu = (page: Page): Locator => page.locator("#theme-menu");
@@ -117,6 +117,15 @@ test("keyboard moves through the menu and Escape closes it", async ({ page }) =>
   await page.keyboard.press("Escape");
   await expect(menu(page)).toBeHidden();
   await expect(button(page)).toBeFocused();
+});
+
+test("quick change of mind about the theme reports no error @desktop", async ({ page }) => {
+  const problems = recordProblems(page);
+  await page.goto("/");
+  await page.locator("[data-theme-choice]").evaluateAll((choices: HTMLElement[]) => { for (const element of choices) element.click(); });
+  await animationsDone(page);
+  await expect(page.locator('[data-theme-choice][aria-pressed="true"]')).toHaveCount(1);
+  expect(problems).toEqual([]);
 });
 
 test("other open tabs follow the choice @desktop", async ({ page, context }) => {

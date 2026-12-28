@@ -157,7 +157,8 @@ const update = (): void => {
   }
   applyFilters();
   // A linked photo is shown whatever was chosen.
-  if (!document.getElementById(location.hash.slice(1))?.closest(".gallery > [hidden]")) return;
+  const id = location.hash.slice(1);
+  if (id === "" || !document.getElementById(id)?.closest(".gallery > [hidden]")) return;
   wantedValues.clear();
   for (const filter of filters) select(filter, "");
   applyFilters();
