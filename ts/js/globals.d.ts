@@ -33,12 +33,7 @@ type WantedFilters = Partial<Record<FilterName, string>>;
 
 type PhotoSize = "thumbnail" | "medium" | "large" | "original";
 
-interface DownloadOptions {
-  signal?: AbortSignal;
-  onProgress?: (share: number) => void;
-}
-
-type DecryptPhoto = (size: PhotoSize, options?: DownloadOptions) => Promise<string>;
+type DecryptPhoto = (size: PhotoSize, signal?: AbortSignal) => Promise<string>;
 
 interface HTMLAnchorElement {
   // private-photos.mts sets it, and lightbox.mts calls it.
@@ -48,6 +43,8 @@ interface HTMLAnchorElement {
 interface Window {
   // inline/photos-head.ts asks for it, and private-photos.mts reads it.
   privateIndex?: Promise<Response>;
+  // Each original of a private photo is a script that calls it, see inline/original-frame.ts.
+  original?: (text: string) => void;
   // From the address or the last visit. inline/photos-gallery.ts sets it, and gallery-filter.mts calls it.
   wantedFilters?: () => WantedFilters;
 }

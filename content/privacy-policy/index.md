@@ -43,7 +43,7 @@ This website is hosted on GitHub Pages, a service of GitHub, Inc., 88 Colin P. K
 
 **Storage period:** I have no access to these logs and store no copy. GitHub alone decides how long it keeps them, according to the criteria in the [GitHub privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 
-**Original photos:** The "Original" link in the photo viewer opens the file from another GitHub server (media.githubusercontent.com). The same applies there, but only once you open the link. For private photos, your browser loads the encrypted file from that server and decrypts it.
+**Original photos:** The "Original" link in the photo viewer opens the file from another GitHub server (media.githubusercontent.com). The same applies there, but only once you open the link. The originals of private photos come encrypted from github.com and release-assets.githubusercontent.com, and your browser decrypts them.
 
 ## Transfer to the USA
 

@@ -130,10 +130,9 @@ const resetOriginal = (): void => {
 const openPrivateOriginal = async (decryptPhoto: DecryptPhoto, shownLink: HTMLAnchorElement): Promise<void> => {
   if (shownLink.hasAttribute("aria-busy")) return;
   const { signal } = originalDownload;
-  const showProgress = (share: number): void => { shownLink.textContent = `Loading ${Math.floor(share * 100)}%`; };
   shownLink.setAttribute("aria-busy", "true");
-  showProgress(0);
-  const address = await decryptPhoto("original", { signal, onProgress: showProgress }).catch(() => "");
+  shownLink.textContent = "Loading…";
+  const address = await decryptPhoto("original", signal).catch(() => "");
   if (signal.aborted) return;
   resetOriginal();
   if (address === "") shownLink.textContent = "Original (could not be loaded)";

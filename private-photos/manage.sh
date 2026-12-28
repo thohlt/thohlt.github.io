@@ -12,8 +12,10 @@ people=$folder/people.json
 # The names and secrets of the originals on GitHub, by the checksum of the photo.
 originals=$folder/originals.json
 release=private-photos
-# In Git LFS, so they do not count against the limit of GitHub Pages. GitHub keeps them forever.
-branch=private-originals
+# One file per original, which the browser loads from there: the website has no room for them.
+originals_release=private-originals
+# GitHub allows this many files in a release.
+max_photos=1000
 # GitHub Pages allows 1 GB for the whole site.
 max_megabytes=800
 size_step=65536
@@ -100,11 +102,11 @@ create_key() {
 # Every image gets a name and a secret of its own, which are in the list of photos.
 # It is filled up with zeros, because its exact size would tell which photo it is.
 publish_image() {
-  local image=$1 type=$2 target=$3 file secret size
+  local image=$1 type=$2 target=$3 format=${4:-cat} file secret size
   file=$(random_hex 16)
   secret=$(random_hex 64)
   size=$(stat -c %s "$image")
-  { cat "$image"; head -c $((size_step - size % size_step)) /dev/zero; } | seal "$secret" "$file" > "$target/$file"
+  { cat "$image"; head -c $((size_step - size % size_step)) /dev/zero; } | seal "$secret" "$file" | "$format" > "$target/$file"
   printf '{"file":"%s","key":"%s","size":%s,"type":"%s"}' "$file" "$secret" "$size" "$type"
 }
 
@@ -114,20 +116,19 @@ resize() {
   magick "$1[0]" -auto-orient -resize "$2x>" +profile '!icc,*' -quality "$3" -define webp:method=6 -format '%w %h' -write info: "$4"
 }
 
-# Removing someone must not fail because of an original, for example when Git LFS is full.
-handles_originals() { [ "$command" != remove ] && [ "$(jq length "$people")" != 0 ]; }
+# Browsers do not let a page read the files of a release, but run them. See ts/js/inline/original-frame.ts.
+as_script() {
+  printf 'original("'
+  base64 -w 0
+  printf '")'
+}
 
-# GitHub keeps every version, so an original is encrypted and uploaded only once.
+# Encrypted and uploaded only once, because the originals together can have gigabytes.
 publish_original() {
   local path=$1 type=$2 checksum original
   checksum=$(sha256sum < "$path" | cut -d ' ' -f 1)
   original=$(cat "$work/known" "$work/originals" | checksum=$checksum jq -cn 'reduce inputs as $known ({}; . + $known) | .[env.checksum] // empty')
-  if [ -z "$original" ] && ! handles_originals; then
-    : > "$work/incomplete"
-    printf null
-    return
-  fi
-  if [ -z "$original" ]; then original=$(publish_image "$path" "$type" "$work/new"); fi
+  if [ -z "$original" ]; then original=$(publish_image "$path" "$type" "$work/new" as_script); fi
   checksum=$checksum original=$original jq -cn '{(env.checksum): (env.original | fromjson)}' >> "$work/originals"
   printf '%s' "$original"
 }
@@ -152,7 +153,7 @@ publish_photo() {
     (env.path | split("/")) as [$year, $caption, $file]
     | (env.size | split(" ") | map(tonumber)) as [$width, $height]
     | {name: ($file | sub("[.][^.]*$"; "")), $year, $caption, $width, $height}
-      + (env | {thumbnail, medium, large, original} | map_values(fromjson) | del(.original | nulls))'
+      + (env | {thumbnail, medium, large, original} | map_values(fromjson))'
 }
 
 # Prints the paths, the newest photo first.
@@ -189,58 +190,48 @@ publish_index() {
     '{$salt, access: ($access | add // {}), $photos}' > "$work/site/index.json"
 }
 
-git_originals() {
-  git -C "$work/branch" -c user.name=private-photos -c user.email=private-photos@localhost -c commit.gpgsign=false "$@"
+create_release() {
+  local tag=$1 title=$2
+  gh release view "$tag" > /dev/null 2>&1 || gh release create "$tag" --latest=false --title "$title" --notes "Encrypted. The website shows them to people with a key."
 }
 
-stored_originals() { find "$work/branch" -maxdepth 1 -type f ! -name '.*' -printf '%f\n' | sort; }
-
-# Only what is in the branch counts as uploaded: the list on this computer can be an older copy.
-fetch_originals() {
-  local repository
-  repository=${PRIVATE_PHOTOS_REPOSITORY:-$(git remote get-url --push origin)}
-  git init --quiet --initial-branch="$branch" "$work/branch"
-  git_originals lfs install --local --skip-smudge > /dev/null
-  git_originals remote add origin "$repository"
-  if [ -n "$(git_originals ls-remote origin "refs/heads/$branch")" ]; then
-    git_originals pull --quiet --depth=1 origin "refs/heads/$branch"
-  fi
-  stored_originals | jq -Rn '[inputs]' > "$work/stored"
-  jq --slurpfile stored "$work/stored" 'with_entries(select(IN(.value.file; $stored[0][])))' "$originals" > "$work/known"
+# Prints the ID, the name and the state of each file. An interrupted upload leaves one that is not "uploaded".
+stored_originals() {
+  local id
+  id=$(gh api "repos/{owner}/{repo}/releases/tags/$originals_release" --jq .id)
+  gh api --paginate "repos/{owner}/{repo}/releases/$id/assets?per_page=100" --jq '.[] | "\(.id) \(.name) \(.state)"'
 }
 
-push_originals() {
-  git_originals add --all
-  if git_originals diff --cached --quiet; then return; fi
-  git_originals commit --quiet --message "Update the originals"
-  git_originals push --quiet origin "HEAD:refs/heads/$branch"
+# Only what is at GitHub counts as uploaded: the list on this computer can be an older copy.
+find_known_originals() {
+  create_release "$originals_release" "Originals of the private photos"
+  stored_originals > "$work/stored"
+  sed -n 's/^[0-9]* \(.*\) uploaded$/\1/p' "$work/stored" | jq -Rn '[inputs]' > "$work/names"
+  jq --slurpfile names "$work/names" 'with_entries(select(IN(.value.file; $names[0][])))' "$originals" > "$work/known"
 }
 
-remember_originals() {
-  jq -n 'reduce inputs as $original ({}; . + $original)' "$@" > "$originals.new"
+# Deletes the originals that the website no longer names, of which GitHub keeps no version. Their secrets go with them.
+delete_old_originals() {
+  local id name
+  jq -r '.[].file' "$work/originals" > "$work/wanted"
+  stored_originals > "$work/stored"
+  while read -r id name _; do
+    if grep -qxF "$name" "$work/wanted"; then continue; fi
+    gh api "repos/{owner}/{repo}/releases/assets/$id" --method DELETE < /dev/null
+  done < "$work/stored"
+  # First into another file, so an interruption cannot destroy the secrets.
+  jq -n 'reduce inputs as $original ({}; . + $original)' "$work/originals" > "$originals.new"
   mv "$originals.new" "$originals"
 }
 
-# They are remembered only once they have arrived, so a failed upload is repeated the next time.
 upload_originals() {
-  echo '[0-9a-f]* filter=lfs diff=lfs merge=lfs -text' > "$work/branch/.gitattributes"
-  find "$work/new" -type f -exec mv -t "$work/branch" {} +
-  push_originals
-  remember_originals "$work/known" "$work/originals"
-}
-
-# The secrets of deleted photos go with them.
-delete_old_originals() {
-  jq -r '.[].file' "$work/originals" | sort > "$work/wanted"
-  stored_originals | comm -23 - "$work/wanted" | (cd "$work/branch" && xargs --no-run-if-empty rm --)
-  push_originals
-  remember_originals "$work/originals"
+  find "$work/new" -type f -print0 | xargs -0 --no-run-if-empty gh release upload "$originals_release"
 }
 
 upload() {
   # Without the name of the user on this computer.
   (cd "$work/site" && tar --create --format=ustar --owner=0 --group=0 --numeric-owner --mode=0644 --mtime=@0 --file="$work/private-photos.tar" -- *)
-  gh release view "$release" > /dev/null 2>&1 || gh release create "$release" --latest=false --title "Private photos" --notes "Encrypted. The website shows them to people with a key."
+  create_release "$release" "Private photos"
   # A release, because Git would keep replaced photos forever. This deletes them.
   gh release upload "$release" "$work/private-photos.tar" --clobber
   gh workflow run deploy.yml --ref main
@@ -264,34 +255,35 @@ delete_old_copies() {
 }
 
 publish() {
-  local path number=0
+  local path number=0 total
   # On another computer, this would end everyone's access.
   [ -e "$people" ] || fail "$people does not exist. Start with \"add\", or bring back your copy."
   [ -e "$originals" ] || echo '{}' > "$originals"
   mkdir "$work/site" "$work/new"
-  cp "$originals" "$work/known"
-  if handles_originals; then fetch_originals; fi
+  find_known_originals
   : > "$work/photos"
   : > "$work/originals"
   # Without anyone who may see them, none leaves this computer.
   if [ "$(jq length "$people")" = 0 ]; then : > "$work/paths"; else list_photos > "$work/paths"; fi
+  total=$(tr -cd '\0' < "$work/paths" | wc -c)
+  [ "$total" -le "$max_photos" ] || fail "There can be $max_photos private photos at most, and there are $total."
   while IFS= read -r -d '' path; do
     number=$((number + 1))
-    echo "Encrypting photo $number: $path"
+    echo "Encrypting photo $number of $total: $path"
     publish_photo "$path" < /dev/null >> "$work/photos"
   done < "$work/paths"
   publish_index
   echo "Uploading…"
-  # Before the list that names them.
-  if handles_originals; then upload_originals; fi
   upload
   echo "Waiting until the website shows it, which can take 25 minutes…"
   wait_until_live
   delete_old_copies
-  advice="Everything is published, but the originals of deleted photos are still at GitHub. Run \"publish\" to try again."
-  # After the website stopped naming them.
-  if handles_originals; then delete_old_originals; fi
-  if [ -e "$work/incomplete" ]; then echo "New photos have no original yet. Run \"publish\" to add it."; fi
+  advice="The website shows the change, but not all originals are replaced yet. Run \"publish\" to try again."
+  # Only now, because the previous version named the old ones, and removing someone must not wait for gigabytes.
+  # Old and new ones together could be too many for the release.
+  delete_old_originals
+  echo "Uploading the originals…"
+  upload_originals
   echo "Done. Photos: $number. People with access: $(jq length "$people")."
 }
 
@@ -318,6 +310,8 @@ remove() {
   has_access "$1" || fail "\"$1\" has no access. \"list\" shows the names."
   name=$1 change_people 'del(.[env.name])'
   advice="$1 can still open the photos on the website. Run \"publish\" until it says \"Done\"."
+  # They could have kept the secrets of the originals, so each gets a new one.
+  echo '{}' > "$originals"
   publish
 }
 
@@ -352,7 +346,7 @@ END
   exit 1
 }
 
-for tool in curl file gh git git-lfs jq magick openssl; do
+for tool in curl file gh jq magick openssl; do
   command -v "$tool" > /dev/null || fail "\"$tool\" is not installed. See private-photos/README.md."
 done
 # Only for this user of the computer.

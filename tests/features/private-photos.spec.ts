@@ -7,7 +7,7 @@ import { PUBLIC } from "../site.ts";
 
 const GALLERY = "/photos/";
 const FOLDER = "/photography/private/";
-const ORIGINALS = "https://media.githubusercontent.com/media/thohlt/thohlt.github.io/private-originals/";
+const ORIGINALS = "https://github.com/thohlt/thohlt.github.io/releases/download/private-originals/";
 
 const [KEY, OTHER_KEY, REMOVED_KEY] = [createKey(), createKey(), createKey()];
 
@@ -51,14 +51,18 @@ const isLoaded = (locator: Locator): Promise<boolean> => locator.evaluate(({ src
 
 const serve = (route: Route): Promise<void> => {
   const body = files.get(new URL(route.request().url()).pathname.replace(/.*\//u, ""));
-  // As GitHub does, because the originals are on another of its servers.
-  const headers = { "access-control-allow-origin": "*" };
-  return route.fulfill(body === undefined ? { status: 404, headers, body: "" } : { headers, body });
+  return route.fulfill(body === undefined ? { status: 404, body: "" } : { body });
+};
+
+// As a script, like manage.sh writes them, and without CORS headers, like GitHub.
+const serveOriginal = (route: Route): Promise<void> => {
+  const content = files.get(route.request().url().slice(ORIGINALS.length)) ?? "";
+  return route.fulfill({ contentType: "application/octet-stream", body: `original("${Buffer.from(content).toString("base64")}")` });
 };
 
 test.beforeEach(async ({ page }) => {
   await page.route(`**${FOLDER}**`, serve);
-  await page.route(`${ORIGINALS}*`, serve);
+  await page.route(`${ORIGINALS}*`, serveOriginal);
 });
 
 const places = (page: Page): Locator => page.locator(".gallery-place");
@@ -868,18 +872,51 @@ test("original of a private photo is decrypted and opened in full size, and Back
   await expect(originalLink(page)).toHaveText("Original");
 });
 
-test("original shows its progress and stops when paging on", async ({ page }) => {
+test("original says that it is loading and stops when paging on", async ({ page }) => {
   await unlock(page);
   await privatePhotos(page).first().click();
-  const release = await holdBack(page, PHOTOS[0].original.file);
+  await page.route(ORIGINALS + PHOTOS[0].original.file, () => undefined);
   await originalLink(page).click();
-  await expect(originalLink(page)).toHaveText("Loading 0%");
+  await expect(originalLink(page)).toHaveText("Loading…");
+  await expect(page.locator("iframe")).toHaveCount(1);
   await page.keyboard.press("ArrowRight");
   await expect(originalLink(page)).toHaveText("Original");
-  release();
+  await expect(page.locator("iframe")).toHaveCount(0);
   await page.keyboard.press("ArrowLeft");
   await expect(page.locator(".lightbox-caption")).toHaveText("Oslo, Norway, 2026 (private)");
   await expect(originalLink(page)).toHaveText("Original");
+});
+
+test("script in place of an original can neither read the page nor pass as a photo", async ({ page }) => {
+  await unlock(page);
+  await privatePhotos(page).first().click();
+  const attempts: string[] = [];
+  page.on("console", (message) => { attempts.push(message.text()); });
+  await page.route(ORIGINALS + PHOTOS[0].original.file, (route) => route.fulfill({
+    contentType: "application/octet-stream",
+    body: 'try { parent.document.title; console.log("page read"); } catch { console.log("page closed"); } try { localStorage.length; console.log("storage read"); } catch { console.log("storage closed"); } original(btoa("x".repeat(200)));',
+  }));
+  await originalLink(page).click();
+  await expect(originalLink(page)).toHaveText("Original (could not be loaded)");
+  expect(attempts).toEqual(expect.arrayContaining(["page closed", "storage closed"]));
+  expect(attempts).not.toContain("page read");
+  expect(attempts).not.toContain("storage read");
+});
+
+test("original says that it could not be loaded when its frame stays empty", async ({ page }) => {
+  await unlock(page);
+  await privatePhotos(page).first().click();
+  await page.route("**/original-frame/", (route) => route.fulfill({ contentType: "text/html", body: "" }));
+  await originalLink(page).click();
+  await expect(originalLink(page)).toHaveText("Original (could not be loaded)", { timeout: 15_000 });
+});
+
+test("page for originals loads nothing outside its frame", async ({ page }) => {
+  const requested: string[] = [];
+  page.on("request", (request) => { requested.push(request.url()); });
+  await page.goto(`/original-frame/#${PHOTOS[0].original.file}`);
+  await page.waitForLoadState("networkidle");
+  expect(requested.filter((address) => address.startsWith(ORIGINALS))).toEqual([]);
 });
 
 test("original that could not be loaded says so and can be tried again", async ({ page }) => {
@@ -888,7 +925,7 @@ test("original that could not be loaded says so and can be tried again", async (
   await page.route(ORIGINALS + PHOTOS[0].original.file, (route) => route.abort());
   await originalLink(page).click();
   await expect(originalLink(page)).toHaveText("Original (could not be loaded)");
-  await page.route(ORIGINALS + PHOTOS[0].original.file, serve);
+  await page.route(ORIGINALS + PHOTOS[0].original.file, serveOriginal);
   await originalLink(page).click();
   await page.waitForURL(/^blob:/u);
 });
