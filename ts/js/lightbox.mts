@@ -49,7 +49,8 @@ let latestRequest = 0;
 let swipeStart: (Point & { shift?: number | undefined }) | null = null;
 let originalDownload = new AbortController();
 
-const pinchZoom = (): number => window.visualViewport?.scale ?? 1;
+// Safari 15 on an iPad reports less than 1 while the window changes its size.
+const pinchZoom = (): number => Math.max(window.visualViewport?.scale ?? 1, 1);
 const visibleLinks = (): HTMLAnchorElement[] => findAll(HTMLAnchorElement, ".gallery > :not([hidden]) > a, .post-image");
 const thumbnailIn = (link: HTMLAnchorElement): HTMLImageElement => find(HTMLImageElement, "img", link);
 const shownImage = (): HTMLImageElement => find(HTMLImageElement, "img", figure);
