@@ -47,13 +47,9 @@ interface Window {
   wantedFilters?: () => WantedFilters;
 }
 
-// Not a standard: Chromium offers the installation with it.
-interface InstallOffer extends Event {
-  prompt: () => Promise<unknown>;
-}
-
-interface WindowEventMap {
-  beforeinstallprompt: InstallOffer;
+interface Navigator {
+  // Not a standard yet: Chrome and Edge 158.
+  install?: () => Promise<unknown>;
 }
 
 interface Document {

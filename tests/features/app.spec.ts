@@ -15,10 +15,6 @@ const scrollDown = async (page: Page): Promise<void> => {
   await page.evaluate(() => { scrollTo(0, 600); });
   await expect.poll(() => scrolled(page)).toBeGreaterThan(300);
 };
-// What Chromium does. The answer is whether the page stops the browser from showing its own banner.
-const offerInstallation = (page: Page): Promise<boolean> => page.evaluate(() => !dispatchEvent(Object.assign(new Event("beforeinstallprompt", { cancelable: true }), {
-  prompt: () => { document.title = "asked"; return Promise.reject(new Error("canceled")); },
-})));
 
 test.describe("in a browser", () => {
   for (const javaScriptEnabled of [true, false]) {
@@ -32,15 +28,21 @@ test.describe("in a browser", () => {
   }
 
   test("the page about the app offers the installation if the browser can start it", async ({ page }) => {
+    await page.addInitScript(() => { Navigator.prototype.install = (): Promise<void> => { document.title = "installing"; return Promise.reject(new Error("canceled")); }; });
     await page.goto("/app/");
     const button = page.locator("#install button");
-    await expect(page.locator("#install")).toBeHidden();
-    expect(await offerInstallation(page)).toBe(true);
     await button.click();
-    await expect(page).toHaveTitle("asked");
+    await expect(page).toHaveTitle("installing");
     await expect(button).toBeVisible();
     await page.evaluate(() => { dispatchEvent(new Event("appinstalled")); });
     await expect(page.locator("#install [role=status]")).toContainText("Installed");
+  });
+
+  test("the page about the app only explains the installation if the browser cannot start it", async ({ page }) => {
+    await page.addInitScript(() => { Reflect.deleteProperty(Navigator.prototype, "install"); });
+    await page.goto("/app/");
+    await expect(page.locator(".prose")).toContainText("Add to Home Screen");
+    await expect(page.locator("#install")).toBeHidden();
   });
 });
 
@@ -182,17 +184,19 @@ test.describe("as an app", () => {
     await expect(page).toHaveURL(`${baseURL ?? ""}/`);
   });
 
-  test("a tap on the current tab scrolls to the top without loading the page again @phone", async ({ page }) => {
-    await page.setViewportSize(PHONE);
-    await page.goto("/");
-    await tab(page, "/uses/").click();
-    await expect(page).toHaveURL(/\/uses\/$/u);
-    await page.evaluate(() => { document.title = "same page"; });
-    await scrollDown(page);
-    await tab(page, "/uses/").click();
-    await expect.poll(() => scrolled(page)).toBe(0);
-    await expect(page).toHaveTitle("same page");
-  });
+  for (const [name, path] of [["Uses", "/uses/"], ["Home", "/"]] as const) {
+    test(`a tap on the current tab scrolls to the top without loading the page again (${name}) @phone`, async ({ page, baseURL }) => {
+      await page.setViewportSize(PHONE);
+      await page.goto("/blog/");
+      await tab(page, path).click();
+      await expect(page).toHaveURL(`${baseURL ?? ""}${path}`);
+      await page.evaluate(() => { document.title = "same page"; });
+      await scrollDown(page);
+      await tab(page, path).click();
+      await expect.poll(() => scrolled(page)).toBe(0);
+      await expect(page).toHaveTitle("same page");
+    });
+  }
 
   test("the share button opens the menu of the system with the address of the page", async ({ page }) => {
     await page.addInitScript(() => {
@@ -235,8 +239,8 @@ test.describe("as an app", () => {
   });
 
   test("the page about the app does not offer to install it again", async ({ page }) => {
+    await page.addInitScript(() => { Navigator.prototype.install = (): Promise<void> => Promise.resolve(); });
     await page.goto("/app/");
-    await offerInstallation(page);
     await expect(page.locator("#offline-photos")).toBeVisible();
     await expect(page.locator("#install")).toBeHidden();
   });

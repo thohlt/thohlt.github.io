@@ -4,22 +4,16 @@ import { find } from "./elements.mjs";
 const box = find(HTMLElement, "#install");
 const button = find(HTMLButtonElement, "button", box);
 const status = find(HTMLElement, '[role="status"]', box);
-let offer: InstallOffer | undefined;
 
 const install = async (): Promise<void> => {
   try {
-    await offer?.prompt();
+    await navigator.install?.();
   } catch {
     // The visitor changed their mind.
   }
 };
 
-// Only in Chrome, Edge and other browsers based on Chromium.
-addEventListener("beforeinstallprompt", (event) => {
-  event.preventDefault();
-  offer = event;
-  box.hidden = "app" in document.documentElement.dataset;
-});
+box.hidden = "app" in document.documentElement.dataset || !navigator.install;
 
 addEventListener("appinstalled", () => {
   status.textContent = "Installed. You find the app next to your other apps.";
