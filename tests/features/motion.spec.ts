@@ -26,6 +26,7 @@ const recordAnimations = async (page: Page): Promise<void> => {
     window.photoMoves = [];
     HTMLElement.prototype.animate = function record(...options): Animation {
       const animation = Element.prototype.animate.apply(this, options);
+      if (this.matches(".lightbox-tape")) return animation;
       animation.pause();
       window.photoMoves.push(animation);
       return animation;
@@ -80,6 +81,63 @@ test("photo grows from its thumbnail and shrinks back to it", async ({ page }) =
   await expect(page.locator("#lightbox")).toBeVisible();
   await move(page, 1);
   await expect(page.locator("#lightbox")).toBeHidden();
+});
+
+// Where the browser draws the tape of a photo, which is a pseudo-element.
+const tapeBox = (page: Page): Promise<DOMRect> => page.locator(".gallery > li").first().evaluate((item) => {
+  const { top, left, width, height, transform } = getComputedStyle(item, "::before");
+  const probe = document.createElement("span");
+  Object.assign(probe.style, { position: "absolute", top, left, width, height, transform });
+  item.append(probe);
+  const place = probe.getBoundingClientRect();
+  probe.remove();
+  return place;
+});
+
+test("tape stays on a photo while it grows and shrinks", async ({ page }) => {
+  await page.goto(GALLERY);
+  await page.addStyleTag({ content: ".lightbox, .gallery > li { transition-duration: 600s !important }" });
+  const flying = page.locator("#lightbox img + .lightbox-tape");
+  const stopAt = (share: number): Promise<void> => flying.evaluate((tape, at) => {
+    for (const animation of [tape, tape.previousElementSibling].flatMap((element) => element?.getAnimations() ?? [])) {
+      animation.pause();
+      animation.currentTime = Number(animation.effect?.getTiming().duration) * at;
+    }
+  }, share);
+  const finish = (): Promise<void> => flying.evaluate((tape) => {
+    for (const animation of [tape, tape.previousElementSibling].flatMap((element) => element?.getAnimations() ?? [])) animation.finish();
+  });
+  const expectInPlace = async (): Promise<void> => {
+    await expect(flying).toHaveCSS("opacity", /^(1|0\.99\d*)$/u);
+    const [place, target] = [await box(flying), await tapeBox(page)];
+    expect(distance({ x: place.left, y: place.top }, { x: target.left, y: target.top })).toBeLessThan(1);
+    expect(place.width).toBeCloseTo(target.width, 0);
+    // The one below would shine through.
+    expect(await page.locator(".gallery > li").first().evaluate((item) => getComputedStyle(item, "::before").visibility)).toBe("hidden");
+  };
+
+  await page.locator(".gallery a").first().click();
+  await stopAt(0);
+  await expectInPlace();
+  await finish();
+  await expect(flying).toHaveCount(0);
+
+  await page.keyboard.press("Escape");
+  await stopAt(0.99999);
+  await expectInPlace();
+  await finish();
+  await expect(page.locator("#lightbox")).toBeHidden();
+  await expect(page.locator(".lightbox-tape")).toHaveCount(0);
+  expect(await page.locator(".gallery > li").first().evaluate((item) => getComputedStyle(item, "::before").visibility)).toBe("visible");
+});
+
+test("tape does not stay when paging while a photo still grows", async ({ page }) => {
+  await page.goto(GALLERY);
+  await page.addStyleTag({ content: ".lightbox { transition-duration: 600s !important }" });
+  await page.locator(".gallery a").first().click();
+  await expect(page.locator(".lightbox-tape")).toHaveCount(1);
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator(".lightbox-tape")).toHaveCount(0);
 });
 
 test("page behind the viewer comes back while the photo shrinks", async ({ page }) => {

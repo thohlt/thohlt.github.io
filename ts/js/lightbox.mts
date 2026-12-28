@@ -16,7 +16,13 @@ interface Point {
   y: number;
 }
 
-type Box = Pick<DOMRect, "left" | "top" | "width" | "height"> & { tilt?: number };
+// A strip of tape on an entry of the gallery, seen from the middle of the photo.
+interface Tape {
+  item: Element;
+  transform: string;
+}
+
+type Box = Pick<DOMRect, "left" | "top" | "width" | "height"> & { tilt?: number; tape?: Tape | undefined };
 type Look = Pick<CSSStyleDeclaration, "transform" | "opacity">;
 
 const SWIPE_DISTANCE = 50;
@@ -204,16 +210,52 @@ const timing = (): { duration: number; easing: string } => {
   return { duration: Number.parseFloat(transitionDuration) * 1000, easing: transitionTimingFunction };
 };
 
-const animatePhoto = (keyframesFrom: (image: Element) => PropertyIndexedKeyframes): Animation | undefined => {
+const removeTape = (): void => {
+  for (const strip of figure.querySelectorAll(".lightbox-tape")) strip.remove();
+  for (const item of document.querySelectorAll("[data-untaped]")) item.removeAttribute("data-untaped");
+};
+
+// The viewer covers the page: tape on the page would only come up again once the viewer has closed.
+const moveTapeTo = (image: Element, { item }: Tape): HTMLElement => {
+  const strip = document.createElement("span");
+  strip.className = "lightbox-tape";
+  image.after(strip);
+  item.setAttribute("data-untaped", "");
+  return strip;
+};
+
+const animatePhoto = (box: Box, isShrinking: boolean): Animation | undefined => {
   const image = shownImage();
   const { duration, easing } = timing();
   if (!(duration > 0) || image.clientWidth === 0) return undefined;
   stopMoving(image);
-  return image.animate(keyframesFrom(image), { duration, easing });
+  removeTape();
+  const onThumbnail = transformOnto(image, box);
+  const fitted = fittedTransform(image);
+  const inOrder = <T,>(small: T, large: T): T[] => (isShrinking ? [large, small] : [small, large]);
+  const photoMove = image.animate({ transform: inOrder(onThumbnail, fitted) }, { duration, easing });
+  if (box.tape) {
+    const strip = moveTapeTo(image, box.tape);
+    const { a, b } = new DOMMatrix(onThumbnail);
+    const onPhoto = `scale(${1 / Math.hypot(a, b)}) ${box.tape.transform}`;
+    strip.animate({ transform: inOrder(`${onThumbnail} ${onPhoto}`, `${fitted} ${onPhoto}`), opacity: inOrder(1, 0) }, { duration, easing });
+    const end = (): void => { if (strip.isConnected) removeTape(); };
+    photoMove.finished.then(end, end);
+  }
+  return photoMove;
 };
 
-const growFrom = (box: Box): Animation | undefined => animatePhoto((image) => ({ transform: [transformOnto(image, box), fittedTransform(image)] }));
-const shrinkTo = (box: Box): Animation | undefined => animatePhoto((image) => ({ transform: [fittedTransform(image), transformOnto(image, box)] }));
+const growFrom = (box: Box): Animation | undefined => animatePhoto(box, false);
+const shrinkTo = (box: Box): Animation | undefined => animatePhoto(box, true);
+
+const tapeOn = (item: Element): Tape => {
+  const { width, height } = getComputedStyle(item);
+  const tape = getComputedStyle(item, "::before");
+  const middle = (start: string, size: string, whole: string): number => Number.parseFloat(start) + (Number.parseFloat(size) - Number.parseFloat(whole)) / 2;
+  const x = middle(tape.left, tape.width, width);
+  const y = middle(tape.top, tape.height, height);
+  return { item, transform: `translate(${x}px, ${y}px) ${tape.transform}` };
+};
 
 // The photos of the gallery hang askew, so their bounding boxes are larger than they are.
 const thumbnailBox = (link: HTMLAnchorElement): Box => {
@@ -221,12 +263,14 @@ const thumbnailBox = (link: HTMLAnchorElement): Box => {
   const { left, top, width, height } = thumbnail.getBoundingClientRect();
   const { offsetWidth, offsetHeight } = thumbnail;
   const { a, b } = new DOMMatrix(getComputedStyle(link.parentElement ?? link).transform);
+  const item = link.closest(".gallery > li");
   return {
     left: left + (width - offsetWidth) / 2,
     top: top + (height - offsetHeight) / 2,
     width: offsetWidth,
     height: offsetHeight,
     tilt: (Math.atan2(b, a) * 180) / Math.PI,
+    tape: item ? tapeOn(item) : undefined,
   };
 };
 
@@ -309,6 +353,7 @@ const openDialog = (link: HTMLAnchorElement): void => {
 
 const changePhoto = (image: HTMLImageElement, link: HTMLAnchorElement, direction: number): void => {
   removeLeaving();
+  removeTape();
   const oldImage = shownImage();
   const { transform, opacity } = getComputedStyle(oldImage);
   const canSlide = direction !== 0 && !isMagnified() && timing().duration > 0;
