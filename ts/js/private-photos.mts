@@ -243,6 +243,7 @@ const createItem = ({ name, year, caption, width, height, thumbnail, large, medi
 
   const item = document.createElement("li");
   Object.assign(item.dataset, { country: countryOf(caption), year, visibility: "Private" });
+  item.style.setProperty("--ratio", `${width} / ${height}`);
   item.append(link);
   return item;
 };

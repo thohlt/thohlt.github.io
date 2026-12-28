@@ -324,15 +324,16 @@ test("photos move to their new place when filtered, and new ones fade in", async
   await expect(first).toHaveCSS("opacity", "0");
 });
 
-test("photo that becomes larger when filtered starts at its old size and never makes the page wider @desktop", async ({ page }) => {
+test("photo keeps its size on the way when filtered and never makes the page wider @desktop", async ({ page }) => {
   await page.setViewportSize({ width: 810, height: 1080 });
   const { second, choose, countries } = await openTwoCountries(page);
   const before = await box(second);
   await choose(countries[1]);
-  expect((await box(second)).width / before.width).toBeCloseTo(1, 1);
+  const keepsSize = async (): Promise<void> => { expect((await box(second)).width / before.width).toBeCloseTo(1, 1); };
+  await keepsSize();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   await page.evaluate(() => { window.photoMoves.forEach((animation) => { animation.finish(); }); });
-  expect((await box(second)).width).toBeGreaterThan(before.width * 1.5);
+  await keepsSize();
 });
 
 test("photos filtered again on their way go on from there", async ({ page }) => {
@@ -353,7 +354,9 @@ test("photo that is still fading in goes on from there when filtered again", asy
   const opacity = Number(await styleOf(first, "opacity"));
   expect(opacity).toBeGreaterThan(0);
   expect(opacity).toBeLessThan(1);
+  const { width } = await box(first);
   await choose(countries[0]);
+  expect(Math.abs((await box(first)).width - width)).toBeLessThan(2);
   expect(Number(await styleOf(first, "opacity"))).toBeCloseTo(opacity, 1);
 });
 

@@ -2,6 +2,11 @@
 @use "../abstracts/mixins" as *;
 @use "../abstracts/print" as *;
 
+$photo-width: 20rem;
+$column-gap: 1.5rem;
+$row-gap: 1.75rem;
+$frame: 0.5rem;
+
 .gallery-filter,
 .gallery-note {
   max-inline-size: var(--content-width);
@@ -139,14 +144,37 @@
   grid-area: 1 / 1;
 }
 
+.gallery-board {
+  container-type: inline-size;
+}
+
 .gallery {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-  gap: 1.75rem 1.5rem;
+  grid-template-columns: repeat(var(--columns, 1), minmax(0, 1fr));
+  gap: $row-gap $column-gap;
+
+  // A landscape photo (3:2) with its frame and the gap is 25 rows high at any width, others about as many as they need.
+  @container (width >= #{2 * $photo-width + $column-gap}) {
+    --columns: 2;
+    --picture-width: calc((100cqi - (var(--columns) - 1) * #{$column-gap}) / var(--columns) - #{2 * $frame});
+
+    grid-auto-rows: calc((var(--picture-width) / 1.5 + #{2 * $frame + $row-gap}) / 25);
+    row-gap: 0;
+    margin-block-end: -$row-gap;
+
+    > li {
+      grid-row: span calc(32 / (var(--ratio)) + 3.67);
+    }
+  }
+
+  @container (width >= #{3 * $photo-width + 2 * $column-gap}) {
+    --columns: 3;
+  }
 
   // Like a board of prints, taped to it.
   > li {
     @include askew;
+    align-self: start;
 
     &::before {
       content: "";
@@ -174,8 +202,7 @@
   a,
   .gallery-place::after {
     display: block;
-    block-size: 100%;
-    @include print(0.5rem);
+    @include print($frame);
   }
 
   // Hovering would take its `::after`, and with it its height.
@@ -188,7 +215,6 @@
     content: "";
     aspect-ratio: var(--ratio);
     box-sizing: content-box;
-    block-size: auto;
   }
 
   a {
@@ -220,7 +246,5 @@
 
   img {
     inline-size: 100%;
-    block-size: 100%;
-    object-fit: cover;
   }
 }

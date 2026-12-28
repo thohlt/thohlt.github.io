@@ -28,6 +28,12 @@ paths:
 - Zola makes the thumbnails (AVIF) and the 1600px version for the viewer from the large WebP. AVIF takes about a second per photo, so the first build takes two minutes; after that they are in `static/processed_images/`.
 - Country is the part of `caption` after the last comma.
 
+## Grid (`_gallery.scss`)
+
+- Every photo keeps its own shape and the width of its column, by Thilo's wish, and a photo that a filter leaves alone stays in its cell. That is why the columns are counted by hand: `auto-fit` would stretch a few photos over the page.
+- `display: grid-lanes` does this in one line, but only Safari has it (December 2026). Until it is widely available, each photo spans as many of the low rows as its `--ratio` needs, which everything in the grid must have. Columns (`columns: 3`) would break the order from left to right.
+- Firefox has at most 10,000 rows in a grid, which is enough for about 800 landscape photos in two columns.
+
 ## Private photos (`private-photos/`, `private-photos.mts`)
 
 - `private-photos/README.md` describes the use and what it protects against. Thilo's computer encrypts them (`manage.sh`), so GitHub, the workflows and their logs never see a photo, name or key.

@@ -32,6 +32,7 @@
   </div>
 </form>
 
+<div class="gallery-board">
 <ul class="gallery" role="list">
   {%- for photo in photos %}
   {%- set stem = photo.file | replace(from=".JPG", to="") %}
@@ -44,7 +45,7 @@
   {%- endif %}
   {%- set medium = resize_image(path=webp if meta else "photography/" ~ photo.file, width=1600, op="fit_width", format="webp", quality=75) %}
   {%- set label = photo.caption ~ ", " ~ photo.year %}
-  <li data-country="{{ photo.caption | split(pat=', ') | last }}" data-year="{{ photo.year }}" data-visibility="Public">
+  <li data-country="{{ photo.caption | split(pat=', ') | last }}" data-year="{{ photo.year }}" data-visibility="Public" style="--ratio: {{ large.width }} / {{ large.height }}">
     <a id="{{ stem | replace(from='DSC', to='') }}" href="{{ large.url | safe }}"
       data-width="{{ large.width }}" data-height="{{ large.height }}"
       data-srcset="{{ medium.url | safe }} {{ medium.width }}w, {{ large.url | safe }} {{ large.width }}w"
@@ -56,6 +57,7 @@
   </li>
   {%- endfor %}
 </ul>
+</div>
 {{<inline_script name="photos-gallery"/>}}
 
 {{<lightbox noun="photo" caption={true}/>}}
