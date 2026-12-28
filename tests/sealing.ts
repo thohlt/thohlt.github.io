@@ -52,11 +52,11 @@ export const open = (secret: string, context: string, sealed: Buffer): Buffer<Ar
   return Buffer.concat([decipher.update(box.subarray(16)), decipher.final()]);
 };
 
-export const sealImage = (image: Buffer): SealedFile & { content: Buffer } => {
+export const sealFile = (image: Buffer, type = "image/webp"): SealedFile & { content: Buffer } => {
   const file = randomBytes(16).toString("hex");
   const key = randomBytes(64).toString("hex");
   const padding = Buffer.alloc(SIZE_STEP - (image.length % SIZE_STEP));
-  return { file, key, size: image.length, type: "image/webp", content: seal(key, file, Buffer.concat([image, padding])) };
+  return { file, key, size: image.length, type, content: seal(key, file, Buffer.concat([image, padding])) };
 };
 
 export const sealIndex = (keys: string[], photos: readonly object[]): string => {

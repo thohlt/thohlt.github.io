@@ -11,7 +11,7 @@ version=${version%-*}
 root=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 mkdir "$work/tests"
-cp -R "$root"/tests/{playwright.config,site,helpers,sealing,pages.spec}.ts "$root/tests/features" "$work/tests/"
+cp -R "$root"/tests/{playwright.config,site,helpers,sealing,pages.spec}.ts "$root"/tests/{features,video} "$work/tests/"
 echo '{"private":true,"type":"module"}' > "$work/tests/package.json"
 PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --silent --no-audit --no-fund --prefix "$work/tests" "@playwright/test@$version"
 

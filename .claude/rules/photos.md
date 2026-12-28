@@ -13,6 +13,7 @@ paths:
   - "optimize-images.sh"
   - "private-photos/**"
   - "ts/js/private-photos.mts"
+  - "ts/js/private-video.mts"
   - "ts/js/photo-key.mts"
   - "templates/components/private_photos.html"
 ---
@@ -41,7 +42,7 @@ paths:
 - `manage.sh` writes the format and `private-photos.mts` reads it, and `tests/sealing.ts` does both for the tests: change them together. After a change, nobody sees the private photos until Thilo publishes again. A file keeps its random secret and name until someone is removed, so that publishing one photo does not encrypt and upload all of them again. Only the list of photos is new each time.
 - There is no password hashing, because a key has 512 random bits. Never allow keys that people choose: anyone can download the files and guess. The checksum only finds typos.
 - While a key is typed, the page says only whether its form is right, by Thilo's wish. Typos and access are checked after submitting, and only a key that works is shown in green.
-- Each publication puts its new photos into one archive, because GitHub limits uploads to 500 an hour and files to 1,000 per release. `private-photos.tar` has only the list and is uploaded last, so a deploy in between never finds a list that names missing photos. If a photo is deleted, its archive goes, and the others from there move to a new one.
+- Each publication puts its new photos into one archive, because GitHub limits uploads to 500 an hour and files to 1,000 per release. `private-photos.tar` has only the list and is uploaded last, so a deploy in between never finds a list that names missing photos. `index.json` names the archives, and `deploy.yml` takes only those: `manage.sh` knows by that file that nothing older is live. If a photo is deleted, its archive goes, and the others from there move to a new one.
 - `smaller/` on his computer keeps the smaller versions unencrypted, because making them takes most of the time. The names there and in `website.json` end with a checksum of the functions that make and encrypt them, so a change to those renews everything by itself.
 - `manage.sh` waits until the new files are live, because a failed deploy would leave a removed person their access. Then it deletes the artifacts of the old deploys.
 - The filter leaves places and years out of the address that only private photos have, because GitHub sees the address.
@@ -52,6 +53,9 @@ paths:
 - There are no personal links with the key, by Thilo's wish: an address is too easily shared.
 - The original is the unchanged file. It opens as a `blob:` address in the same tab, like the public ones. Each is an encrypted file in the release `private-originals`. Thilo wants no history, room for hundreds and everything on GitHub, which rules out Git, LFS (never deletes) and Pages (1 GB). `originals.json` on his computer remembers names and secrets, so each is uploaded once. `website.json` does the same for the smaller versions. They are replaced after the website is live: removing someone must not wait for gigabytes, and old and new ones together could exceed the 1,000 files.
 - GitHub sends no CORS header for release files, but no `nosniff` either, so they load as scripts. `manage.sh` writes `original("<Base64>")`, and `/original-frame/` runs it in a sandboxed frame without an origin. That page refuses to work outside such a frame, or it could run foreign code on this domain. If GitHub changes its headers, only the link "Original" breaks. A script shows no progress.
+- Videos: `manage.sh` converts them to H.264 and AAC, which every browser plays, and cuts them into pieces of 8 seconds. Each piece starts with the header of the video, so it can be played on its own. `tests/video/` has such pieces: make them again when the options of FFmpeg change, because WebKit is picky about them. They are in `private-originals` as scripts, like the originals, because the website has only 1 GB. `private-video.mts` feeds them to a `MediaSource`, and on the iPhone, which lacks it, to a `ManagedMediaSource`. It keeps only 30 seconds or so in memory, so the length does not matter.
+- The original of a video is cut into parts of 64 MB, because a phone has to decrypt each in memory. The browser puts them together and saves the file. That Thilo wants it published, too, is his decision.
+- In `originals.json`, the ID of a piece or part ends with its number, so an interrupted upload goes on with the missing ones.
 - `lightbox.mts` calls `decryptPhoto` on the links that have it. It takes `medium` or `large` by the same rule as `data-sizes`, because a `srcset` cannot decrypt. `gallery-filter.mts` reads the photos again on `photoschange`, and shows the filter for public and private ones only then.
 - Safari deletes the saved key after seven days of use without a visit. The key works again.
 

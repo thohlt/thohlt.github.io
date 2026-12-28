@@ -9,6 +9,9 @@
   {%- if zoom %}
   <button type="button" class="lightbox-zoom" aria-label="Zoom in" title="Zoom in" hidden>{{<icon name="zoom-in"/>}}{{<icon name="zoom-out"/>}}</button>
   {%- endif %}
+  {%- if caption %}
+  <button type="button" class="lightbox-play" aria-label="Play the video" hidden>{{<icon name="play"/>}}<span></span></button>
+  {%- endif %}
   <div class="lightbox-nav">
     <button type="button" class="lightbox-prev" aria-label="Previous {{ noun }}" title="Previous {{ noun }} (←)">{{<icon name="chevron-left"/>}}</button>
     <span class="lightbox-position"></span>

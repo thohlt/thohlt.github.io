@@ -3,7 +3,8 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSy
 import { type Server, type ServerResponse, createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
-import { expect, test } from "@playwright/test";
+import { type Page, expect, test } from "@playwright/test";
+import { listOf, valueIn } from "../public/js/data.mjs";
 import { photosFrom } from "../public/js/photo-index.mjs";
 import type { Photo, SealedFile } from "../ts/js/photo-index.mts";
 import { defined, portOf } from "./helpers.ts";
@@ -121,9 +122,17 @@ const resizes = (): number => (existsSync(join(work, "resized")) ? readFileSync(
 
 const archives = (): string[] => readdirSync(join(work, "releases/private-photos")).toSorted();
 
+const namedArchives = (output: string): string[] => {
+  const index: unknown = JSON.parse(readFileSync(join(output, "index.json"), "utf8"));
+  return listOf(valueIn(index, "archives"), String);
+};
+
 const published = (): Files => {
   const output = mkdtempSync(join(work, "site-"));
-  for (const archive of archives()) expect(unpack(join(work, "releases/private-photos", archive), output).status).toBe(0);
+  const unpackInto = (archive: string): void => { expect(unpack(join(work, "releases/private-photos", archive), output).status).toBe(0); };
+  unpackInto("private-photos.tar");
+  // Like deploy.yml.
+  for (const archive of namedArchives(output)) unpackInto(archive);
   return filesIn(output);
 };
 
@@ -143,7 +152,7 @@ const photosFor = (key: string, files: Files): Photo[] | undefined => {
   return photosFrom(JSON.parse(String(open(secret, "photos", Buffer.from(photos, "base64")))));
 };
 
-const firstPhotoFor = (key: string, files: Files): Required<Photo> => {
+const firstPhotoFor = (key: string, files: Files): Required<Omit<Photo, "video">> => {
   const photo = defined(photosFor(key, files)?.[0]);
   return { ...photo, medium: defined(photo.medium), original: defined(photo.original) };
 };
@@ -307,7 +316,7 @@ test("more photos than GitHub can hold are not published", async () => {
   const place = join(folder, "photos/2026/Oslo, Norway");
   mkdirSync(place, { recursive: true });
   for (let number = 0; number <= 1000; number += 1) writeFileSync(join(place, `${number}.jpg`), "");
-  expect((await manage(["add", "Anna"])).stderr).toContain("1000 private photos at most");
+  expect((await manage(["add", "Anna"])).stderr).toContain("1000 private photos and videos at most");
   expect(uploads()).toEqual([]);
 });
 
@@ -331,9 +340,7 @@ test("original of a deleted photo stays until the website no longer names it", a
   expect(publishedOriginals()).toEqual({});
 });
 
-test("browser opens what the script published", async ({ page }) => {
-  addPhoto("2026/Köln \"Süd\", Germany", "DSC 1.JPG");
-  const anna = await add("Anna");
+const openWebsite = async (page: Page, key: string): Promise<void> => {
   const files = published();
   const originals = originalScripts();
   await page.route("**/photography/private/**", (route) => route.fulfill({ body: defined(files[route.request().url().replace(/.*\//u, "")]) }));
@@ -342,15 +349,29 @@ test("browser opens what the script published", async ({ page }) => {
   }));
   await page.goto("/photos/");
   await page.locator("#enter-key").click();
-  await page.locator("#private-key").fill(anna);
+  await page.locator("#private-key").fill(key);
   await page.keyboard.press("Enter");
   await expect(page.locator("#private-state")).toHaveText("The key works. One private photo is now among the others.");
   await page.keyboard.press("Enter");
   await page.locator('.gallery [data-visibility="Private"] a').click();
+};
+
+test("browser opens what the script published", async ({ page }) => {
+  addPhoto("2026/Köln \"Süd\", Germany", "DSC 1.JPG");
+  await openWebsite(page, await add("Anna"));
   await expect(page.locator(".lightbox-caption")).toHaveText('Köln "Süd", Germany, 2026 (private)');
   await page.locator(".lightbox-original a").click();
   await page.waitForURL(/^blob:/u);
   expect(await page.evaluate(() => document.images[0]?.naturalHeight)).toBe(3000);
+});
+
+test("browser plays a video that the script published, to its end", async ({ page }) => {
+  makeMts();
+  await openWebsite(page, await add("Anna"));
+  await page.locator(".lightbox-play").click();
+  const player = page.locator("#lightbox video");
+  await expect.poll(() => player.evaluate((video: HTMLVideoElement) => video.ended), { timeout: 20_000 }).toBe(true);
+  expect(await player.evaluate((video: HTMLVideoElement) => Math.round(video.duration))).toBe(10);
 });
 
 test("other users of the computer cannot see a secret in the options of a command", async () => {
@@ -368,12 +389,16 @@ test("other users of the computer cannot see a secret in the options of a comman
 
 test("nothing readable leaves the computer", async () => {
   addPhoto("2026/Oslo, Norway", "DSC00001.JPG");
-  const anna = await add("Anna");
+  const anna = await add("Anna Smith");
   const { [`index.json`]: index } = published();
   const originals = Object.entries(publishedOriginals()).map(([name, content]) => name + content.toString("latin1")).join("");
   const visible = archives().map((archive) => readFileSync(join(work, "releases/private-photos", archive), "latin1")).join("") + calls().replaceAll(work, "") + originals;
-  for (const secret of [anna, "Anna", "Oslo", "2026", "DSC00001", "WEBP", "JFIF", "Exif", process.env.USER ?? "Anna"]) expect(visible).not.toContain(secret);
-  expect(JSON.parse(String(index))).toEqual({ ...readIndex(index) });
+  // Random bytes also have short words by chance.
+  const beginning = readFileSync(join(folder, "photos/2026/Oslo, Norway/DSC00001.JPG"), "latin1").slice(0, 16);
+  for (const secret of [anna, "Anna Smith", "Oslo, Norway", "DSC00001", beginning]) expect(visible).not.toContain(secret);
+  // The fields for the names of the user and the group in the first header of each archive.
+  for (const archive of archives()) expect(readFileSync(join(work, "releases/private-photos", archive)).subarray(265, 329).every((byte) => byte === 0)).toBe(true);
+  expect(JSON.parse(String(index))).toEqual({ ...readIndex(index), archives: archives().filter((name) => name !== "private-photos.tar") });
 });
 
 test("removed person cannot open anything that is published, and everyone else can", async () => {
@@ -429,9 +454,9 @@ test("publishing again encrypts and uploads only the new photo", async () => {
   addPhoto("2026/Oslo, Norway", "DSC00002.JPG", "gold-maroon");
   const { status, stdout } = await manage(["publish"]);
   expect(status).toBe(0);
-  expect(stdout).toContain("Encrypting photo 1 of 1: 2026/Oslo, Norway/DSC00002.JPG");
+  expect(stdout).toContain("Encrypting 1 of 1: 2026/Oslo, Norway/DSC00002.JPG");
   expect(stdout).not.toContain("DSC00001");
-  expect(stdout).toContain("Photos: 2.");
+  expect(stdout).toContain("Photos and videos: 2.");
   expect(resizes()).toBe(6);
   const after = published();
   const { "index.json": index, ...photosBefore } = before;
@@ -487,7 +512,7 @@ test("removing someone encrypts all photos again, but does not make them smaller
   await add("Anna");
   await add("Ben");
   const before = archives();
-  expect((await manage(["remove", "Ben"])).stdout).toContain("Encrypting photo 1 of 1");
+  expect((await manage(["remove", "Ben"])).stdout).toContain("Encrypting 1 of 1");
   // Only the archive with the list has the same name.
   expect(archives().filter((name) => before.includes(name))).toEqual(["private-photos.tar"]);
   expect(resizes()).toBe(3);
@@ -656,6 +681,124 @@ test("stopped removal says that the person still has access and lets the next co
   expect(status).toBe(143);
   expect(stderr).toContain("Anna can still open the photos");
   expect(existsSync(join(folder, "publishing"))).toBe(false);
+});
+
+const makeVideo = (name: string, ...options: string[]): string => {
+  const place = join(folder, "photos/2026/Oslo, Norway");
+  mkdirSync(place, { recursive: true });
+  const sources = ["-f", "lavfi", "-i", "testsrc2=size=360x288:rate=50", "-f", "lavfi", "-i", "sine=440:sample_rate=48000", "-t", "10"];
+  const { status, stderr } = spawnSync("ffmpeg", ["-v", "error", ...sources, "-c:v", "libx264", "-preset", "ultrafast", ...options, join(place, name)], { encoding: "utf8" });
+  if (status !== 0) throw new Error(stderr);
+  return join(place, name);
+};
+// Like a camcorder: interlaced, with pixels that are not square and Dolby Digital sound.
+const makeMts = (): string => makeVideo("00012.MTS", "-vf", "tinterlace=interleave_top,setsar=4/3", "-r", "25", "-flags", "+ildct+ilme", "-c:a", "ac3", "-f", "mpegts", "-mpegts_m2ts_mode", "1");
+
+const openOriginal = (file: SealedFile): Buffer => openImage(file, publishedOriginals());
+const probe = (video: Buffer, entries: string, stream = ""): string => {
+  const path = join(work, "piece");
+  writeFileSync(path, video);
+  return spawnSync("ffprobe", ["-v", "error", ...stream === "" ? [] : ["-select_streams", stream, "-count_packets"], "-show_entries", `stream=${entries}`, "-of", "csv=p=0", path], { encoding: "utf8" }).stdout.trim();
+};
+
+test("video from a camera is published in pieces that every browser plays, and unchanged", async () => {
+  const path = makeMts();
+  const anna = await add("Anna");
+  const files = published();
+  const { video, original, width, height, name, large } = defined(photosFor(anna, files)?.[0]);
+  expect({ original, width, height, name }).toEqual({ original: undefined, width: 480, height: 288, name: "00012" });
+  expect(summaryOf(openImage(large, files))).toBe("WEBP 480 288");
+  const { type, pieces, file, parts } = defined(video);
+  expect(type).toBe('video/mp4; codecs="avc1.64001f, mp4a.40.2"');
+  expect(pieces.map(({ duration }) => Math.round(duration))).toEqual([8, 2]);
+  for (const piece of pieces) expect(probe(openOriginal(piece), "codec_name,width,height,sample_aspect_ratio,field_order,r_frame_rate").split("\n")).toEqual(["h264,480,288,1:1,progressive,50/1", "aac,0/0"]);
+  expect(file).toBe("00012.MTS");
+  expect(Buffer.concat(parts.map(openOriginal)).equals(readFileSync(path))).toBe(true);
+});
+
+test("video with 50 full pictures per second keeps each of them once", async () => {
+  makeVideo("clip.MTS", "-t", "2", "-c:a", "ac3", "-f", "mpegts");
+  const anna = await add("Anna");
+  const { video } = defined(photosFor(anna, published())?.[0]);
+  expect(probe(openOriginal(defined(video?.pieces[0])), "r_frame_rate,nb_read_packets", "v")).toBe("50/1,100");
+});
+
+test("video starts at once, because Safari waits forever for a missing beginning", async () => {
+  makeVideo("clip.mp4", "-r", "10", "-t", "1");
+  const anna = await add("Anna");
+  const { video } = defined(photosFor(anna, published())?.[0]);
+  const starts = probe(openOriginal(defined(video?.pieces[0])), "start_time").split("\n").map(Number);
+  expect(starts).toHaveLength(2);
+  // WebKit bridges only two pictures of a film with 24 per second.
+  for (const start of starts) expect(start).toBeLessThan(2 / 24);
+});
+
+test("jumping in a video never has to decode more than a second", async () => {
+  makeVideo("clip.mp4", "-r", "10", "-t", "3");
+  const anna = await add("Anna");
+  const { video } = defined(photosFor(anna, published())?.[0]);
+  const path = join(work, "piece");
+  writeFileSync(path, openOriginal(defined(video?.pieces[0])));
+  const { stdout } = spawnSync("ffprobe", ["-v", "error", "-select_streams", "v", "-skip_frame", "nokey", "-show_entries", "frame=pts_time", "-of", "csv=p=0", path], { encoding: "utf8" });
+  expect(stdout.trim().split("\n").map((time) => Math.round(Number.parseFloat(time)))).toEqual([0, 1, 2]);
+});
+
+test("sound that ends before the picture is filled up with silence", async () => {
+  makeVideo("clip.mp4", "-af", "atrim=end=8.5", "-c:a", "aac");
+  const anna = await add("Anna");
+  const { video } = defined(photosFor(anna, published())?.[0]);
+  const { pieces } = defined(video);
+  const lengths = pieces.map((piece) => ["v", "a"].map((stream) => Number(probe(openOriginal(piece), "nb_read_packets", stream)) / (stream === "v" ? 50 : 48_000 / 1024)));
+  for (const [picture, sound] of lengths) expect(Math.abs(defined(picture) - defined(sound))).toBeLessThan(0.1);
+});
+
+test("HDR video of a phone gets the colors of ordinary screens", async () => {
+  makeVideo("clip.mov", "-t", "1", "-vf", "format=yuv420p10le,setparams=color_primaries=bt2020:color_trc=arib-std-b67:colorspace=bt2020nc");
+  const anna = await add("Anna");
+  const { video } = defined(photosFor(anna, published())?.[0]);
+  expect(probe(openOriginal(defined(video?.pieces[0])), "pix_fmt,color_transfer,color_primaries", "v")).toBe("yuv420p,bt709,bt709");
+});
+
+test("video is converted only once, also when someone is removed", async () => {
+  makeMts();
+  await add("Anna");
+  await add("Ben");
+  const versions = (): string[] => readdirSync(join(folder, "smaller")).map((name) => `${name} ${statSync(join(folder, "smaller", name)).ino}`);
+  const [before, originalsBefore] = [versions(), Object.keys(originalScripts())];
+  expect((await manage(["publish"])).stdout).not.toContain("Encrypting");
+  expect(Object.keys(originalScripts())).toEqual(originalsBefore);
+  expect((await manage(["remove", "Ben"])).stdout).toContain("Encrypting 1 of 1");
+  expect(versions()).toEqual(before);
+  expect(Object.keys(originalScripts()).filter((name) => originalsBefore.includes(name))).toEqual([]);
+});
+
+test("after a failed upload of a video, only the missing pieces are uploaded", async () => {
+  makeMts();
+  const anna = await add("Anna");
+  const [missing, ...others] = Object.keys(originalScripts());
+  rmSync(join(work, "releases/private-originals", defined(missing)));
+  expect((await manage(["publish"])).status).toBe(0);
+  const names = Object.keys(originalScripts());
+  expect(names).toHaveLength(others.length + 1);
+  expect(names).toEqual(expect.arrayContaining(others));
+  const { video } = defined(photosFor(anna, published())?.[0]);
+  for (const piece of defined(video).pieces) expect(openOriginal(piece)).toHaveLength(piece.size);
+});
+
+test("large upright video without sound is published in several parts", async () => {
+  const path = makeVideo("clip.mp4", "-an", "-vf", "scale=1440:2560,setsar=1", "-t", "1");
+  // An empty box fills it up.
+  const box = Buffer.alloc(65 * 1024 * 1024);
+  box.writeUInt32BE(box.length);
+  box.write("free", 4);
+  writeFileSync(path, box, { flag: "a" });
+  const anna = await add("Anna");
+  const { video, width, height } = defined(photosFor(anna, published())?.[0]);
+  expect([width, height]).toEqual([1080, 1920]);
+  const { type, parts } = defined(video);
+  expect(type).toBe('video/mp4; codecs="avc1.64002a"');
+  expect(parts).toHaveLength(2);
+  expect(Buffer.concat(parts.map(openOriginal)).equals(readFileSync(path))).toBe(true);
 });
 
 test("animation is published with the size of its first picture", async () => {

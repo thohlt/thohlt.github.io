@@ -1,8 +1,9 @@
 import { textIn } from "./data.mjs";
 import { find, findAll, findAround } from "./elements.mjs";
 import { animateListChange } from "./motion.mjs";
-import { type Photo, type SealedFile, accessFor, photosFrom } from "./photo-index.mjs";
+import { type Photo, type SealedFile, type Video, accessFor, photosFrom } from "./photo-index.mjs";
 import { KEY_LENGTH, PREFIX, cleanKey, problemOf } from "./photo-key.mjs";
+import { createPlayer } from "./private-video.mjs";
 
 // Where a private photo stood on the last visit, for inline/photos-gallery.ts.
 interface Place {
@@ -154,6 +155,7 @@ const downloadBytes: Download = async (file, signal) => {
 
 // The frame sends the original, if it can load it, and then another message. See inline/original-frame.ts.
 const downloadOriginal: Download = async (file, signal) => {
+  signal?.throwIfAborted();
   const frame = document.createElement("iframe");
   frame.sandbox.add("allow-scripts");
   frame.hidden = true;
@@ -178,10 +180,19 @@ const downloadOriginal: Download = async (file, signal) => {
   }
 };
 
-const openImage = async ({ file, key, size, type }: SealedFile, sealed: Bytes): Promise<string> => {
-  // It is filled up a little beyond its size.
-  const image = (await decrypt(key, file, sealed)).slice(0, size);
-  return URL.createObjectURL(new Blob([image], { type }));
+// It is filled up a little beyond its size.
+const openFile = async ({ file, key, size }: SealedFile, sealed: Bytes): Promise<ArrayBuffer> => (await decrypt(key, file, sealed)).slice(0, size);
+
+const openImage = async (image: SealedFile, sealed: Bytes): Promise<string> => URL.createObjectURL(new Blob([await openFile(image, sealed)], { type: image.type }));
+
+// One part after another, and each goes into a Blob at once: browsers can move those out of the memory.
+const loadOriginalVideo = async ({ parts }: Video, signal?: AbortSignal, showProgress?: ShowProgress): Promise<string> => {
+  const contents: Blob[] = [];
+  for (const part of parts) {
+    contents.push(new Blob([await openFile(part, await downloadOriginal(part.file, signal))]));
+    showProgress?.(contents.length / parts.length);
+  }
+  return URL.createObjectURL(new Blob(contents));
 };
 
 // The list of private photos, or nothing if this key has no access.
@@ -228,8 +239,26 @@ const emptyImage = (width: number, height: number): string => `data:image/svg+xm
 
 const countryOf = (caption: string): string => caption.split(", ").pop() ?? "";
 
-const createItem = ({ name, year, caption, width, height, thumbnail, large, medium, original }: Photo): HTMLLIElement => {
-  const label = `${caption}, ${year} (private)`;
+const addVideo = (link: HTMLAnchorElement, video: Video): void => {
+  const { type, pieces, file } = video;
+  const { decryptPhoto } = link;
+  Object.assign(link.dataset, { video: "", file, original: link.href });
+  link.decryptPhoto = (size, signal, showProgress): Promise<string> => (
+    size === "original" || !decryptPhoto ? loadOriginalVideo(video, signal, showProgress) : decryptPhoto(size, signal)
+  );
+  link.createPlayer = (stop): HTMLVideoElement => createPlayer({
+    type,
+    durations: pieces.map(({ duration }) => duration),
+    loadPiece: async (index, signal) => {
+      const piece = pieces[index];
+      if (!piece) throw new RangeError(`There is no piece ${index}`);
+      return openFile(piece, await downloadOriginal(piece.file, signal));
+    },
+  }, stop);
+};
+
+const createItem = ({ name, year, caption, width, height, thumbnail, large, medium, original, video }: Photo): HTMLLIElement => {
+  const label = `${caption}, ${year} (private${video ? " video" : ""})`;
   const image = Object.assign(new Image(width, height), { alt: label, src: emptyImage(width, height) });
   const link = document.createElement("a");
   link.id = `private-${encodeURIComponent(name)}`;
@@ -238,6 +267,7 @@ const createItem = ({ name, year, caption, width, height, thumbnail, large, medi
   // The viewer calls it too.
   link.decryptPhoto = photoLoader({ thumbnail, medium: medium ?? large, large, ...original && { original } }, medium ? downloadOriginal : downloadBytes);
   if (original) link.dataset.original = link.href;
+  if (video) addVideo(link, video);
   link.append(image);
   thumbnailLoader.observe(link);
 

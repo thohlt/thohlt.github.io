@@ -18,7 +18,11 @@ release=private-photos
 # One file per original, which the browser loads from there: the website has no room for them.
 originals_release=private-originals
 # GitHub allows this many files in a release.
-max_photos=1000
+max_files=1000
+# Videos start after the first piece. Shorter ones would start sooner, but fewer minutes would fit in the release.
+piece_seconds=8
+# The browser has to decrypt each part of an original video in its memory, and phones have little.
+part_megabytes=64
 # GitHub Pages allows 1 GB for the whole site.
 max_megabytes=800
 size_step=65536
@@ -129,6 +133,59 @@ make_smaller_versions() {
   resize "$photo" 2560 75 "$target/large.webp" > "$target/size"
 }
 
+# Prints a property of the picture (v) or the sound (a) of a video.
+probe() { ffprobe -v error -select_streams "$2:0" -show_entries "stream=$3" -of default=nk=1:nw=1 "$1" | head -n 1; }
+
+# Photos stay as they are, but cameras write videos that no browser plays. H.264 and AAC play everywhere, in Full HD
+# at most. Each piece can be played on its own, see ts/js/private-video.mts.
+convert_video() {
+  local video=$1 target=$2 parts=$work/parts part filters='' sound=()
+  if [[ $(probe "$video" v field_order) =~ ^(tt|bb|tb|bt)$ ]]; then filters='bwdif,'; fi
+  # HDR of phones, which would look pale in the pictures and in many browsers.
+  if [[ $(probe "$video" v color_transfer) =~ ^(arib-std-b67|smpte2084)$ ]]; then
+    filters+='zscale=t=linear:npl=100,format=gbrpf32le,tonemap=hable,zscale=p=bt709:t=bt709:m=bt709:r=tv,'
+  fi
+  # Square pixels, and not enlarged.
+  filters+="scale=trunc(iw*sar/2)*2:ih,setsar=1,scale='min(1920,iw)':'min(1920,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2"
+  # As long as the picture, because browsers play a piece only where it has both.
+  if [ -n "$(probe "$video" a codec_name)" ]; then sound=(-map 0:a:0 -af 'aresample=async=1:first_pts=0,apad' -shortest -c:a aac -b:a 160k -ac 2); fi
+  rm -rf "$parts"
+  mkdir "$parts" "$target/pieces"
+  # No B-frames, because they would delay the first picture, and Safari waits forever for what is missing before it.
+  # A key frame every second, because after a jump, a browser has to decode everything from the last one.
+  ffmpeg -nostdin -v error -stats -i "$video" -map 0:v:0 "${sound[@]}" -map_metadata -1 -map_chapters -1 \
+    -vf "$filters" -fpsmax 60 -c:v libx264 -preset medium -bf 0 -profile:v high -pix_fmt yuv420p -crf 21 -maxrate 8M -bufsize 16M \
+    -force_key_frames 'expr:gte(t,n_forced)' \
+    -f hls -hls_time "$piece_seconds" -hls_playlist_type vod -hls_segment_type fmp4 -hls_fmp4_init_filename start -hls_segment_filename "$parts/%04d.m4s" "$parts/list.m3u8"
+  for part in "$parts"/*.m4s; do cat "$parts/start" "$part" > "$target/pieces/$(basename "$part" .m4s)"; done
+  # The first picture, for the gallery.
+  ffmpeg -nostdin -v error -i "$target/pieces/0000" -frames:v 1 -f image2 -c:v png "$work/picture"
+  make_smaller_versions "$work/picture" "$target"
+  sed -n 's/^#EXTINF:\([0-9.]*\).*/\1/p' "$parts/list.m3u8" |
+    jq -cs --arg type "$(type_of_piece "$target/pieces/0000")" --argjson parts "$(count_parts "$video")" '{$type, durations: ., $parts}' > "$target/video"
+  rm -r "$parts" "$work/picture"
+}
+
+count_parts() {
+  local bytes=$((part_megabytes * 1024 * 1024))
+  echo $((($(stat -c %s "$1") + bytes - 1) / bytes))
+}
+
+# Browsers want to know the profile and level of H.264 in hexadecimal: "High" is 64.
+type_of_piece() {
+  local level audio
+  level=$(probe "$1" v level)
+  audio=$(probe "$1" a codec_name)
+  printf 'video/mp4; codecs="avc1.6400%02x%s"' "$level" "${audio:+, mp4a.40.2}"
+}
+
+is_video() {
+  local format
+  command -v ffprobe > /dev/null || fail "\"ffmpeg\" is not installed, which videos need. See private-photos/README.md."
+  format=$(ffprobe -v quiet -select_streams v -show_entries format=format_name:stream=codec_type -of default=nk=1:nw=1 "$1") || return 1
+  [[ $format =~ video.*(mpegts|mov,mp4) ]]
+}
+
 # Browsers do not let a page read the files of a release, but run them. See ts/js/inline/original-frame.ts.
 as_script() {
   printf 'original("'
@@ -151,47 +208,77 @@ save_encrypted() {
 }
 
 encrypt_original() {
-  local photo=$1 checksum=$2 type original
-  type=$(file --brief --mime-type "$photo")
-  original=$(publish_image "$photo" "$type" "$work/new" as_script)
-  remember originals "$checksum" "$original"
+  local file=$1 type=$2 id=$3 original
+  if is_encrypted originals "$id"; then return; fi
+  original=$(publish_image "$file" "$type" "$work/new" as_script)
+  remember originals "$id" "$original"
+}
+
+encrypt_parts() {
+  local video=$1 checksum=$2 total number id
+  total=$(count_parts "$video")
+  for ((number = 0; number < total; number += 1)); do
+    printf -v id '%s-%04d' "$checksum" "$number"
+    if is_encrypted originals "$id"; then continue; fi
+    dd if="$video" of="$work/part" bs=1M skip=$((number * part_megabytes)) count="$part_megabytes" status=none
+    encrypt_original "$work/part" application/octet-stream "$id"
+  done
+}
+
+encrypt_pieces() {
+  local folder=$1 id=$2 piece
+  for piece in "$folder/pieces"/*; do encrypt_original "$piece" video/mp4 "$id-${piece##*/}"; done
 }
 
 # After a power failure, some can be empty.
-has_smaller_versions() {
-  local name
-  for name in thumbnail.webp medium.webp large.webp size; do [ -s "$1/$name" ] || return 1; done
+has_smaller_versions() { [ -s "$1/size" ] && [ -z "$(find "$1" -empty)" ]; }
+
+keep_smaller_versions() {
+  local make=$1 file=$2 folder=$3
+  if has_smaller_versions "$folder"; then return; fi
+  rm -rf "$folder" "$work/smaller"
+  mkdir "$work/smaller"
+  "$make" "$file" "$work/smaller"
+  # Only now, so an interruption leaves nothing unfinished there.
+  mv "$work/smaller" "$folder"
 }
 
 # All new ones go into one archive, because GitHub limits the number of uploads per hour.
 encrypt_smaller_versions() {
-  local photo=$1 id=$2 folder=$smaller_versions/$2 size thumbnail medium large smaller
-  if ! has_smaller_versions "$folder"; then
-    rm -rf "$folder" "$work/smaller"
-    mkdir "$work/smaller"
-    make_smaller_versions "$photo" "$work/smaller"
-    # Only now, so an interruption leaves nothing unfinished there.
-    mv "$work/smaller" "$folder"
-  fi
+  local folder=$1 id=$2 size video='' thumbnail medium large smaller
+  if is_encrypted website "$id"; then return; fi
   size=$(cat "$folder/size")
+  if [ -e "$folder/video" ]; then video=$(cat "$folder/video"); fi
   thumbnail=$(publish_image "$folder/thumbnail.webp" image/webp "$work/site")
   medium=$(publish_image "$folder/medium.webp" image/webp "$work/site")
   large=$(publish_image "$folder/large.webp" image/webp "$work/site")
   # In the environment, because other users of this computer cannot see it, unlike options.
-  smaller=$(size=$size thumbnail=$thumbnail medium=$medium large=$large archive=$archive jq -cn '
+  smaller=$(size=$size video=$video thumbnail=$thumbnail medium=$medium large=$large archive=$archive jq -cn '
     (env.size | split(" ") | map(tonumber)) as [$width, $height]
-    | {archive: env.archive, $width, $height} + (env | {thumbnail, medium, large} | map_values(fromjson))')
+    | {archive: env.archive, $width, $height}
+      + (env | {thumbnail, medium, large} | map_values(fromjson))
+      + if env.video == "" then {} else {video: (env.video | fromjson)} end')
   remember website "$id" "$smaller"
 }
 
 is_encrypted() { grep -qxF "$2" "$work/$1-ids"; }
 
 encrypt_photo() {
-  local path=$1 checksum=$2
+  local file=$photos/$1 checksum=$2 type id=$2-$recipe
+  local folder=$smaller_versions/$id
+  type=$(file --brief --mime-type "$file")
   # Not SVG, which could run scripts when it is opened as an original.
-  [[ $(file --brief --mime-type "$photos/$path") =~ ^image/(jpeg|png|webp)$ ]] || fail "\"$path\" cannot be read. JPEG, PNG and WebP work."
-  is_encrypted website "$checksum-$recipe" || encrypt_smaller_versions "$photos/$path" "$checksum-$recipe"
-  is_encrypted originals "$checksum" || encrypt_original "$photos/$path" "$checksum"
+  if [[ $type =~ ^image/(jpeg|png|webp)$ ]]; then
+    keep_smaller_versions make_smaller_versions "$file" "$folder"
+    encrypt_original "$file" "$type" "$checksum"
+  elif [[ ! $type =~ ^image/ ]] && is_video "$file"; then
+    keep_smaller_versions convert_video "$file" "$folder"
+    encrypt_pieces "$folder" "$id"
+    encrypt_parts "$file" "$checksum"
+  else
+    fail "\"$1\" cannot be read. JPEG, PNG and WebP work, and videos in MTS, MP4 and MOV."
+  fi
+  encrypt_smaller_versions "$folder" "$id"
 }
 
 # Prints the checksum and the path of each photo, the newest first.
@@ -212,12 +299,24 @@ list_photos() {
 # Prints what the website needs to know about each photo.
 join_photos() {
   jq -cRs --arg recipe "$recipe" --slurpfile website "$work/website" --slurpfile originals "$work/originals" '
+    # The pieces and parts of a video.
+    def numbered($id; $number): "\($id)-\("000\($number)"[-4:])";
     ($website | add) as $website | ($originals | add) as $originals
-    | split("\u0000") | map(select(. != "")
+    | def original($id): $originals[$id] // error("An original is missing");
+    split("\u0000") | map(select(. != "")
       | .[:64] as $checksum | (.[66:] | split("/")) as [$year, $caption, $file]
       | {name: ($file | sub("[.][^.]*$"; "")), $year, $caption}
-        + ($website["\($checksum)-\($recipe)"] // error("A photo is missing") | del(.archive))
-        + {original: ($originals[$checksum] // error("An original is missing"))})' "$work/entries"
+        + ("\($checksum)-\($recipe)" as $id
+          | ($website[$id] // error("A photo is missing"))
+          | if .video
+            then .video |= {
+              type,
+              pieces: [.durations | to_entries[] | original(numbered($id; .key)) + {duration: .value}],
+              file: $file,
+              parts: [range(.parts) | original(numbered($checksum; .))]
+            }
+            else .original = original($checksum) end
+          | del(.archive)))' "$work/entries"
 }
 
 # The list has a new secret each time, and everyone with access gets it, encrypted with their own key.
@@ -235,8 +334,10 @@ publish_index() {
   done | sort > "$work/access"
   join_photos | seal "$secret" photos | base64 -w 0 > "$work/list"
   bytes "$salt" | base64 -w 0 > "$work/salt"
-  jq -cn --rawfile salt "$work/salt" --slurpfile access "$work/access" --rawfile photos "$work/list" \
-    '{$salt, access: ($access | add // {}), $photos}' > "$work/index/index.json"
+  # deploy.yml takes only these archives. So once this list is live, no older photo is.
+  jq '.[].archive' "$work/website" | jq -s unique > "$work/archives"
+  jq -cn --rawfile salt "$work/salt" --slurpfile access "$work/access" --rawfile photos "$work/list" --slurpfile archives "$work/archives" \
+    '{$salt, access: ($access | add // {}), $photos, archives: $archives[0]}' > "$work/index/index.json"
 }
 
 create_release() {
@@ -257,9 +358,9 @@ uploaded_names() { stored_files "$1" | sed -n 's/^[0-9]* \(.*\) uploaded$/\1/p' 
 find_encrypted_originals() {
   create_release "$originals_release" "Originals of the private photos"
   uploaded_names "$originals_release" > "$work/names"
-  jq --slurpfile names "$work/names" --rawfile ids "$work/checksums" '
-    ($ids | split("\n")) as $ids
-    | with_entries(select(IN(.key; $ids[]) and IN(.value.file; $names[0][])))' "$originals" > "$work/originals"
+  jq --slurpfile names "$work/names" --rawfile ids "$work/checksums" --arg recipe "$recipe" '
+    ($ids | split("\n") | map(., "\(.)-\($recipe)")) as $ids
+    | with_entries(select(IN(.key | sub("-[0-9]{4}$"; ""); $ids[]) and IN(.value.file; $names[0][])))' "$originals" > "$work/originals"
   jq -r 'keys[]' "$work/originals" > "$work/originals-ids"
 }
 
@@ -278,7 +379,13 @@ list_checksums() { cut -z -c 1-64 "$work/entries" | tr '\0' '\n'; }
 
 # Prints the checksum and the path of each photo that has something left to encrypt.
 list_new_photos() {
-  sed "s/-$recipe\$//" "$work/website-ids" | sort | comm -12 - <(sort "$work/originals-ids") > "$work/finished"
+  jq -r --arg recipe "$recipe" --slurpfile originals "$work/originals" '
+    def numbered($id; $number): "\($id)-\("000\($number)"[-4:])";
+    to_entries[]
+    | .key as $id | ($id | rtrimstr("-\($recipe)")) as $checksum
+    | (.value.video | if . then [numbered($id; .durations | keys[]), numbered($checksum; range(.parts))] else [$checksum] end) as $needed
+    | select(all($needed[]; in($originals[0])))
+    | $checksum' "$work/website" > "$work/finished"
   grep -zvFf "$work/finished" "$work/entries" || true
 }
 
@@ -306,7 +413,9 @@ upload_originals() {
 }
 
 check_size() {
-  local megabytes
+  local megabytes files
+  files=$(wc -l < "$work/originals-ids")
+  [ "$files" -le "$max_files" ] || fail "There are too many photos and videos for GitHub: together they can have $max_files files, one for each photo, and for videos one for every $piece_seconds seconds and one for every $part_megabytes MB of the original. These have $files."
   # Each file is filled up, see publish_image.
   megabytes=$(jq -s --argjson step "$size_step" 'add // {} | [.[] | .thumbnail, .medium, .large | .size + $step] | add // 0 | . / 1000000 | ceil' "$work/website")
   [ "$megabytes" -le "$max_megabytes" ] || fail "The photos are too large for GitHub Pages: together they can have $max_megabytes MB."
@@ -357,7 +466,7 @@ publish() {
   # Without anyone who may see them, none leaves this computer. A mistake in the folder must not stop that.
   if [ "$(jq length "$people")" = 0 ]; then : > "$work/entries"; else list_photos > "$work/entries"; fi
   total=$(tr -cd '\0' < "$work/entries" | wc -c)
-  [ "$total" -le "$max_photos" ] || fail "There can be $max_photos private photos at most, and there are $total."
+  [ "$total" -le "$max_files" ] || fail "There can be $max_files private photos and videos at most, and there are $total."
   list_checksums > "$work/checksums"
   if [ "$total" != 0 ]; then delete_unused_versions; fi
   find_encrypted_originals
@@ -368,7 +477,7 @@ publish() {
     checksum=${entry:0:64}
     path=${entry:66}
     number=$((number + 1))
-    echo "Encrypting photo $number of $total: $path"
+    echo "Encrypting $number of $total: $path"
     encrypt_photo "$path" "$checksum" < /dev/null
   done < "$work/new-entries"
   check_size
@@ -378,15 +487,15 @@ publish() {
   echo "Waiting until the website shows it, which can take 25 minutes…"
   wait_until_live
   delete_old_copies
-  advice="The website shows the change, but not all originals are replaced yet. Run \"publish\" to try again."
+  advice="The website shows the change, but not all originals and videos are there yet. Run \"publish\" to try again."
   # Only now, because the previous version named the old ones, and removing someone must not wait for gigabytes.
   # Old and new ones together could be too many for the release.
   jq -r '.[].file' "$work/originals" > "$work/wanted"
   delete_other_files "$originals_release" "$work/wanted"
   save_encrypted originals "$originals"
-  echo "Uploading the originals…"
+  echo "Uploading the originals and videos…"
   upload_originals
-  echo "Done. Photos: $(wc -l < "$work/checksums"). People with access: $(jq length "$people")."
+  echo "Done. Photos and videos: $(wc -l < "$work/checksums"). People with access: $(jq length "$people")."
 }
 
 has_access() { [ -e "$people" ] && name=$1 jq -e 'has(env.name)' "$people" > /dev/null; }
@@ -458,7 +567,7 @@ chmod 700 "$folder"
 cd "$(dirname "$0")"
 
 # A change to what is made of a photo makes all of them new.
-recipe=$(declare -f resize make_smaller_versions publish_image seal | sha256sum | cut -c 1-16)
+recipe=$({ echo "$piece_seconds $part_megabytes"; declare -f resize make_smaller_versions convert_video probe type_of_piece count_parts publish_image seal; } | sha256sum | cut -c 1-16)
 
 command=${1:-}
 name=${*:2}

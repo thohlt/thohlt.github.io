@@ -15,7 +15,7 @@
 <meta name="description" content="{% block description %}{{ description }}{% endblock description %}">
 {%- if config.mode != "serve" %}
 {#- Runs only the scripts of this site, and makes it harder for code that got in here by mistake to send a photo or a key to another one. The live reload of `zola serve` needs more. #}
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' {{<inline_script_hash name="head"/>}} 'sha256-{{ get_hash(literal=speculation_rules, sha_type=256, base64=true) | safe }}'{% block script_hashes %}{% endblock script_hashes %}; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'self'{% block form_targets %}{% endblock form_targets %}">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' {{<inline_script_hash name="head"/>}} 'sha256-{{ get_hash(literal=speculation_rules, sha_type=256, base64=true) | safe }}'{% block script_hashes %}{% endblock script_hashes %}; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:{% block media_sources %}{% endblock media_sources %}; object-src 'none'; base-uri 'none'; form-action 'self'{% block form_targets %}{% endblock form_targets %}">
 {%- endif %}
 {% include "partials/head.html" %}
 <style>{{<css file="style"/>}}{% block styles %}{% endblock styles %}{{<css file="print"/>}}</style>

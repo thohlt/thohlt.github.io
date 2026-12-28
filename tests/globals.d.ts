@@ -5,7 +5,6 @@ declare namespace NodeJS {
     PATH?: string;
     PUBLIC?: string;
     SITE_URL?: string;
-    USER?: string;
     WEBKIT_SKIA_ENABLE_CPU_RENDERING?: string;
   }
 }
